@@ -22,7 +22,7 @@ def load_spec(slug):
 
 
 def read_csv(path):
-    with path.open(newline="") as handle:
+    with path.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
 
 
@@ -33,7 +33,7 @@ def test_every_drug_has_an_arithmetically_matching_source_dose():
         spec = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert spec["regimen"]["dose_reference"]["status"] == "source_checked"
         assert validate_dose_reference(spec, require_citation=True) == [], path
-        targets = yaml.safe_load((path.parent / "targets.yml").read_text())
+        targets = yaml.safe_load((path.parent / "targets.yml").read_text(encoding="utf-8"))
         assert targets["scenario"]["purpose"] == "source_referenced_simulation"
 
 
@@ -169,7 +169,7 @@ def test_selected_drug_doses_survive_sdtm_and_analysis_outputs(tmp_path):
         folder = tmp_path / slug
         assert {float(row["DOSE_MG"]) for row in read_csv(folder / "raw/sim_full.csv")} == {dose}
         assert {float(row["EXDOSE"]) for row in read_csv(folder / "workflow/sdtm_like/EX.csv")} == {dose}
-        manifest = yaml.safe_load((folder / "workflow/MANIFEST.yml").read_text())
+        manifest = yaml.safe_load((folder / "workflow/MANIFEST.yml").read_text(encoding="utf-8"))
         _, spec = load_spec(slug)
         assert manifest["fixture_context"]["dose_reference"] == spec["regimen"]["dose_reference"]
 
@@ -188,7 +188,7 @@ def test_sublingual_dose_uses_the_absorption_depot(tmp_path):
     _, spec = load_spec("sufentanil")
     spec["model"]["theta"]["ALAG1"] = 0.5
     path = tmp_path / "spec.yml"
-    path.write_text(yaml.safe_dump(spec))
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
     output = tmp_path / "sim.csv"
     make_demo_sim_full(spec_yml=path, out_csv=output, n_subjects_override=1)
     assert float(read_csv(output)[0]["IPRED"]) == 0
@@ -198,10 +198,10 @@ def test_invalid_reference_does_not_replace_existing_scientific_files(tmp_path):
     _, spec = load_spec("cda1")
     drug_dir = tmp_path / "drugs/test"
     drug_dir.mkdir(parents=True)
-    (drug_dir / "pk.yml").write_text("existing data\n")
+    (drug_dir / "pk.yml").write_text("existing data\n", encoding="utf-8")
     reference = copy.deepcopy(spec["regimen"]["dose_reference"])
     with pytest.raises(ValueError, match="disagrees"):
         generate_drug_folder(tmp_path, "Test", "iv", 100, "", [],
                              {"clearance": {"value": 1, "unit": "L/h"}, "volume": {"value": 10, "unit": "L"}},
                              dose_reference=reference)
-    assert (drug_dir / "pk.yml").read_text() == "existing data\n"
+    assert (drug_dir / "pk.yml").read_text(encoding="utf-8") == "existing data\n"
