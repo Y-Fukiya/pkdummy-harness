@@ -54,12 +54,12 @@ jobs:
       - name: Check rendered documentation links and section anchors
         run: python tools/check_pages_navigation.py _site "/${{ github.event.repository.name }}/"
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: ./_site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       pages: write
       id-token: write
