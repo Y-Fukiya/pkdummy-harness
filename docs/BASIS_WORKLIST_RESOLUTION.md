@@ -2,7 +2,7 @@
 
 **Historical worklist.** The table below records an earlier unit-based classification and the F values used in that review. The current library uses the original study design, method and definition to establish systemic CL or apparent CL/F. Both can be reported in mL/min or L/h. An unresolved basis remains unconfirmed.
 
-Current values, evidence and hold reasons are available in each drug’s `pk.yml` and in the [parameter atlas](https://y-fukiya.github.io/pkdummy-harness/parameters/). Use the [current dose sources](SOURCE_REFERENCED_DOSES.md) for the executable regimens.
+Current values, evidence and hold reasons are available in each drug’s `pk.yml` and in the [parameter atlas](https://y-fukiya.github.io/pkdummy-harness/en/parameters/). Use the [current dose sources](https://y-fukiya.github.io/pkdummy-harness/en/dose-sources/) for the executable regimens.
 
 | Drug | raw source CL | F | CL_systemic (L/h) | CL_apparent = CL/F (L/h) |
 | --- | --- | ---: | ---: | ---: |

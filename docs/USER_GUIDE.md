@@ -587,7 +587,7 @@ python3 -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 出力:
 
 ```text
-outputs/demo_set_milestone7/
+outputs/demo_set_config/
   DEMO_MANIFEST.yml
   summary.csv
   summary.md
@@ -701,7 +701,7 @@ make harness-check
 - source URL と raw text を残す
 - `pk_raw`, `pk_parsed`, `derived` の関係を壊さない
 - 単位変換と導出式を説明できるようにする
-- 経口薬の CL/V は原則 CL/F, V/F として扱う
+- CL・Vのbasisは各値を求めた試験デザイン、算出方法、原典の定義から確認する。経口製剤のラベルにも静注由来の全身値があるため、由来が確定できない値は未確認として記録する
 - calibration artifact を canonical な `pk.yml` に混ぜない
 
 ## 14. よく使うコマンド
@@ -780,7 +780,7 @@ make harness-check
 - 必要に応じて `outputs/<run>/workflow/site_adapters/SITE_ADAPTER_MANIFEST.yml`
 - 必要に応じて `outputs/<run>/workflow/reports/pk_fixture_report/REPORT.md`
 - Word共有が必要なら `outputs/<run>/workflow/reports/pk_fixture_quarto/pk_fixture_report.docx`
-- 複数薬剤デモでは `outputs/demo_set_milestone7/summary.csv` と `summary.md`
+- 複数薬剤デモでは `outputs/demo_set_config/summary.csv` と `summary.md`
 - アプリ化判断では `docs/APP_DECISION.md`
 - UI/launcher連携では `docs/LAUNCHER_CONTRACT.md`
 

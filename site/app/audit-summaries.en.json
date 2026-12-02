@@ -1,0 +1,816 @@
+{
+  "abciximab": {
+    "summary": "CL transcription and conversion were verified. The original Vss abstract was inaccessible. The short plasma phase and the combination of CL and V from different studies remain unresolved for clinical modelling.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The primary abstract reported steady-state CL of 183 ± 72 mL/min (mean ± SD) in 30 healthy adults. 183 × 60/1000 = 10.98 L/h. The single-dose CL in 32 angioplasty patients was 405 ± 240.",
+        "action": "Verify the dose conditions and analyte in the full paper and pair clearance with a volume estimated under the same conditions."
+      },
+      "volume": {
+        "evidence": "The conversion 1.44 L/kg × 70 kg = 100.8 L is correct. A 403 error for source_6 prevented checking Vss, population and measurement method in the original conference abstract. Secondary search excerpts were excluded.",
+        "action": "Obtain the original conference abstract, identify Vss, Vz or Vc, and investigate compatibility between the stable-angina population and healthy-adult clearance."
+      },
+      "half_life": {
+        "evidence": "A review abstract gives 20–30 minutes for a plasma phase. Its midpoint of 25 minutes is not an observed mean. The FDA source distinguishes initial free-plasma decline (<10 minutes), a second phase around 30 minutes, and slower subsequent decline. It does not support targets.phase=terminal with summary=arithmetic_mean.",
+        "action": "Preserve the analyte and phase and flag the midpoint as fixture-derived. Distinguish it from the longer terminal phase and prolonged platelet binding."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 defines full systemic input for the administered dose. Oral bioavailability was not measured here.",
+        "action": "Record F as defined by IV dosing and restrict its interpretation to that route."
+      }
+    }
+  },
+  "aciclovir": {
+    "summary": "No double adjustment of CL/F was found. However, BSA-normalized CL, review-derived Vss and the lower oral F bound came from disparate conditions. A single 100 mg clinical model remained unvalidated.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "Injection label Table 2 gave CL 327 mL/min/1.73 m² at CrCl >80 mL/min/1.73 m². The conversion to 19.62 L/h/1.73 m² retains the BSA normalization and does not provide individual CL at 70 kg.",
+        "action": "Preserve the BSA normalization in the units and document that this fixture has no mapping to individual BSA."
+      },
+      "volume": {
+        "evidence": "The review abstract described Vss as roughly two thirds of body weight and reported two-compartment kinetics. The 46.666… L equals an approximate 2/3 L/kg × 70 kg. The precision of that result and its use as one-compartment Vz have no empirical basis here. The original study remained unidentified.",
+        "action": "Identify the estimate as Vss and confirm its definition and population in the original study. Keep the older 0.6 L/kg spec metadata traceable."
+      },
+      "half_life": {
+        "evidence": "The oral label gave 2.5–3.3 h. Its lower endpoint, 2.5 h, is not an observed arithmetic mean. Injection Table 2 also reported 2.5 h with normal renal function, in a different context.",
+        "action": "Record the range and lower-bound selection. Review the arithmetic_mean label in targets."
+      },
+      "bioavailability": {
+        "evidence": "The oral label reported mean oral F in the 10–20% range, decreasing with increasing dose. Stored F=.1 selects the lower bound. No measurement at a single 100 mg dose was established.",
+        "action": "Establish the F appropriate to the historical 100 mg dose, formulation and meal conditions before using it as a fixed clinical value."
+      }
+    }
+  },
+  "albuterol": {
+    "summary": "The healthy-adult IV study supported CL and half-life. V was back-calculated. Metadata should identify the resulting dependence in the half-life check.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The primary abstract reported total plasma CL of 480 ± 123 mL/min in 10 healthy subjects after IV administration. Multiplying by 60/1000 gives 28.8 L/h.",
+        "action": "Verify dose, infusion duration and assay in the full text, then assess their relevance to the archived 1 mg/1 h regimen."
+      },
+      "volume": {
+        "evidence": "One-compartment back-calculation gives 28.8 × 3.86/ln(2) = 160.3815 L. The source did not report this V directly. The abstract concatenates text in the units for V, precluding a separate quantitative reading.",
+        "action": "Identify the volume as derived and verify the original volume definition and estimate in the paper."
+      },
+      "half_life": {
+        "evidence": "The abstract reported IV half-life of 3.86 ± 0.83 h. The stored 3.86 h matches. The target’s SD of 1.0 h differs from the original SD. The same half-life was used to derive V.",
+        "action": "Distinguish the literature SD from the fixture SD and review the used_to_calibrate_cl_v=false flag."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 denotes full systemic input, with no oral bioavailability measurement.",
+        "action": "Record F as defined by IV dosing and restrict its interpretation to that route."
+      }
+    }
+  },
+  "alfentanil": {
+    "summary": "The injection label confirmed CL and the V and half-life ranges. Clinical use remained on hold because the fixture combined three-compartment quantities in a one-compartment model, taking the upper V bound and midpoint half-life.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The label gave mean plasma CL of 5 mL/kg/min. Multiplication by 70 × 60/1000 gives 21 L/h. Preserve the adult population, liver function and concomitant anesthesia context.",
+        "action": "Identify the population and dosing conditions. Document 70 kg as the reference weight for the fixture."
+      },
+      "volume": {
+        "evidence": "The label gave apparent V of 0.4–1 L/kg after IV administration, without oral F in its definition. The stored 70 L uses the upper bound of 1 × 70 kg. The label alone does not establish a measured mean or distinguish Vss from Vz.",
+        "action": "Preserve the range and the selection of its upper bound. Confirm the volume definition in the primary study."
+      },
+      "half_life": {
+        "evidence": "The three-compartment label reports distribution phases of 1 and 14 minutes and a terminal phase of 90–111 minutes. The selected 1.675 h is the midpoint (90 + 111)/2/60.",
+        "action": "Label the midpoint separately from an arithmetic mean and preserve the three-compartment context."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 denotes full systemic input, with no oral bioavailability measurement.",
+        "action": "Record F as defined by IV dosing and restrict its interpretation to that route."
+      }
+    }
+  },
+  "alprazolam": {
+    "summary": "The review ranges were retrieved. Upper bounds for CL and V and midpoint half-life do not describe one group estimate. The primary 1 mg study differs from the 100 mg fixture.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The review abstract gives CL of 0.7–1.5 mL/min/kg after 1 mg orally. The upper bound × 70 × 60/1000 = 6.3 L/h. The abstract does not establish its CL/F definition or upper-bound population. A separate primary IV/oral study reports oral clearance of 0.89.",
+        "action": "Trace the review to the original studies. Reconsider the confirmed basis until correction for F is established."
+      },
+      "volume": {
+        "evidence": "The upper limit of the review’s 0.8–1.3 L/kg gives 1.3 × 70 = 91 L. The abstract does not establish V/F, Vss or Vz. The primary 1 mg crossover gave 0.84 L/kg orally. Applying another trial’s upper bound to every adult requires justification.",
+        "action": "Verify the definition and treatment of F and identify the study matching the selected clearance."
+      },
+      "half_life": {
+        "evidence": "The selected 12.5 h is the midpoint of the review range of 9–16 h. The primary crossover observed a mean oral half-life of 11.8 h.",
+        "action": "Distinguish the range midpoint from the target's arithmetic_mean label."
+      },
+      "bioavailability": {
+        "evidence": "The selected 0.9 lies in the review’s 80–100% range. The primary 1 mg crossover averaged 0.92, and the ER label gives about 0.9. The fixture’s unspecified formulation and KA of 1.2 were not demonstrated to match the ER formulation.",
+        "action": "Identify formulation, food and dose conditions for F and distinguish measured F from F1=1 in the apparent model."
+      }
+    }
+  },
+  "amikacin": {
+    "summary": "The label supported CL around 100 mL/min and V of 24 L. Review the conversion of “slightly over 2 hours” to exactly 2.0 h and the IV bolus assumption.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "In adults with normal renal function, mean serum clearance was approximately 100 mL/min, or 6 L/h after multiplication by 60/1000. Renal clearance was separately given as 94 mL/min.",
+        "action": "Preserve the approximate value, normal renal function and serum matrix."
+      },
+      "volume": {
+        "evidence": "The label gives mean total apparent V of 24 L for normal adults. In this IV context apparent does not denote V/F. The absolute 24 L comes directly from the label, independently of the adjacent 28% of body weight and any conversion to 70 kg. Vss versus Vz remains unresolved.",
+        "action": "Keep the 24 L source estimate distinct from 28% of 70 kg and check the original study's volume definition."
+      },
+      "half_life": {
+        "evidence": "The source describes a half-life slightly over 2 hours. The stored 2.0 h and interval [2,2] turn that qualitative approximation into an exact value.",
+        "action": "Preserve the wording of the approximate value. Avoid imputing a decimal or treating 2.0 h as an exact observed mean."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 denotes full systemic input, with no oral bioavailability measurement.",
+        "action": "Record F as defined by IV dosing and restrict its interpretation to that route."
+      }
+    }
+  },
+  "apixaban": {
+    "summary": "Reading total CL as CL/F conflicts with the primary IV study. Reassess the handling of F in the oral 10 mg fixture.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The label gives 3.3 L/h as total CL and provides no basis for reclassifying it as CL/F. The primary IV study gives total plasma CL of 3.2–3.5 L/h. Stored systemic CL = 3.3 × .5 = 1.65 L/h conflicts with that definition.",
+        "action": "Establish systemic or apparent clearance from the original study and align the spec, derived values and AUC. The audit made no speculative correction."
+      },
+      "volume": {
+        "evidence": "The stored 57.1307 L is a one-compartment calculation (3.3 × 12/ln(2)). The label reports Vss near 21 L, and the IV study reports Vss of 17–26 L. Vss and a back-calculated Vz-like quantity have different definitions. The stored V/F basis inherits the CL misclassification.",
+        "action": "Resolve the clearance basis before reviewing volume and its derivation. Do not substitute 21 L merely to match half-life."
+      },
+      "half_life": {
+        "evidence": "The label gives apparent half-life of approximately 12 h after oral dosing. Half-life also determines V in the fixture, so agreement provides no independent validation.",
+        "action": "Record the approximate nature of the estimate and its use in derivations."
+      },
+      "bioavailability": {
+        "evidence": "The label gives F around 50% for doses ≤10 mg, including the fixture’s 10 mg. If 3.3 L/h is systemic CL, AUC using F1=1 and CL=3.3 is about twice the value with F=.5 and CL=3.3. The 66.2% F from the IV/oral study is a separate estimate.",
+        "action": "Use a common study and conditions to identify the F denominator and the model parameter basis."
+      }
+    }
+  },
+  "atazanavir": {
+    "summary": "Original Table 3 supported CL/F and V/F. They came from steady-state HIV treatment with ritonavir (RTV) considerations, while the fixture used one 100 mg dose in healthy adults and different absorption parameters.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "Table 3 gave CL/F 12.9 L/h from 214 patients with HIV at steady state. Unboosted treatment was the reference, with RTV decreasing CL by 46% in the model. Healthy-adult extrapolation requires evidence.",
+        "action": "Tie HIV, steady state and ritonavir use to the scenario and identify the reference conditions."
+      },
+      "volume": {
+        "evidence": "Table 3 gave V/F of 88.3 L in a one-compartment oral population model. Absolute V requires the unknown F.",
+        "action": "Check applicability of the absorption rate, lag, relative F and variability model from the same study."
+      },
+      "half_life": {
+        "evidence": "Reported half-life was 4.6 h without and 8.8 h with RTV. The retained 4.6 h belongs to the unboosted condition. Rounded CL/V point estimates imply about 4.74 h, which alone is insufficient to identify transcription error.",
+        "action": "Identify any unboosted regimen and document support for the mean and SD."
+      },
+      "bioavailability": {
+        "evidence": "Absolute F was null, appropriate for an unidentified or unmeasured value. The model’s F_sparse=.81 and F_rich=1 describe relative F/adherence. F1=1 is the fixture convention for CL/F.",
+        "action": "Keep absolute F unknown and distinguish relative F from the normalization F1."
+      }
+    }
+  },
+  "buprenorphine": {
+    "summary": "The original study supported CL. Stored V of 806 L rounded the published 806.4 L. The model calculated 10.35 h in place of the study’s terminal 25 h. The V units in Table 1 also require review.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The original study enrolled 5 healthy nondependent male IV opioid users, with 2–16 mg IV over 1 minute. Across doses the mean ± SE was 54.0 ± 1.7 L/h. The fixture used 0.3 mg over 1 h in a general healthy-adult scenario.",
+        "action": "Identify the population, hydrochloride dose basis, administration duration and scope of extrapolation."
+      },
+      "volume": {
+        "evidence": "Text and table reported 806.4 ± 38.2 L; stored raw_value 806 was rounded. The table labels Vz(predicted)/F and lists the unit L/h, conflicting with L in the text. Neither Vss nor Vc was established.",
+        "action": "Record why 806.4 became 806. Check the definition, units and consistency with CL and half-life against the authors' report or supplements."
+      },
+      "half_life": {
+        "evidence": "The calculation ln(2) × 806/54 = 10.3459 h differs from the source terminal mean ± SE of 25.0 ± 1.3 h. Provenance identifies a derived value, but targets.phase=terminal and summary=arithmetic_mean suggest an observed terminal mean.",
+        "action": "Distinguish observed terminal half-life of 25 h from the calculated 10.35 h. Reproducing a derived value is a consistency check."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 denotes full systemic input, with no oral bioavailability measurement.",
+        "action": "Record F as defined by IV dosing and restrict its interpretation to that route."
+      }
+    }
+  },
+  "carbamazepine": {
+    "summary": "The original label URL was unavailable. A second official ER label supported repeated-dose clearance of 80 mL/min and half-life of 12–17 h. Use in the single 200 mg scenario remained unsupported.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The other ER label gives single-dose CL/F of 25 ± 5 and repeated-dose CL/F of 80 ± 30 mL/min. The stored 4.8 L/h = 80 × 60/1000 is the repeated-dose value.",
+        "action": "Distinguish autoinduced steady state from a single dose, and identify the original source version and formulation."
+      },
+      "volume": {
+        "evidence": "The one-compartment V/F of 100.4116 L was derived as 4.8 × 14.5/ln(2) using repeated-dose CL and a half-life midpoint. It was not independently measured.",
+        "action": "Label the value as derived. Reassess the derivation after aligning single- or repeated-dose conditions."
+      },
+      "half_life": {
+        "evidence": "The other ER label gives 35–40 h after a single dose and 12–17 h after repeated doses. The stored 14.5 h is the latter midpoint, unsupported as an observed mean after a first 200 mg dose.",
+        "action": "Identify the scenario as autoinduced steady state or initial dosing, and review the target's summary label."
+      },
+      "bioavailability": {
+        "evidence": "The pk_parsed F=1 had no evidence for absolute bioavailability. Model F1=1 normalizes the CL/F and V/F representation and cannot establish complete absorption.",
+        "action": "Leave measured F unverified and retain a separate field for the normalization F1."
+      }
+    }
+  },
+  "cda1": {
+    "summary": "The primary full text located the values. CL and V came from different dose groups and half-life was the midpoint of a range of geometric means. They could not be adopted as one population’s parameter set.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "Table 2 gave median CL .0014 mL/min/kg in the 1 mg/kg group, also seen in other groups. Conversion gives .0014 × 60/1000 × 70 = .00588 L/h. This is a group median.",
+        "action": "Select clearance from the same group and type of summary statistic as volume. Preserve the weight normalization assumption."
+      },
+      "volume": {
+        "evidence": "Table 2 gives median Vd .070 L/kg in the 0.3 mg/kg group, or 4.9 L at 70 kg. Vd was .081 L/kg in the 1 mg/kg group used for CL. The selected CL and V were from different groups.",
+        "action": "Review CL, V and terminal half-life as a matched group. Check the Methods for definitions of Vss and Vz."
+      },
+      "half_life": {
+        "evidence": "The abstract gave group geometric means of 25.3–31.8 days. Stored 685.2 h = (25.3 + 31.8)/2 × 24, the midpoint across groups. Table 2 reports a different statistic, medians of 550–728 h.",
+        "action": "Review the arithmetic_mean designation and select a matched group and summary statistic."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 denotes full systemic input, with no oral bioavailability measurement.",
+        "action": "Record F as defined by IV dosing and restrict its interpretation to that route."
+      }
+    }
+  },
+  "cimetidine": {
+    "summary": "A 200 mg IV/oral study in ulcer patients supported CL 495, Vss .8 and F near .6. Use at 100 mg in healthy subjects and use of Vss as a one-compartment V need separate assessment.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "In 6 gastric ulcer and 6 duodenal ulcer patients aged 28–64 years, a 200 mg IV/oral study reported plasma CL of 495 mL/min, or 29.7 L/h after multiplying by 60/1000. The older rounded pk_raw of 500 differs from the parsed value.",
+        "action": "Distinguish the source's 495 from the legacy 500 and verify age and renal function."
+      },
+      "volume": {
+        "evidence": "The primary abstract gives Vss around 80% of body weight. The approximation .8 L/kg × 70 kg = 56 L is traceable. This is Vss, distinct from terminal Vz and oral V/F.",
+        "action": "Keep the limitation of adopting Vss as a one-compartment V and verify the source model in the full paper."
+      },
+      "half_life": {
+        "evidence": "The primary abstract and oral label support about 2 h. The study found a longer half-life with older age. The fixed SD of 1 h has no cited source.",
+        "action": "Separate the approximate and age-dependent source values from fixture variability."
+      },
+      "bioavailability": {
+        "evidence": "A 200 mg IV/oral study in 12 ulcer patients supports F near 60%. Fixed F at 100 mg in healthy adults remained unverified. The systemic CL/V and F1=.6 combination is algebraically consistent.",
+        "action": "Match population, dose and meal conditions before adopting F."
+      }
+    }
+  },
+  "clarithromycin": {
+    "summary": "The fixture combined a review’s clearance range with V/F from an auto-inhibition model. The review abstract did not establish 58.1 as CL/F. Selection of midpoints for dose-dependent half-life and F remained unqualified.",
+    "group": "group-a",
+    "parameters": {
+      "clearance": {
+        "evidence": "The review abstract reports adult total body CL of 29.2–58.1 L/h. The primary study and definition for treating the upper bound 58.1 as CL/F were unidentified. Table 1 of the primary V study gives apparent baseline CL of 60 L/h with time-dependent auto-inhibition.",
+        "action": "Identify the study behind 58.1 and whether it is systemic or apparent, then pair it with volume from the same model."
+      },
+      "volume": {
+        "evidence": "Table 1 gives apparent V of 172 L (95% CI 145–198) in a model of 12 fasting healthy adults given 7 oral suspension doses of 500 mg every 12 h. V was jointly estimated with time-dependent CL. Compatibility with a different review’s upper CL bound was undocumented.",
+        "action": "Assess use with the absorption and inhibition models, population and dose from the original study."
+      },
+      "half_life": {
+        "evidence": "The immediate-release label reports 3–4 h at 250 mg every 12 h and 5–7 h at 500 mg every 8–12 h. The selected 5 h is the midpoint of 3–7 h across conditions. It does not establish an observed single-dose 100 mg mean.",
+        "action": "Record dose and repeated-dose conditions separately and review the arithmetic_mean label."
+      },
+      "bioavailability": {
+        "evidence": "The 250 mg tablet label gives absolute F around .50, and a review gives 52–55%. Stored .525 is the midpoint of the combined 50–55% range, with no single-study measurement or mean. The value_provenance field was missing.",
+        "action": "Identify the primary study for each formulation and dose and document any conversion. Defer adopting F for a derived systemic parameter."
+      }
+    }
+  },
+  "dapagliflozin": {
+    "summary": "IV CL and Vss matched the FDA review. Together they did not reproduce the oral terminal half-life. The rounding of F needed documentation.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "In Table 24, seven fasting healthy subjects received 10 mg orally and an 80 µg IV microdose. Geometric mean systemic CL was 207 mL/min, or 12.42 L/h.",
+        "action": "Keep the geometric mean, CV of 23% and IV microdose conditions."
+      },
+      "volume": {
+        "evidence": "Table 24 reports arithmetic mean IV Vss of 118 L (SD 31.6). Vss is distinct from Vc and Vz. Using it as one-compartment V does not establish terminal-phase agreement.",
+        "action": "Identify the volume as Vss and document the terminal-phase limitation."
+      },
+      "half_life": {
+        "evidence": "Table 1 gives a mean of 12.9 h (SD 5.54). The CL, V and F in Table 24 came from a different summary, with oral and IV half-lives of 13.7 and 12.2 h.",
+        "action": "Keep the tables distinct. The 6.59 h calculated as ln(2) × 118/12.42 reflects the one-compartment assumptions."
+      },
+      "bioavailability": {
+        "evidence": "Table 24 gives geometric mean absolute F of 77.8%, or 0.778. The text also gives 78%, which supports a rounded value of 0.78. The archived formula 77.8/100 omits that rounding.",
+        "action": "Record the source percentage, conversion and rounding separately."
+      }
+    }
+  },
+  "efavirenz": {
+    "summary": "The original study supported the CL/F value. The fixture applied clearance from a repeated-dose HIV model to a single-dose healthy population. V/F and ka also differed from the study.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "The population PK study included 89 White HIV patients receiving 600 mg/day. CL/F of 13.9 was estimated for the reference genotype with V/F fixed at 237 L/70 kg and KA fixed at 0.3/h. The study did not establish CL for a healthy adult given 100 mg once.",
+        "action": "Preserve the patient population, steady state, CYP2B6 reference genotype and fixed parameters."
+      },
+      "volume": {
+        "evidence": "13.9 × 58/ln(2) reproduces the recorded value, combining single-dose half-life with repeated-dose clearance. The source study fixed V/F at 237 L/70 kg.",
+        "action": "Distinguish the derived fixture volume from the original model and reassess compatibility."
+      },
+      "half_life": {
+        "evidence": "DailyMed distinguishes the single-dose range of 52–76 h from 40–55 h after repeated doses and autoinduction. The selected 58 h is within the single-dose range, away from its midpoint.",
+        "action": "Document the selection and distinguish it from the repeated-dose CL/F conditions."
+      },
+      "bioavailability": {
+        "evidence": "The audit found no stored numerical absolute F. F1=1 is a scaling convention for apparent CL/F and V/F.",
+        "action": "Leave absolute F unknown and identify model F1 separately."
+      }
+    }
+  },
+  "erythromycin": {
+    "summary": "CL and half-life matched the healthy group in the original study. V was derived. The study used a 30-minute infusion and the specification used 1 hour.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "Table 2 gives total systemic CL of 0.53 ± 0.13 L/h/kg in 12 healthy subjects after 125 mg IV, calculated by Dose/AUC. Multiplication by 70 kg reproduces the fixture value.",
+        "action": "Document the linear 70 kg conversion and distinguish the healthy group from the ESRD group (CL 0.35 L/h/kg)."
+      },
+      "volume": {
+        "evidence": "The fixture calculates V as 37.1 × 2.3/ln(2). The study reported Vss of 0.74 ± 0.19 L/kg. Multiplying group mean CL and mean half-life does not yield the mean individual V.",
+        "action": "Record derived one-compartment V and observed Vss separately."
+      },
+      "half_life": {
+        "evidence": "Table 2 reports a healthy-group terminal half-life of 2.30 ± 1.03 h from terminal regression. The fixture used this result to derive V.",
+        "action": "Treat subsequent half-life agreement as a consistency check."
+      },
+      "bioavailability": {
+        "evidence": "IV F=1 defines systemic input from the IV dose. The study also examined 250 mg orally, with its own oral F.",
+        "action": "Record F as defined by the IV route."
+      }
+    }
+  },
+  "ethinylestradiol": {
+    "summary": "PK from a dosing cycle with a combination product was transferred to a single-agent 100 mg scenario. The source attribution for the half-life range and the primary evidence for absolute F were inadequate.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "Table I gives CL/F of 25.7 (SD 9.1) for 0.02 mg ethinylestradiol combined with desogestrel on day 1 of cycle 3. This was a combination-treatment cycle.",
+        "action": "Retain combination components, sex, cycle and 0.02 mg condition."
+      },
+      "volume": {
+        "evidence": "25.7 × 17.05/ln(2) reproduces the calculated value. The audit could not establish the range used for 17.05 h or a measured V/F of this size.",
+        "action": "Defer adoption until the half-life source is resolved."
+      },
+      "half_life": {
+        "evidence": "Table I reports 16.5 h on day 1, 23.9 h on day 21 and 18.8/18.9 h on day 24. The retrieved text did not contain 17.6 h or the attributed 16.5–17.6 h range.",
+        "action": "Identify the source of the range and keep statistics from different cycles separate."
+      },
+      "bioavailability": {
+        "evidence": "The 38–48% range in source_2 summarizes other literature. The combination-tablet trial did not measure absolute F. The 93%/99% reported in source_1 are relative availability results. The fixture used the midpoint 0.43.",
+        "action": "Distinguish absolute and relative F and retrieve the underlying IV comparison."
+      }
+    }
+  },
+  "felodipine": {
+    "summary": "The fixture combined the upper bound for blood clearance with V and terminal half-life from a review. The official label differed in plasma clearance and formulation-specific half-life. Extrapolation to 100 mg had not been validated.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "The review abstract gives total blood CL of 1–1.5 L/min and the fixture used the upper bound × 60. An official label gives plasma CL of about 0.8 L/min in healthy young adults. Blood and plasma values refer to different matrices.",
+        "action": "Review a primary study using the intended matrix before transferring CL to a plasma model."
+      },
+      "volume": {
+        "evidence": "The review and official label support approximately 10 L/kg. The label calls it apparent volume without defining Vss, Vz or Vc.",
+        "action": "Verify the volume definition and concentration matrix in the primary study."
+      },
+      "half_life": {
+        "evidence": "The review gives about 25 h. The historical 24.5 h is a midpoint across review summaries. The official label describes three IV phases and 11–16 h for the immediate-release terminal phase.",
+        "action": "Resolve the formulation, sampling duration and terminal phase in the primary study."
+      },
+      "bioavailability": {
+        "evidence": "The review gives approximately 15% for 5–40 mg orally. A separate official extended-release label gives about 20%.",
+        "action": "Identify the study behind 15% and avoid extrapolation to the historical 100 mg fixture."
+      }
+    }
+  },
+  "fluconazole": {
+    "summary": "The label at the original setid was unavailable. A different official label supported the values. V was derived, and use of the values together for a 200 mg IV regimen from a single study remained unverified.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "An alternative official label gives adult body clearance of 0.23 mL/min/kg, yielding 0.966 L/h at 70 kg. The original cited version and the study-specific route and sampling conditions remained unresolved.",
+        "action": "Retrieve the original version or explicitly cite the replacement set ID and version."
+      },
+      "volume": {
+        "evidence": "0.966 × 30/ln(2) reproduces the calculated volume. The label describes distribution approximating total body water and gives no directly observed value of 41.8093 L.",
+        "action": "Label this as a derived volume."
+      },
+      "half_life": {
+        "evidence": "The alternative label gives about 30 h (20–50 h) after oral dosing in fasting healthy subjects. It describes similar IV and oral PK but does not establish this estimate for the fixture's 200 mg one-hour infusion.",
+        "action": "Retain the oral origin and range and obtain the primary IV study."
+      },
+      "bioavailability": {
+        "evidence": "F=1 for the IV dose defines its route of input. The alternative label reports oral F above 90%.",
+        "action": "Identify the IV value as route-defined."
+      }
+    }
+  },
+  "fluvoxamine": {
+    "summary": "The source supported F of 53% and V of about 25 L/kg. Whether V meant V/F and whether the 9–28 h range represented single-dose conditions remained unconfirmed, affecting the derived CL.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "25 × 70 × ln(2)/18.5 yields the stored CL. The basis of V and the dose/population underlying 18.5 h were unconfirmed.",
+        "action": "Confirm the volume definition and single-dose half-life in a common study."
+      },
+      "volume": {
+        "evidence": "The source describes mean apparent volume of about 25 L/kg without explicitly identifying V/F. The term alone does not establish the division by F or the conversion to 927.5 L.",
+        "action": "Review the original route and formula before assigning a confirmed basis."
+      },
+      "half_life": {
+        "evidence": "The label gives 15.6 h in young healthy subjects receiving 100 mg/day repeatedly, with other estimates by age and dose. The adopted 18.5 h is a midpoint from a broader summary.",
+        "action": "Distinguish single and repeated doses and age groups, and identify each endpoint of the 9–28 h range."
+      },
+      "bioavailability": {
+        "evidence": "The source reports absolute tablet F of 53%, yielding 0.53. F1=1 is a convention for apparent parameters. The basis of V/F remained unresolved.",
+        "action": "Keep observed F distinct from model F1."
+      }
+    }
+  },
+  "inulin": {
+    "summary": "The 13 L in the Discussion refers to an estimate from earlier literature. The study’s measured Vss in healthy subjects was 11.00 L/70 kg. The stored value had been attributed to the wrong source.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "The six-point log-trapezoid method gave systemic CL of 93.5 mL/min/70 kg (5.61 L/h). The primary tri-exponential fit gave 96.1 mL/min/70 kg. Sixteen healthy men received 5 g IV over 1 minute. The historical fixture used 100 mg.",
+        "action": "Identify the six-point method separately from the primary analysis."
+      },
+      "volume": {
+        "evidence": "The study's healthy-group Vss was 11.00 L/70 kg (SD 1.21). The Discussion cites 13 L/70 kg from earlier literature. Attributing 13 L to the measured Vss of this group was incorrect.",
+        "action": "Correct the attribution and review Vss in the source units before changing a canonical value."
+      },
+      "half_life": {
+        "evidence": "ln(2) × 13/5.61 reproduces the calculated half-life but uses the misattributed volume. The source study used a three-exponential model.",
+        "action": "Identify this as a constructed one-compartment half-life, separate from clinical terminal half-life."
+      },
+      "bioavailability": {
+        "evidence": "IV input defines F=1. The study's 98% urinary recovery measures a different quantity.",
+        "action": "Record the IV route definition."
+      }
+    }
+  },
+  "itraconazole": {
+    "summary": "The label supported the CL and oral F values. Treating V >700 L as exactly 700 L, selecting a midpoint of 22 h, and linearizing the kinetics with one compartment were fixture assumptions.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "The source reports mean total plasma CL of 278 mL/min after IV dosing, yielding 16.68 L/h. It also describes saturable, dose-dependent metabolism.",
+        "action": "Preserve the dose and single-dose conditions, and avoid extrapolating constant clearance to higher or repeated doses."
+      },
+      "volume": {
+        "evidence": "The source reports apparent volume greater than 700 L. Adopting exactly 700 L uses the bound and loses the inequality. The source does not distinguish Vss, Vz and Vc.",
+        "action": "Keep the original inequality, record the fixture assumption and review the not_applicable limitation classification."
+      },
+      "half_life": {
+        "evidence": "The label gives 16–28 h after a single dose and 34–42 h after repeated doses. The 22 h fixture target is the single-dose midpoint. CL/V gives about 29.09 h.",
+        "action": "Preserve the range and midpoint assumption and qualify any terminal-phase comparison."
+      },
+      "bioavailability": {
+        "evidence": "Observed absolute availability of capsules is approximately 55%. Absorption is highest after food and falls with reduced gastric acidity. At the same dose, solution gives different exposure. The label alone did not establish meal conditions for the 55% estimate.",
+        "action": "Retain the capsule formulation and verify the food conditions in the primary study."
+      }
+    }
+  },
+  "mefenamic_acid": {
+    "summary": "The 2024 FDA label supported 21.13 L/h, while the then-current cited DailyMed text gave 21.23. The mapping of the stored value to its source version required correction.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "Table 1 in source_1 gives 21.23 L/h, differing from its attributed quote of 21.13. Table 1 of the 2024 FDA label supports 21.13. Both describe oral clearance.",
+        "action": "Align the source ID, label version and quote, and retain the discrepancy."
+      },
+      "volume": {
+        "evidence": "Both sources give Vz/F of 1.06 L/kg and the 70 kg conversion agrees. The distribution text describes 500 mg orally. The historical fixture used 100 mg. Vz/F and Vss differ.",
+        "action": "Keep the 500 mg context and Vz/F definition and qualify extrapolation to the historical dose."
+      },
+      "half_life": {
+        "evidence": "Both labels give a 2–4 h range. The fixture selected the 3 h midpoint. These bounds do not describe an individual's distribution or supply a measured mean or SD.",
+        "action": "Record a midpoint assumption separately from an arithmetic mean."
+      },
+      "bioavailability": {
+        "evidence": "The FDA label says availability of the capsule relative to IV administration or oral solution has not been studied. F1=1 sets the scale of the apparent parameters.",
+        "action": "Keep absolute F unknown."
+      }
+    }
+  },
+  "metoprolol": {
+    "summary": "The original abstract supported IV CL of 48 L/h. The label cited for V and use of a Cmax ratio to establish F remained problematic.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "The publisher's summary of the primary study gives CL of 0.8 ± 0.1 L/min in healthy subjects after 20 mg IV tartrate, yielding 48 L/h. CL was 1.0 L/min in the renal impairment group.",
+        "action": "Record the IV dose and identify evidence available only from the summary."
+      },
+      "volume": {
+        "evidence": "48 × 5/ln(2) reproduces the derived volume. The retrieved extended-release label did not contain the attributed 3.2–5.6 L/kg range.",
+        "action": "Find the original source for the volume range and keep it separate from the derived value."
+      },
+      "half_life": {
+        "evidence": "The ER label gives 3–7 h. The adopted 5 h is its midpoint. The archived reviewer note's 3–4 h/7–9 h figures were absent from the label retrieved. The primary clearance study gave 4.1 ± 1.0 h for healthy subjects.",
+        "action": "Distinguish a midpoint from a measured mean and preserve the label version for each figure."
+      },
+      "bioavailability": {
+        "evidence": "The quoted label compared peak concentrations between conventional oral tablets and IV administration. This ratio of about 50% is not a dose-normalized AUC ratio. The ER relative F was 77%, and the primary study reports steady-state F of 55 ± 7% in controls.",
+        "action": "Find primary or official evidence for conventional-tablet absolute F and discontinue deriving it from the Cmax ratio."
+      }
+    }
+  },
+  "mexiletine": {
+    "summary": "The V range and source_id were misassigned. The V/F definition remained unverified, leaving the systemic conversion and derived CL on hold.",
+    "group": "group-b",
+    "parameters": {
+      "clearance": {
+        "evidence": "(7 × 70) × ln(2)/11 reproduces the derived clearance. The source did not identify V as V/F, leaving the claimed CL/F basis unresolved.",
+        "action": "Verify the original volume definition and obtain the terminal half-life from the same study."
+      },
+      "volume": {
+        "evidence": "The source_1 label gives 5–7 L/kg. The quoted 5–9 L/kg range comes from the source_2 review abstract. Neither explicitly identifies V/F. The value 7 uses an upper bound or midpoint, depending on the source.",
+        "action": "Correct the source ID and reassess whether the volume was systemic or apparent."
+      },
+      "half_life": {
+        "evidence": "The source gives approximately 10–12 h in normal subjects. The 11 h midpoint was used to derive CL, so agreement is circular.",
+        "action": "Keep the midpoint assumption explicit."
+      },
+      "bioavailability": {
+        "evidence": "The label reports approximately 90% absorption. A separate official product SmPC section 5.2 explicitly gives systemic bioavailability of about 90%. F1=1 is solely a model-scale convention here.",
+        "action": "Link F to the systemic availability source, retain the product distinction and review V/F separately."
+      }
+    }
+  },
+  "moclobemide": {
+    "summary": "Initial IV CL, Vss and half-life, and initial oral F, matched the primary abstract. A single parameter set cannot generalize across repeat-dose-dependent kinetics.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "source_5 reported first-dose IV CL of 39.4 L/h in 12 normal men. IV CL after repeated oral dosing was 29.1 L/h.",
+        "action": "Retain the initial IV conditions, avoid extrapolation to repeated dosing or patients, and verify dosing, sampling and estimation in the full text."
+      },
+      "volume": {
+        "evidence": "First-dose IV Vss from source_5 was 84.3 L, an absolute value for that study population. It was not normalized to 70 kg. Substituting it for one-compartment V adds an assumption.",
+        "action": "Identify Vss explicitly and preserve its distinction from Vz and Vc."
+      },
+      "half_life": {
+        "evidence": "The first-dose IV elimination half-life was 1.60 h. The abstract’s 15% is a CV. The target’s SD=1 h came from the fixture.",
+        "action": "Distinguish the CV from the fixture SD and document transfer of an initial IV half-life to an oral model."
+      },
+      "bioavailability": {
+        "evidence": "Initial oral F was 0.56. The same study gave 0.86 at 1 week and 0.90 at 2 weeks. Distinguish the initial dose from the repeated 100 mg three-times-daily period.",
+        "action": "Retain initial oral conditions. Evaluate a steady-state model separately."
+      }
+    }
+  },
+  "montelukast": {
+    "summary": "Stored CL, Vss and half-life came from 7 mg IV in healthy older adults. F=.615 averages two group means, 61% in older and 62% in younger adults. It is a fixture midpoint.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "30.8 mL/min × 60/1000 = 1.848 L/h. In source_1 this was systemic CL in 12 healthy older adults after 7 mg IV over 5 minutes.",
+        "action": "Record the age group, IV route and 7 mg dose separately from the adult_healthy 100 mg oral scenario."
+      },
+      "volume": {
+        "evidence": "The 9.7 L in source_1 is elderly IV Vss. The CL conditions match, but a one-compartment V was not measured.",
+        "action": "Record the Vss definition and avoid adopting it solely on the basis of a terminal half-life comparison."
+      },
+      "half_life": {
+        "evidence": "Mean terminal IV half-life in healthy older adults was 6.7 h. Stored CL/Vss imply a one-compartment half-life of about 3.64 h. The discrepancy reflects compartment structure.",
+        "action": "Examine the original multicompartment disposition when reproducing the terminal phase."
+      },
+      "bioavailability": {
+        "evidence": "For 10 mg orally, mean F was 61% in older adults and 62% in a previously reported younger group. The midpoint .615 is neither a pooled estimate nor an individual's F. The abstract did not establish measurement of older-adult F after 7 days of repeat treatment.",
+        "action": "Obtain the group-specific F and timing from the full text and identify .615 as a constructed value."
+      }
+    }
+  },
+  "motavizumab_medi_524": {
+    "summary": "Primary full text and Table 2 were retrieved. Midpoints across adult IV dose groups for the parent antibody motavizumab were selected. These do not give pediatric RSV prophylaxis parameters.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "For 165–326 mL/day, midpoint 245.5/1000/24 = .0102291667 L/h. This combines dose groups at 0.3, 3, 15 and 30 mg/kg and does not estimate a single group mean.",
+        "action": "Keep dose-group values and identify the midpoint as a fixture selection with no measured or typical PopPK interpretation."
+      },
+      "volume": {
+        "evidence": "The parent antibody Vss ranged from 5.2 to 9.5 L, giving midpoint 7.35 L. The original volume definition was Vss.",
+        "action": "State both the cross-group midpoint and the substitution of Vss for one-compartment V."
+      },
+      "half_life": {
+        "evidence": "The text gives 19–34 days. The midpoint of 26.5 days × 24 = 636 h. Table 2 gives 18.9, 22.3, 20.4 and 34.4 days by group.",
+        "action": "Identify the rounded-range midpoint and retain its distinction from a measured mean or SD."
+      },
+      "bioavailability": {
+        "evidence": "F=1 is the IV route convention in this single-dose adult IV study. It does not measure an absorption fraction of 100%.",
+        "action": "Record an IV route definition."
+      }
+    }
+  },
+  "motavizumab_yte": {
+    "summary": "The original full text distinguishes the Fc variant from the parent. The documented midpoint of 43–68 disagrees with the chosen 55 mL/day.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "The text reports 43–68 mL/day. Stored .0022916667 L/h corresponds to 55 mL/day, whereas the documented midpoint gives 55.5 mL/day = .0023125 L/h. Rounding or selection of 55 was unexplained.",
+        "action": "Decide on an explicit choice or the exact midpoint and align the raw value, formula and normalized value. The audit preserved existing values."
+      },
+      "volume": {
+        "evidence": "The stored 6.744599 L follows selected CL 55 mL/day × 85 days / ln(2) with unit conversion. This is one-compartment V constructed from terminal half-life and CL. The published Vss range was 4.6–8.3 L.",
+        "action": "Resolve CL selection and retain the distinction between derived V and Vss."
+      },
+      "half_life": {
+        "evidence": "The 70–100-day midpoint is 85 days × 24 = 2040 h. Table 2 reports group values of 69.5, 100.4, 84.3 and 73.2 days.",
+        "action": "Record the use of 85 days to derive V and distinguish it from an observed mean."
+      },
+      "bioavailability": {
+        "evidence": "F=1 defines the adult IV input. Transfer of adult YTE IV data to a parent antibody, other YTE antibodies or children is unsupported.",
+        "action": "Identify the product down to the M252Y/S254T/T256E variant."
+      }
+    }
+  },
+  "omeprazole": {
+    "summary": "The primary abstract gives CL of 624 mL/min. The stored conversion of 43.56 L/h was erroneous. Vss of 0.23 L/kg was supported, while the raw 0.4 L/kg and an older note conflicted.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "In source_4, 8 young healthy subjects received 10 mg IV and a 20 mg buffered oral solution. Median systemic CL of 624 mL/min × 60/1000 gives 37.44 L/h, differing from stored 43.56 L/h.",
+        "action": "Flag the arithmetic difference for correction and verify recalculated derived values, theta and AUC."
+      },
+      "volume": {
+        "evidence": "In source_4 mean IV Vss was 0.23 ± 0.04 L/kg. At 70 kg, the calculation gives 16.1 L. pk_raw retained 0.4 L/kg and basis_note still said unresolved.",
+        "action": "Link the older raw value and the newly adopted value to their sources. Identify 70 kg as a standardization assumption."
+      },
+      "half_life": {
+        "evidence": "The label in source_2 gives 0.5–1 h in healthy subjects. The .75 h midpoint differs in meaning from the IV and oral medians of 35 and 39 minutes in source_4.",
+        "action": "Keep label ranges and primary medians distinct. A midpoint is not an observed arithmetic mean."
+      },
+      "bioavailability": {
+        "evidence": "The fixture selected .35 from the delayed-release 20–40 mg label’s F estimate of about 30–40%. The label describes nonlinear AUC above 40 mg due to first-pass saturation. Constant F at 100 mg was unvalidated.",
+        "action": "Exclude the 100 mg scenario from clinical use or obtain independent evidence for that dose and formulation."
+      }
+    }
+  },
+  "raltegravir": {
+    "summary": "Two-compartment PopPK Table 2 supported CL/F of 60.2. F=1 was a relative scale but was used to generate systemic values. V combined this CL/F with half-life from another study.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "Table 2 in source_1 gives CL/F=60.2 L/h (SE 44.3%) from a two-compartment model in HIV-positive and healthy subjects. The provenance exact_quote covers half-life, not CL.",
+        "action": "Cite Table 2 for CL/F and distinguish it from systemic CL."
+      },
+      "volume": {
+        "evidence": "Calculated V/F is 677.431883 L = 60.2 × 7.8/ln(2). This differs from the primary two-compartment V1/F of 223 L and V2/F of 113 L. The 7.8 h half-life comes from another healthy-subject study.",
+        "action": "Record a synthetic one-compartment V/F, with no measured Vss, Vz or Vc claim."
+      },
+      "half_life": {
+        "evidence": "PMC3165315 (source_2) gives plasma geometric mean half-life of 7.8 h (95% CI 5.5–11.3) in 6 healthy men after one oral 400 mg dose. The target labels it an arithmetic mean.",
+        "action": "Preserve the GM and 95% CI. A CI is not an individual range or SD."
+      },
+      "bioavailability": {
+        "evidence": "Table 2 in source_1 fixes reference-group F at 1 as a relative scale. It does not show measured absolute F=1. Stored bioavailability_frac=1 cannot support a systemic CL or V conversion.",
+        "action": "Leave absolute F unresolved and retain F1=1 only as the apparent-parameter convention."
+      }
+    }
+  },
+  "sildenafil": {
+    "summary": "The evidence did not support treating V=105 L as V/F or storing 44% in place of a mean F of 41%. source_2 studied onset of erectile-dysfunction treatment effect and did not directly estimate the PK parameters.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "The 18.1951 L/h derives from 105 × ln(2)/4 in a one-compartment model. The premise that 105 L is V/F is wrong. Additional primary Table 1 gives IV CL of 40.8 L/h. The derived number is unqualified as either measured CL/F or systemic CL.",
+        "action": "Reassess the relation among systemic CL, Vss and terminal half-life. Distinguish measured CL/F."
+      },
+      "volume": {
+        "evidence": "FDA source_3 identifies 105 L as Vss. Additional primary study PMC1874258 explicitly describes IV estimation in the Methods and Table 1. The word apparent in prose cannot on its own establish V/F.",
+        "action": "Reclassify the 105 L as systemic IV Vss and assess the effects on F corrections, theta and derived values."
+      },
+      "half_life": {
+        "evidence": "DailyMed source_1 gives a terminal half-life near 4 h. source_2 concerns duration of efficacy and cites earlier PK summaries; it supplies no new PK estimate.",
+        "action": "Distinguish the approximate label value from original estimates such as harmonic means. It cannot independently justify deriving CL from Vss."
+      },
+      "bioavailability": {
+        "evidence": "The label in source_1 gives mean absolute F of 41% (range 25–63%). Stored .44 is the range midpoint, differing from both the raw 41% and the 41% in primary Table 1. Its derivation was undocumented.",
+        "action": "Retain mean and range, and correct the classification of 44% as a measured mean."
+      }
+    }
+  },
+  "sufentanil": {
+    "summary": "The fixture correctly identified 30 mcg sublingually. The DSUVIA label supported CL/F 108 L/h, half-life 13.4 h, F 53% and AUC0-inf .278 ng·h/mL.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "The DSUVIA label gives mean apparent plasma CL of 108 L/h after a single sublingual dose. The CL/F convention F1=1 is consistent. It cannot be transferred to swallowed oral dosing.",
+        "action": "Obtain source-population details from the primary PK study. A label mean does not define the distribution across subjects."
+      },
+      "volume": {
+        "evidence": "Derived V is 2087.868 L = 108 × 13.4/ln(2). The label did not report this as an observed Vd. It produces the specified terminal slope in a one-compartment model.",
+        "action": "Mark V as derived and exclude agreement with the input half-life from independent validation."
+      },
+      "half_life": {
+        "evidence": "The label gives 13.4 h as mean terminal half-life after a single dose. Repeated dosing, IV half-life and duration of action have different meanings.",
+        "action": "Align targets.used_to_calibrate_cl_v=false with the documented use of half-life to derive V."
+      },
+      "bioavailability": {
+        "evidence": "Absolute F near 53% for 30 mcg sublingual was relative to 30 mcg IV over 1 minute. Swallowed oral dosing gives 9%.",
+        "action": "Preserve the SL and GI oral distinction. F1=1 in an apparent model does not imply 100% absolute F."
+      }
+    }
+  },
+  "tefibazumab": {
+    "summary": "The values match the primary summary for 8 patients with ESRD on hemodialysis, receiving 10 or 20 mg/kg IV. Clinical use of these values in an adult_healthy 100 mg single-dose scenario remained on hold.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "source_1’s abstract gives mean 12 mL/h = .012 L/h. This approximates group CL of 12.65 and 11.80 mL/h in Table 1, for 2 dialysis groups of 4 patients each.",
+        "action": "Retain ESRD, hemodialysis and the 10–20 mg/kg 30-minute IV infusion conditions."
+      },
+      "volume": {
+        "evidence": "Mean 7.3 L in the abstract summarizes group values of 7.43 and 7.11 L from Table 1. The NCA methods refer to V without establishing Vss.",
+        "action": "Verify the volume definition in the original analysis before labelling Vss or Vc."
+      },
+      "half_life": {
+        "evidence": "The abstract’s 17–18 days gives a midpoint of 17.5 × 24 = 420 h. Table 1 gives 439.35 and 416.69 h. Neither observed group mean was 420 h.",
+        "action": "Identify the range midpoint. An observed mean or SD-based target requires corresponding evidence."
+      },
+      "bioavailability": {
+        "evidence": "F=1 defines IV input. Extravascular bioavailability was not measured.",
+        "action": "Record the IV route convention."
+      }
+    }
+  },
+  "tizanidine": {
+    "summary": "The label supported Vss, F and half-life. The 46.5795 L/h CL combined IV Vss and an oral half-life. Its use as clinical clearance remained unverified.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "2.4 L/kg × 70 kg × ln(2)/2.5 h = 46.57949 L/h. The label did not report this as systemic CL. IV Vss and an oral terminal half-life do not identify that clearance.",
+        "action": "Obtain primary CL from matched conditions before clinical use."
+      },
+      "volume": {
+        "evidence": "Mean healthy-adult IV Vss was 2.4 L/kg (CV 21%), or 168 L at 70 kg. It is not V/F.",
+        "action": "Distinguish Vss from terminal volume."
+      },
+      "half_life": {
+        "evidence": "Metabolism and Excretion gives approximately 2.5 h (CV 33%). A separate fasted 8 mg formulation comparison also gives about 2 h.",
+        "action": "Specify formulation and feeding, identify target SD of 1 h as a fixture choice, and document the use of half-life to derive CL."
+      },
+      "bioavailability": {
+        "evidence": "Absolute oral F was about 40% (CV 24%). Tablet and capsule were bioequivalent only while fasting. Food and sprinkling capsule contents altered absorption.",
+        "action": "Require formulation and feeding status. The 100 mg scenario exceeded the studied 1–20 mg linearity range."
+      }
+    }
+  },
+  "triazolam": {
+    "summary": "The primary study supported CL/F of 31.56 L/h and a separate primary abstract supported 44% F. V combined this CL/F with a half-life midpoint from another source. Clinical extrapolation to 100 mg was unsupported.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "Source_3, PMID 3567010, studied 54 healthy young men after 0.5 mg orally. Mean oral CL was 526 ± 38 mL/min (mean ± SEM), or 31.56 L/h after multiplication by 60/1000.",
+        "action": "Retain SEM separately from SD. This is absolute CL/F in a population with mean weight 77 kg, without 70 kg normalization."
+      },
+      "volume": {
+        "evidence": "159.3601 L = 31.56 × 3.5/ln(2). This one-compartment V/F combines a label half-life midpoint and CL/F from another study.",
+        "action": "Record a cross-study derived volume and the dependence of the half-life check."
+      },
+      "half_life": {
+        "evidence": "The midpoint of 1.5–5.5 h is 3.5 h. The primary clearance study gives mean half-life of 2.6 h.",
+        "action": "Keep the midpoint distinct from the observed arithmetic mean."
+      },
+      "bioavailability": {
+        "evidence": "No value_provenance entry supported stored .44. A separate primary abstract, PMID 7593708, reports mean F of 44% in 12 men after a 0.25 mg commercial oral tablet versus IV. The clearance study used 0.5 mg.",
+        "action": "Add the source_id and study conditions, distinguishing absolute F from F1=1 in the CL/F model."
+      }
+    }
+  },
+  "verapamil": {
+    "summary": "The original IV/oral study in 6 subjects supported CL, Vd(area) and F. The 5.1 h half-life is a separate label range midpoint. The two-compartment study’s terminal half-life was 4.21 h.",
+    "group": "group-c",
+    "parameters": {
+      "clearance": {
+        "evidence": "In source_3, 6 healthy subjects received 10 mg IV. Mean systemic body CL 500.64 mL/min × 60/1000 = 30.0384 L/h in a two-compartment model.",
+        "action": "Do not combine this with enantiomer-specific repeated-dose clearance."
+      },
+      "volume": {
+        "evidence": "IV Vd(area) 2.51 L/kg × 70 kg = 175.7 L. The original phrase apparent volume refers to an area-method volume, without oral F in its definition.",
+        "action": "Retain Vd(area)/Vz as the volume type. Vss and Vc have different definitions."
+      },
+      "half_life": {
+        "evidence": "The selected 5.1 h is the midpoint of mean half-lives of 2.8–7.4 h from single-dose studies in the label. Mean IV terminal half-life in source_3 was 4.21 h.",
+        "action": "Identify 5.1 h as a fixture midpoint."
+      },
+      "bioavailability": {
+        "evidence": "A 120 mg oral/10 mg IV comparison in 6 subjects gave mean F of 22.47% = .2247. These single-dose results do not establish repeated-dose or extended-release F.",
+        "action": "Check the oral formulation in the full text. The abstract does not identify it as immediate release."
+      }
+    }
+  }
+}

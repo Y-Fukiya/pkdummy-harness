@@ -1,3 +1,11 @@
+---
+layout: page
+title: PKDUMMYとmrgsolveで読む、4つの濃度曲線
+permalink: /MRGSOLVE_FIRST_RUN.ja.html
+lang: ja
+lang_pair: /en/mrgsolve-first-run/
+---
+
 # PKDUMMYとmrgsolveで読む、4つの濃度曲線
 
 薬剤を選ぶと、PKDUMMYが投与量とモデルの設定を読み、Rのmrgsolveが時間ごとの濃度を計算します。今回の単回投与教材では、静注にアルフェンタニル、経口投与にトリアゾラムを使います。
@@ -28,13 +36,19 @@ Rscript --vanilla scripts/first_pk.R
 
 飲んだ薬は、まず水槽の外にある「吸収待ちの袋」に入ります。袋と水槽の間に**インクを通しにくいフィルター**があると考えてください。水槽に届くのはインクで、水量Vは一定です。
 
-```mermaid
-flowchart TD
-  I["静注：インクを直接入れる"] --> C["水槽：インク量 CENT、一定の水量 V"]
-  P["経口：吸収待ちのインク GUT"] -->|"フィルターを通る速さ KA × GUT"| C
-  C -->|"インクを除く速さ CL × 濃度"| E["除去されたインク"]
-  C -->|"インク量 ÷ 水量"| O["予測濃度 IPRED"]
-```
+<link rel="stylesheet" href="{{ '/assets/first-pk-flow.css' | relative_url }}">
+
+<figure class="pk-flow" aria-label="投与・除去と予測濃度">
+  <div class="pk-step"><strong>静脈内ボーラス</strong><small>薬を直接入れる</small></div>
+  <div class="pk-step"><strong>経口投与・吸収待ちの袋 GUT</strong><small>吸収速度 = KA × 袋に残った量</small></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step pk-wide pk-main"><strong>中央コンパートメント</strong><small>一定の水量 V の中に薬の量 CENT がある</small></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step"><strong>除去</strong><small>速度 = CL × 濃度</small></div>
+  <div class="pk-step"><strong>予測濃度</strong><small>IPRED = 薬の量 ÷ V</small></div>
+</figure>
 
 **KA**（1/h）は、残っているインクの量に対する通りやすさです。KAが同じなら、袋に多く残っているときほど、単位時間に多く通ります。水槽に入る速さが除去する速さを上回る間は濃度が上がり、逆になると下がります。
 
@@ -60,18 +74,27 @@ flowchart TD
 
 ## 投与量から出力までを追う
 
-```mermaid
-flowchart TD
-  S["薬剤名で設定ファイルを選ぶ"] --> D["1回量・経路・出典"]
-  S --> M["CL・V・経口ならKA"]
-  M -->|"ETAを適用"| T["個人のCL・V・KA"]
-  T --> R["mrgsolveで時間変化を計算"]
-  D --> R
-  R --> I["予測濃度 IPRED"]
-  I -->|"EPSを適用"| O["模擬観測値 DV"]
-  I --> CSV["CSVの観測行"]
-  O --> CSV
-```
+<figure class="pk-flow" aria-label="薬剤の設定からCSV出力まで">
+  <div class="pk-step pk-wide pk-main"><strong>薬剤の設定ファイル</strong></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step"><strong>投与条件</strong><small>1回量・経路・出典</small></div>
+  <div class="pk-step"><strong>典型パラメータ</strong><small>CL・V・経口ならKA</small></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step"><strong>投与イベント</strong><small>設定された量を投与</small></div>
+  <div class="pk-step"><strong>個人のパラメータ</strong><small>CL・V・KAにETAを適用</small></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step pk-wide pk-main"><strong>mrgsolve</strong><small>時間ごとの濃度を計算</small></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step"><strong>IPRED</strong><small>個人の予測濃度</small></div>
+  <div class="pk-step"><strong>DV</strong><small>IPREDにEPSを適用</small></div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-arrow" aria-hidden="true">↓</div>
+  <div class="pk-step pk-wide pk-main"><strong>CSVの観測行</strong><small>IPREDとDVを記録</small></div>
+</figure>
 
 1薬剤だけ試すときは、下のコマンドを使います。この例は個人差あり、残差なしです。`--no-iiv` を追加すると典型値のみ、`--no-residual` を外すと残差ありに切り替わります。
 

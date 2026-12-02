@@ -1,0 +1,31 @@
+.pk-flow {
+  --pk-flow-line: #47716f;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem .65rem;
+  max-width: 42rem;
+  margin: 1.25rem 0 1.75rem;
+  color: #203d44;
+  text-align: center;
+}
+
+.pk-flow > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pk-flow .pk-step {
+  display: grid;
+  align-content: center;
+  gap: .15rem;
+  padding: .55rem .6rem;
+  border: 1px solid #91ada9;
+  border-radius: .4rem;
+  background: #f3f8f7;
+  line-height: 1.4;
+}
+
+.pk-flow .pk-wide { grid-column: 1 / -1; }
+.pk-flow .pk-main { background: #dcefea; border-color: var(--pk-flow-line); }
+.pk-flow .pk-arrow { color: var(--pk-flow-line); font-size: 1.1rem; line-height: 1; }
+.pk-flow small { font-size: .85em; }

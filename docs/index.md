@@ -2,6 +2,8 @@
 layout: default
 title: PKダミーデータの実行ガイドと薬剤台帳
 home: true
+lang: ja
+lang_pair: /en/
 description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・NCA・PopPKの解析工程を検査するためのガイド。
 ---
 
@@ -32,7 +34,9 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
 <section class="frame resources">
   <h2>仕組みと資料</h2>
   <div class="link-list">
+    <a href="{{ '/features/' | relative_url }}">機能を比較して使い方を選ぶ <span aria-hidden="true">→</span></a>
     <a href="{{ '/dose-sources/' | relative_url }}">37薬剤の投与量・経路・原典を確認する <span aria-hidden="true">→</span></a>
+    <a href="{{ '/dose-review/' | relative_url }}">投与量の変更点と検証結果 <span aria-hidden="true">→</span></a>
     <a href="{{ '/architecture/' | relative_url }}">CLI・AI・別配布Skillsの関係 <span aria-hidden="true">→</span></a>
     <a href="{{ '/parameter-values/' | relative_url }}">パラメータの一覧表・CSV <span aria-hidden="true">→</span></a>
     <a href="{{ '/reference/' | relative_url }}">手順書・検証記録・リリースノート <span aria-hidden="true">→</span></a>

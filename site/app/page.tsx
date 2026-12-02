@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import rawBundle from "./drugs.json";
+import auditSummaries from "./audit-summaries.en.json";
 import parameterAudit from "../../docs/research/2026-10-02-all-drug-audit/all-drug-audit.json";
 
 type Language = "ja" | "en";
@@ -13,10 +14,26 @@ const auditLabels: Record<string, [string, string]> = {
   UNVERIFIED: ["未確認", "Unverified"],
   DERIVED: ["導出", "Derived"],
 };
-const correctionReportUrl = "/pkdummy-harness/parameter-corrections/";
-const auditReportUrl = "https://github.com/Y-Fukiya/pkdummy-harness/blob/main/docs/research/2026-10-02-all-drug-audit/REPORT.md";
+function handbookPath(lang: Language, page = "") {
+  return `/pkdummy-harness/${lang === "en" ? "en/" : ""}${page}`;
+}
+type AuditTranslation = {
+  group: string;
+  summary: string;
+  parameters: Record<string, { evidence: string; action: string }>;
+};
+const englishAudit: Record<string, AuditTranslation> = auditSummaries;
+const auditArchive = "research/2026-10-02-all-drug-audit/";
+const englishLocators: Record<string, string> = {
+  "原著Abstract Methods/Results": "Original article abstract, Methods and Results",
+  "source_6 conference abstract Results（未取得）": "source_6 conference abstract, Results (not retrieved)",
+  "原著Abstract": "Original article abstract",
+  "保存conversion formula; Abstract": "Stored conversion formula and article abstract",
+};
 function AuditPanel({ slug, lang, currentNotes = [] }: { slug?: string; lang: Language; currentNotes?: string[] }) {
   const item = parameterAudit.drugs.find((drug) => drug.slug === slug);
+  const translation = item && englishAudit[item.slug];
+  const report = lang === "en" ? auditArchive + "report/" : auditArchive + "REPORT.html";
   return <section className="panel audit-panel" aria-label={lang === "ja" ? "修正前のパラメータ監査" : "Historical parameter audit"}>
     <span className="eyebrow">PARAMETER AUDIT · {parameterAudit.audit_date}</span>
     <h2>{lang === "ja" ? "2026-10-02監査の記録" : "Audit record from 2026-10-02"}</h2>
@@ -27,15 +44,22 @@ function AuditPanel({ slug, lang, currentNotes = [] }: { slug?: string; lang: La
       {currentNotes.map(note => <p key={note}>{note}</p>)}
     </aside>}
     {item ? <>
-      <p>{item.summary}</p>
+      <p>{lang === "en" ? translation?.summary : item.summary}</p>
       <div className="audit-items">{item.parameters.map((entry) => <details key={entry.parameter}>
         <summary><strong>{({clearance: "CL", volume: "V", half_life: "t½", bioavailability: "F"} as Record<string, string>)[entry.parameter] ?? entry.parameter}</strong><span className={`audit-verdict audit-${entry.verdict.toLowerCase()}`}>{auditLabels[entry.verdict]?.[lang === "ja" ? 0 : 1] ?? entry.verdict}</span></summary>
-        <p>{entry.reason}</p><p><strong>{lang === "ja" ? "次の対応: " : "Required action: "}</strong>{entry.required_action}</p>
-        <p>{entry.locator} · {entry.access_level}</p>
+        {lang === "en" ? <>
+          <p>{translation?.parameters[entry.parameter].evidence}</p>
+          {translation?.parameters[entry.parameter].action && <p><strong>Requested action: </strong>{translation.parameters[entry.parameter].action}</p>}
+          <details><summary>Original review notes (Japanese)</summary>
+            <p lang="ja">{entry.reason}</p><p lang="ja">{entry.required_action}</p>
+          </details>
+        </> : <><p>{entry.reason}</p><p><strong>次の対応: </strong>{entry.required_action}</p></>}
+        <p>{lang === "en" ? englishLocators[entry.locator] ?? entry.locator : entry.locator} · {entry.access_level}</p>
         {entry.source_urls.map((url) => <a key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}
       </details>)}</div>
     </> : <div className="audit-counts">{Object.entries(parameterAudit.verdict_counts).map(([key, count]) => <span key={key}>{auditLabels[key]?.[lang === "ja" ? 0 : 1] ?? key}<strong>{count}</strong></span>)}</div>}
-    <a href={auditReportUrl}>{lang === "ja" ? "監査レポート全文" : "Full audit report"} ↗</a>
+    {lang === "en" && item && translation && <p><a href={handbookPath("en", auditArchive + translation.group + "/#drug-" + item.slug)}>Read the archived findings for {item.slug}</a></p>}
+    <a href={handbookPath(lang, report)}>{lang === "ja" ? "監査レポート全文" : "Read the full audit report"} →</a>
   </section>;
 }
 
@@ -543,15 +567,15 @@ function FixtureContext({ drug, lang }: { drug: Drug; lang: Language }) {
     <h3>{statusForDrug(drug, lang)}</h3>
     <ul>{drug.fixture_context_i18n.reasons.map(reason => <li key={reason.en}>{reason[lang]}</li>)}</ul>
     <p>{lang === "ja" ? "半減期スクリーニング" : "Half-life screen"}: {check.evaluated
-      ? `${lang === "ja" ? "CL/Vからの半減期 / 記録半減期" : "Implied / recorded half-life"} = ${check.ratio?.toFixed(3)} (${check.implied_h?.toFixed(3)} h / ${check.reported_h} h). ${check.hold_candidate ? (lang === "ja" ? "1.5倍閾値を超過・保留候補" : "Beyond the 1.5-fold threshold; hold candidate") : (lang === "ja" ? "閾値内・臨床妥当性は未判定" : "Within threshold; clinical validity not established")}`
+      ? `${lang === "ja" ? "CL/Vからの半減期 / 記録半減期" : "Implied / recorded half-life"} = ${check.ratio?.toFixed(3)} (${check.implied_h?.toFixed(3)} h / ${check.reported_h} h). ${check.hold_candidate ? (lang === "ja" ? "2/3未満または1.5超・保留候補" : "Outside the 2/3 to 1.5 range (hold candidate)") : (lang === "ja" ? "判定基準内" : "Within screening limits")}`
       : (lang === "ja" ? "評価不能・妥当とは判定しません" : "Not evaluable; no validity conclusion")}</p>
     {check.circular && <p>{lang === "ja" ? "CL・V・半減期のいずれかを他の値から導出しています。比が1でも独立した整合性確認にはなりません。" : "At least one of CL, V and half-life is derived from the others. A ratio of 1 is not an independent validation."}</p>}
     {drug.fixture_limitations.length > 0 && <><h3>{lang === "ja" ? "原典に基づく制約" : "Source-based limitations"}</h3><ul>{drug.fixture_limitations.map(limitation => {
       const source = drug.sources.find(item => item.id === limitation.source_id);
       return <li key={limitation.code}>{drug.fixture_context_i18n.fixture_limitations[limitation.code][lang]} {source?.url && <a href={source.url} target="_blank" rel="noreferrer">{limitation.source_id} ↗</a>} <small>{limitation.source_locator}</small></li>;
     })}</ul></>}
-    {drug.slug === "felodipine" && <p><a href="/pkdummy-harness/felodipine-label-review/">{lang === "ja" ? "フェロジピンの公式ラベル照合と保留継続の根拠" : "Felodipine official-label review and rationale for continued hold"} ↗</a></p>}
-    <a href="/pkdummy-harness/fixture-governance/">{lang === "ja" ? "評価・投与設定・値の選択方針" : "Assessment, regimen and selection policy"} ↗</a>
+    {drug.slug === "felodipine" && <p><a href={handbookPath(lang, "felodipine-label-review/")}>{lang === "ja" ? "フェロジピンの公式ラベル照合と保留継続の根拠" : "Felodipine official-label review and rationale for continued hold"} ↗</a></p>}
+    <a href={handbookPath(lang, "fixture-governance/")}>{lang === "ja" ? "評価・投与設定・値の選択方針" : "Assessment, regimen and selection policy"} ↗</a>
   </section>;
 }
 
@@ -861,7 +885,7 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
         <h2>{lang === "ja" ? "現行パラメータの修正と制約" : "Current corrections and limitations"}</h2>
         <p>{lang === "ja" ? "原典に基づく修正を実行spec・INDEX・表示データへ反映しています。原典値の照合と臨床モデルの妥当性確認は別です。" : "Source corrections are reflected in the execution spec, INDEX, and displayed data. Matching source values is separate from clinical model validation."}</p>
         <ul>{drug.fixture_context_i18n.correction_notes.map(note => <li key={note.en}>{note[lang]}</li>)}</ul>
-        <a href={correctionReportUrl}>{lang === "ja" ? "修正値・換算式・原典を確認" : "Values, equations and source references"} ↗</a>
+        <a href={handbookPath(lang, "parameter-corrections/")}>{lang === "ja" ? "修正値・換算式・原典を確認" : "Values, equations and source references"} ↗</a>
       </section>}
       <FixtureContext drug={drug} lang={lang} />
       <AuditPanel slug={drug.slug} lang={lang} currentNotes={Object.values(drug.provenance).flatMap(value => {
@@ -1120,6 +1144,7 @@ function Catalog({
           <div className="hero-note readiness-note"><span className="dot" /> {lang === "ja"
             ? `原典修正 2026-10-28。全${parameterAudit.drug_count}薬剤とも臨床モデルとしては未承認です。`
             : `Source corrections updated 2026-10-28. None of the ${parameterAudit.drug_count} drugs is approved as a clinical model.`}</div>
+          <p><a href={handbookPath(lang, "parameter-values/")}>{lang === "en" ? "Parameter table and CSV downloads" : "パラメータの一覧表・CSV"}</a></p>
           <a className="mobile-catalog-jump" href="#catalog-section">{t.mobileCatalogJump} →</a>
         </div>
         <div className="hero-stamp">
@@ -1163,15 +1188,15 @@ function Catalog({
         <span className="eyebrow">CURRENT SNAPSHOT · 2026-10-28</span>
         <h2>{lang === "ja" ? "実行specと表示値を統一しました" : "Displayed values match execution specs"}</h2>
         <p>{lang === "ja" ? "CL・V・F1・投与経路・INDEXと表示データの一致を公開前に検査しています。数値の整合性は臨床的な妥当性の証明ではありません。" : "CL, V, F1, route, INDEX and displayed data are checked together before publication. Numerical consistency does not establish clinical validity."}</p>
-        <a href={correctionReportUrl}>{lang === "ja" ? "2026-10-28の原典修正と残る制約" : "2026-10-28 source corrections and remaining limitations"} ↗</a>
+        <a href={handbookPath(lang, "parameter-corrections/")}>{lang === "ja" ? "2026-10-28の原典修正と残る制約" : "2026-10-28 source corrections and remaining limitations"} ↗</a>
       </section>
       <section className="panel fixture-context" aria-label={lang === "ja" ? "全薬剤の評価と投与設定" : "Library assessment and regimen context"}>
         <h2>{lang === "ja" ? "全37剤の評価状態と計算用投与設定" : "Assessment and computational regimens for all 37 drugs"}</h2>
         <p>{lang === "ja" ? "臨床モデル評価" : "Clinical model assessment"}: {bundle.drugs.filter(drug => drug.simulation_validity.status === "clinical_hold").length} {lang === "ja" ? "剤保留" : "on hold"} · {bundle.drugs.filter(drug => drug.simulation_validity.status === "not_assessed").length} {lang === "ja" ? "剤未評価" : "not assessed"}. {bundle.drugs.filter(drug => drug.fixture_assessment.half_life_check.hold_candidate).length} {lang === "ja" ? "剤が半減期の1.5倍スクリーニングで保留候補です。" : "drugs are hold candidates under the 1.5-fold half-life screen."}</p>
         <p>{lang === "ja" ? "薬剤資料に基づく1回分の投与量・経路・投与時間を選び、出典と計算条件を各詳細画面に表示しています。CL・Vや吸収のモデル評価も確認できます。" : "Each drug records a source-referenced dose, route and input duration for one administration. Detail pages provide the source, simulation conditions and model assessment."}</p>
-        <a href="/pkdummy-harness/fixture-governance/">{lang === "ja" ? "評価・用量・範囲選択の方針と原典" : "Assessment, dose and selection policy with sources"} ↗</a>
+        <a href={handbookPath(lang, "fixture-governance/")}>{lang === "ja" ? "評価・用量・範囲選択の方針と原典" : "Assessment, dose and selection policy with sources"} ↗</a>
       </section>
-      <p><a href="/pkdummy-harness/atlas-output-semantics/">{lang === "ja" ? "表示と生成データへの評価情報の引き継ぎ" : "Display semantics and assessment context in generated data"} ↗</a></p>
+      <p><a href={handbookPath(lang, "atlas-output-semantics/")}>{lang === "ja" ? "表示と生成データへの評価情報の引き継ぎ" : "Display semantics and assessment context in generated data"} ↗</a></p>
       <AuditPanel lang={lang} />
 
       <div className="metrics">
@@ -1199,11 +1224,25 @@ function Catalog({
   );
 }
 
-export default function Home() {
+export default function Home({ language }: { language?: Language }) {
   const [bundle] = useState<DrugBundle>(initialBundle);
-  const [lang, setLang] = useState<Language>("ja");
+  const [localLanguage, setLocalLanguage] = useState<Language>("ja");
+  const lang = language ?? localLanguage;
   const [query, setQuery] = useState("");
   const [route, setRoute] = useState("all");
+  const [initialized, setInitialized] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const savedRoute = params.get("route");
+    setRoute(savedRoute && ["po", "iv", "sl"].includes(savedRoute) ? savedRoute : "all");
+    setQuery(params.get("q") ?? "");
+    if (!language && params.get("lang") === "en") setLocalLanguage("en");
+    setInitialized(true);
+  }, [language]);
+  const filters = new URLSearchParams();
+  if (query) filters.set("q", query);
+  if (route !== "all") filters.set("route", route);
+  const queryString = filters.size ? `?${filters}` : "";
   const [hash, setHash] = useState("");
   const previousDrug = useRef<string | null>(null);
   const slug = hash.match(/^#drug=([a-z0-9_%-]+)(?:&section=about)?$/)?.[1];
@@ -1218,8 +1257,13 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (!initialized) return;
+    const url = new URL(window.location.href);
+    url.search = queryString;
+    if (!language && lang === "en") url.searchParams.set("lang", "en");
     document.documentElement.lang = lang;
-  }, [lang]);
+    window.history.replaceState(window.history.state, "", url);
+  }, [initialized, queryString, lang, language]);
 
   useEffect(() => {
     let target: HTMLElement | null = null;
@@ -1248,13 +1292,25 @@ export default function Home() {
     <div className="site-shell">
       <aside className="sidebar">
         <button className="brand" onClick={backToCatalog} type="button"><span className="brand-mark">PK</span><span><strong>{t.brand}</strong><small>source-linked docs</small></span></button>
-        <nav className="side-nav" aria-label="Documentation navigation"><button className={!selected ? "active" : ""} onClick={backToCatalog} type="button"><span>⌂</span>{t.catalog}</button><a href={aboutHref}><span>◎</span>{t.readGuide}</a></nav>
+        <nav className="side-nav" aria-label={lang === "en" ? "Documentation navigation" : "台帳内の移動"}><button className={!selected ? "active" : ""} onClick={backToCatalog} type="button"><span>⌂</span>{t.catalog}</button><a href={aboutHref}><span>◎</span>{t.readGuide}</a></nav>
         <div className="sidebar-rule" />
         <div className="sidebar-note"><span className="eyebrow">SOURCE POLICY</span><p>{lang === "ja" ? "URLの存在だけでは値単位の直接根拠とみなしません。確認済み・導出・fixture仮定・未確認を分けて表示します。" : "A URL alone is not treated as value-level evidence. Checked, derived, fixture-policy, and unconfirmed claims stay separate."}</p></div>
         <div className="sidebar-foot"><span>PKDUMMY-HARNESS</span><span>2026 · bilingual</span></div>
       </aside>
       <main className="main-content">
-        <header className="topbar"><div className="breadcrumbs"><a href="/pkdummy-harness/">{lang === "ja" ? "トップ" : "Home"}</a><span>/</span><strong>{selected ? selected.slug : t.catalog}</strong></div><div className="top-actions"><a className="mobile-about-link" href={aboutHref}>{t.readGuide}</a><span className="lang-label">{t.language}</span><button className={lang === "ja" ? "lang active" : "lang"} onClick={() => setLang("ja")} type="button">日本語</button><button className={lang === "en" ? "lang active" : "lang"} onClick={() => setLang("en")} type="button">EN</button></div></header>
+        <header className="topbar">
+          <div className="breadcrumbs"><a href={handbookPath(lang)}>{lang === "ja" ? "トップ" : "Home"}</a><span>/</span><strong>{selected ? selected.slug : t.catalog}</strong></div>
+          <div className="top-actions"><a className="mobile-about-link" href={aboutHref}>{t.readGuide}</a><span className="lang-label">{t.language}</span>
+            {(["ja", "en"] as const).map(code => {
+              const label = code === "ja" ? "日本語" : "English";
+              const className = lang === code ? "lang active" : "lang";
+              if (!language) {
+                return <button type="button" key={code} className={className} lang={code} aria-pressed={lang === code} onClick={() => setLocalLanguage(code)}>{label}</button>;
+              }
+              return <a key={code} className={className} lang={code} hrefLang={code} aria-current={lang === code ? "page" : undefined} href={handbookPath(code, "parameters/") + queryString + hash}>{label}</a>;
+            })}
+          </div>
+        </header>
         {selected ? <DetailView drug={selected} lang={lang} onBack={backToCatalog} /> : <Catalog bundle={bundle} lang={lang} query={query} setQuery={setQuery} route={route} setRoute={setRoute} onOpen={openDrug} />}
       </main>
     </div>

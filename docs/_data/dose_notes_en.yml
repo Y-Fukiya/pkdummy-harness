@@ -1,0 +1,30 @@
+# Details from the Japanese teaching notes in regimen.dose_reference.context_ja
+# that complement the English source_context in the executable specification.
+abciximab: The historical US label places the bolus 10–60 minutes before PCI. This specifies timing relative to the procedure. The model assumes an instantaneous bolus and omits the subsequent 12-hour infusion.
+aciclovir: The course in the label lasts ten days. The listed product is packaged as 400 mg tablets. The 200 mg value describes one administration.
+albuterol: The volunteers were fasting. The other two received 200 µg. The eight in the 400 µg group subsequently received 10 µg/min for up to two hours.
+alfentanil: At 70 kg, 5 µg/kg corresponds to 0.35 mg. Instantaneous input is a model assumption. The three-minute duration in the label applies to a separate high-dose general-anesthesia induction regimen.
+alprazolam: The selected value is the dose in the oral period of the PK study. The study did not establish a starting dose for treatment.
+amikacin: The simulation uses the fixed 500 mg dose in the label’s PK study. Recalculating the accompanying 7.5 mg/kg figure for a hypothetical 70 kg person would give a different amount.
+apixaban: The label then switches to 5 mg twice daily. The simulation represents one administration in the initial seven-day phase.
+atazanavir: The study also included a different regimen with 300 mg atazanavir plus 100 mg ritonavir.
+buprenorphine: One millilitre of the injection contains 0.3 mg buprenorphine. The model selects the label's minimum IV administration time.
+carbamazepine: This epilepsy starting schedule totals 400 mg per day. The one-compartment model does not reproduce extended release or time-dependent autoinduction.
+cda1: CDA1 is actoxumab, an antibody against toxin A. The 70 mg input is a conversion for the model's 70 kg reference subject.
+clarithromycin: The selected regimen treats pharyngitis or tonsillitis for ten days. The simulation includes one oral dose.
+efavirenz: The label expresses a preference for administration at bedtime.
+erythromycin: The controls were fasting. The crossover study also had a separate 250 mg oral period.
+ethinylestradiol: In the US 28-tablet pack, the selected white tablet contains 20 µg ethinyl estradiol and 0.15 mg desogestrel. Only ethinyl estradiol is simulated. Later ethinyl-estradiol-only tablets contain 0.01 mg.
+felodipine: The indication is adult hypertension. The label calls for consistent food conditions across doses. Extended-release absorption has not been validated in this model.
+fluvoxamine: For adult OCD, the US initial dose is taken once at bedtime. The Japanese label starts adults at 50 mg per day in two divided doses. These are different amounts per administration. [Japanese PMDA prescribing information, section 6 (in Japanese)](<https://www.pmda.go.jp/PmdaSearch/iyakuDetail/ResultDataSetPDF/112130_1179039F1036_3_17>).
+inulin: The study calls the Inutest material inulin. A later study described Inutest as sinistrin. The identity of the earlier batch and equivalence to the Japanese product Inulead have not been established. The example does not reproduce the Japanese label's loading and maintenance infusions.
+itraconazole: The capsule dose corresponds to two 100 mg capsules taken immediately after a full meal. Capsules and oral solution are not interchangeable.
+mefenamic_acid: This is the initial dose for acute pain, given as two 250 mg capsules. The simulation omits the subsequent as-needed doses.
+metoprolol: The labeled strength is equivalent to 100 mg metoprolol tartrate and contains 95 mg metoprolol succinate. The absorption model and bioavailability have not been validated for this extended-release formulation.
+mexiletine: The selected starting regimen applies when rapid suppression of the arrhythmia is not essential.
+moclobemide: The oral course lasted 15 days. The study also included a separate IV phase.
+raltegravir: Six fasting volunteers took the dose with water at 8 a.m. The simulation covers that single exposure. The study condition does not represent repeated HIV treatment.
+sildenafil: This is the erectile dysfunction regimen, with a maximum frequency of once per day. Pulmonary arterial hypertension has a separate regimen.
+sufentanil: A healthcare professional administers the tablet. The label permits another dose after at least one hour. This interval does not determine the model's absorption time.
+tefibazumab: There were four participants in this dose group, with a reported mean weight of 89 kg. The model's 700 mg is calculated for its reference weight of 70 kg.
+tizanidine: The cited US tablet has a score and contains 4 mg. The label keeps food conditions and formulation consistent and permits another dose as needed after 6–8 hours, up to three doses in 24 hours.

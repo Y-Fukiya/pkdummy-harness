@@ -4,14 +4,20 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   root: fileURLToPath(new URL("./", import.meta.url)),
-  base: "/pkdummy-harness/parameters/",
+  base: "/pkdummy-harness/",
   plugins: [react()],
   css: {
     postcss: fileURLToPath(new URL("../", import.meta.url)),
   },
   build: {
-    outDir: fileURLToPath(new URL("../../docs/parameters/", import.meta.url)),
+    outDir: fileURLToPath(new URL("../../docs/", import.meta.url)),
     emptyOutDir: false,
-    assetsDir: "atlas-assets",
+    assetsDir: "parameters/atlas-assets",
+    rolldownOptions: {
+      input: [
+        fileURLToPath(new URL("./parameters/index.html", import.meta.url)),
+        fileURLToPath(new URL("./en/parameters/index.html", import.meta.url)),
+      ],
+    },
   },
 });

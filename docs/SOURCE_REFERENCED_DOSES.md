@@ -2,6 +2,8 @@
 layout: page
 title: 37薬剤の投与量と原典
 permalink: /dose-sources/
+lang: ja
+lang_pair: /en/dose-sources/
 ---
 
 # 37薬剤の投与量と原典

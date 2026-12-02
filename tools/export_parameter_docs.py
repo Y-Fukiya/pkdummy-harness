@@ -16,6 +16,73 @@ except ModuleNotFoundError:
     from tools.make_parameter_provenance_report import build_report
 
 
+def parameter_table(bundle: dict, language: str) -> str:
+    english = language == "en"
+    path = "/en/" if english else "/"
+    alternate = "/parameter-values/" if english else "/en/parameter-values/"
+    site = "https://y-fukiya.github.io/pkdummy-harness"
+    title = "Simulation parameters by drug" if english else "薬剤別シミュレーションパラメータ"
+    lines = [
+        "---", "layout: page", f"title: {title}", f"permalink: {path}parameter-values/",
+        f"lang: {language}", f"lang_pair: {alternate}", "---", "", f"# {title}", "",
+    ]
+    if english:
+        lines.extend([
+            "These are the values used by the execution specifications. CL is in L/h, V in L, KA in 1/h and ALAG1 in hours. F1 is dimensionless. The basis column identifies systemic and apparent estimates. None of the 37 models has been qualified for clinical use.", "",
+            f"[Search the drug atlas]({site}/en/parameters/) · [Source corrections and limitations]({site}/en/parameter-corrections/)", "",
+            "The last column gives the single administration used in the simulation. Each specification records the cited source amount, the conversion and the conditions it supports. The half-life ratio compares ln(2) × V/CL with the selected reference half-life.", "",
+            "| Drug | Route | CL | V | KA | F1 | ALAG1 | CL basis / V basis | Clinical assessment | Half-life ratio and screen | Simulated dose |",
+        ])
+    else:
+        lines.extend([
+            "このコミットの正本YAMLから生成した採用値です。CLはL/h、VはL、KAは1/h、F1は無次元、ALAG1はhです。",
+            "数値の整合性は臨床モデルの妥当性を意味しません。全37剤とも臨床モデルとしては未承認です。", "",
+            f"[検索・詳細画面]({site}/parameters/) / [原典修正と残る制約]({site}/parameter-corrections/)", "",
+            "薬剤資料に基づく1回分の投与条件を採用しています。各specのdose_referenceに出典・換算・対象条件を記録しています。", "",
+            "| 薬剤 | 経路 | CL | V | KA | F1 | ALAG1 | CL basis / V basis | 臨床評価 | 半減期比・候補 | 実行用量・計算用 |",
+        ])
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    unconfirmed = "unconfirmed" if english else "未確認"
+    missing = "not evaluable" if english else "評価不能"
+    for drug in bundle["drugs"]:
+        theta = drug["spec"]["model"]["theta"]
+        values = [str(theta.get(key, "—")) for key in ("CL", "V", "KA", "F1", "ALAG1")]
+        basis = " / ".join(str(drug["parsed"].get(key) or unconfirmed) for key in ("clearance_basis", "volume_basis"))
+        check = drug["fixture_assessment"]["half_life_check"]
+        screen = missing
+        if check["evaluated"]:
+            if check["hold_candidate"]:
+                result = "hold candidate" if english else "保留候補"
+            else:
+                result = "within screening limits" if english else "判定基準内"
+            screen = f"{check['ratio']:.3f} {result}"
+        dose = "; ".join(f"{name}: {arm['dose_mg']} mg" for name, arm in drug["spec"]["regimen"]["arms"].items())
+        if drug["fixture_assessment"]["dose_context"].get("dose_reference"):
+            dose += " · cited single dose" if english else "・出典付き単回設定"
+        else:
+            dose += " · usual dose unverified" if english else "・常用量未確認"
+        cells = [drug["slug"], drug["spec"]["regimen"]["route"], *values, basis,
+                 drug["simulation_validity"]["status"], screen, dose]
+        lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(["", "## Sources, conversions and downloads" if english else "## 出典・変換・確認状態", ""])
+    links = [
+        (path + "fixture-governance/", "Assessment and dose selection policy", "評価・投与設定・値の選択方針"),
+        ("/parameters/DOSE_CITATIONS.csv", "Source doses, excerpts and conversions (CSV)", "投与量・原文引用・換算CSV"),
+        ("/parameters/FIXTURE_GOVERNANCE.csv", "Assessment and execution doses for all 37 drugs (CSV)", "全37剤の評価・投与設定CSV"),
+        ("/parameters/PARAMETER_SELECTIONS.csv", "Parameter selection rules (CSV)", "全パラメータの選択ルールCSV"),
+        ("/parameters/PARAMETER_PROVENANCE.csv", "Parameter provenance (CSV)", "全パラメータCSV"),
+        ("/parameters/SOURCES.csv", "Source URLs (CSV)", "出典CSV"),
+        (path + "parameters/PARAMETER_PROVENANCE.html", "Parameter-level evidence and status", "値の由来一覧"),
+    ]
+    for target, en, ja in links:
+        lines.append(f"- [{en if english else ja}]({site}{target})")
+    lines.extend(["", "For models using apparent CL/F and V/F, F1=1 is a model convention. Absolute bioavailability can differ from one."
+                  if english else "F1=1は、apparent CL/F・V/Fを用いたモデルでは実際の利用率100%を主張しません。",
+                  "Read the source mapping, derivations, fixture assumptions and outstanding review status together."
+                  if english else "原典照合、導出、fixture仮定、未確認事項を区別して確認してください。", ""])
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -25,15 +92,17 @@ def main(argv: list[str] | None = None) -> int:
     destination = args.out_dir if args.out_dir.is_absolute() else root / args.out_dir
     bundle = build_bundle(root)
     inventory = destination / "parameters"
-    build_report(root, inventory)
+    english_inventory = destination / "en/parameters/PARAMETER_PROVENANCE.md"
+    build_report(root, inventory, english_markdown=english_inventory)
     for filename in ("PARAMETER_PROVENANCE.csv", "SOURCES.csv"):
         path = inventory / filename
         path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
-    report = inventory / "PARAMETER_PROVENANCE.md"
-    report.write_text(
-        "---\nlayout: page\ntitle: 全パラメータと出典\n---\n\n"
-        + report.read_text(encoding="utf-8"), encoding="utf-8",
-    )
+    for report, language, title, alternate in [
+        (inventory / "PARAMETER_PROVENANCE.md", "ja", "全パラメータと出典", "/en/parameters/PARAMETER_PROVENANCE.html"),
+        (english_inventory, "en", "Parameter provenance inventory", "/parameters/PARAMETER_PROVENANCE.html"),
+    ]:
+        header = f"---\nlayout: page\ntitle: {title}\nlang: {language}\nlang_pair: {alternate}\n---\n\n"
+        report.write_text(header + report.read_text(encoding="utf-8"), encoding="utf-8")
     (inventory / "PARAMETER_PROVENANCE.yml").unlink()
     governance_rows = []
     selection_rows = []
@@ -61,41 +130,9 @@ def main(argv: list[str] | None = None) -> int:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
-    lines = [
-        "---", "layout: page", "title: 薬剤別シミュレーションパラメータ",
-        "permalink: /parameter-values/", "---", "",
-        "# 薬剤別シミュレーションパラメータ", "",
-        "このコミットの正本YAMLから生成した採用値です。CLはL/h、VはL、KAは1/h、F1は無次元、ALAG1はhです。",
-        "数値の整合性は臨床モデルの妥当性を意味しません。全37剤とも臨床モデルとしては未承認です。", "",
-        "[検索・詳細画面](https://y-fukiya.github.io/pkdummy-harness/parameters/) / [原典修正と残る制約](https://y-fukiya.github.io/pkdummy-harness/parameter-corrections/)", "",
-        "薬剤資料に基づく1回分の投与条件を採用しています。各specのdose_referenceに出典・換算・対象条件を記録しています。", "",
-        "| 薬剤 | 経路 | CL | V | KA | F1 | ALAG1 | CL basis / V basis | 臨床評価 | 半減期比・候補 | 実行用量・計算用 |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ]
-    for drug in bundle["drugs"]:
-        theta = drug["spec"]["model"]["theta"]
-        values = [str(theta.get(key, "—")) for key in ("CL", "V", "KA", "F1", "ALAG1")]
-        basis = " / ".join(str(drug["parsed"].get(key) or "未確認")
-                           for key in ("clearance_basis", "volume_basis"))
-        check = drug["fixture_assessment"]["half_life_check"]
-        ratio = f"{check['ratio']:.3f}" if check["evaluated"] else "評価不能"
-        candidate = "保留候補" if check["hold_candidate"] else "臨床妥当性未判定"
-        dose = "; ".join(f"{name}: {arm['dose_mg']} mg" for name, arm in drug["spec"]["regimen"]["arms"].items())
-        cells = [drug["slug"], drug["spec"]["regimen"]["route"], *values, basis,
-                 drug["simulation_validity"]["status"], ratio + " " + candidate, dose + ("・出典付き単回設定" if drug["fixture_assessment"]["dose_context"].get("dose_reference") else "・常用量未確認")]
-        lines.append("| " + " | ".join(cells) + " |")
-    lines.extend([
-        "", "## 出典・変換・確認状態", "",
-        "- [評価・投与設定・値の選択方針](https://y-fukiya.github.io/pkdummy-harness/fixture-governance/)",
-        "- [全37剤の評価・投与設定CSV](https://y-fukiya.github.io/pkdummy-harness/parameters/FIXTURE_GOVERNANCE.csv)",
-        "- [全パラメータの選択ルールCSV](https://y-fukiya.github.io/pkdummy-harness/parameters/PARAMETER_SELECTIONS.csv)",
-        "- [全パラメータCSV](https://y-fukiya.github.io/pkdummy-harness/parameters/PARAMETER_PROVENANCE.csv)",
-        "- [出典CSV](https://y-fukiya.github.io/pkdummy-harness/parameters/SOURCES.csv)",
-        "- [値の由来一覧](https://y-fukiya.github.io/pkdummy-harness/parameters/PARAMETER_PROVENANCE.html)", "",
-        "F1=1は、apparent CL/F・V/Fを用いたモデルでは実際の利用率100%を主張しません。",
-        "原典照合、導出、fixture仮定、未確認事項を区別して確認してください。", "",
-    ])
-    (destination / "PARAMETERS.md").write_text("\n".join(lines), encoding="utf-8")
+    for language, directory in [("ja", destination), ("en", destination / "en")]:
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "PARAMETERS.md").write_text(parameter_table(bundle, language), encoding="utf-8")
     print(f"Parameter documents exported: {bundle['drug_count']} drugs")
     return 0
 

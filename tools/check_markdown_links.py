@@ -11,6 +11,8 @@ from urllib.parse import unquote, urlparse
 
 
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+PAGES_LINK = re.compile(r"""^\{\{\s*['"](/[^'"]*)['"]\s*\|\s*relative_url\s*\}\}(?:#[^ ]*)?$""")
+PERMALINK = re.compile(r"^permalink:\s*([^\s]+)\s*$", re.M)
 AUTOLINK_RE = re.compile(r"<((?:https?://|mailto:)[^>]+)>")
 DEFAULT_GLOBS = ["*.md", "docs/**/*.md", ".github/**/*.md"]
 SKIP_PREFIXES = (
@@ -51,13 +53,35 @@ def normalize_target(raw: str) -> str:
     return unquote(path)
 
 
-def check_file(path: Path, root: Path) -> list[str]:
+def pages_routes(root: Path) -> set[str]:
+    docs = root / "docs"
+    routes = set()
+    for path in docs.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = "/" + path.relative_to(docs).as_posix()
+        routes.add(relative)
+        if path.suffix == ".md":
+            header = path.read_text(encoding="utf-8").split("---", 2)
+            permalink = PERMALINK.search(header[1]) if len(header) == 3 and not header[0].strip() else None
+            routes.add(permalink.group(1) if permalink else relative[:-3] + ".html")
+        if path.name in ("index.html", "index.md"):
+            routes.add(relative.rsplit("/", 1)[0] + "/")
+    return routes
+
+
+def check_file(path: Path, root: Path, routes: set[str]) -> list[str]:
     issues: list[str] = []
     text = path.read_text(encoding="utf-8")
     for lineno, line in enumerate(text.splitlines(), start=1):
         targets = [m.group(1) for m in LINK_RE.finditer(line)]
         targets.extend(m.group(1) for m in AUTOLINK_RE.finditer(line))
         for raw in targets:
+            pages_link = PAGES_LINK.fullmatch(raw.strip())
+            if pages_link:
+                if pages_link.group(1) not in routes:
+                    issues.append(f"{path}:{lineno}: missing Pages route: {raw}")
+                continue
             target = normalize_target(raw)
             if not target:
                 continue
@@ -82,8 +106,9 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root).resolve()
     globs = args.globs or DEFAULT_GLOBS
     issues: list[str] = []
+    routes = pages_routes(root)
     for path in iter_markdown_files(root, globs):
-        issues.extend(check_file(path.resolve(), root))
+        issues.extend(check_file(path.resolve(), root, routes))
 
     if issues:
         print("Markdown link check: FAILED")
