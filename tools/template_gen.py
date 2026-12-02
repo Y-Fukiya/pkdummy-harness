@@ -8,6 +8,11 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
+try:
+    from dose_regimen import positive_number, validate_dose_reference
+except ModuleNotFoundError:
+    from tools.dose_regimen import positive_number, validate_dose_reference
+
 SUBJECT_CSV_REQUIRED_COLUMNS = ["ID", "ARM", "DOSE_MG", "WT", "AGE", "SEX"]
 SUBJECT_CSV_OPTIONAL_COLUMNS = ["USUBJID", "STUDYID", "HEIGHT_CM"]
 
@@ -33,6 +38,11 @@ def make_simpop_subject_source(path: str = "subjects.csv") -> Dict[str, Any]:
 
 def slugify(name: str) -> str:
     s = name.strip().lower()
+    # Historical job names for the two distinct, registered motavizumab variants.
+    if s == "motavizumab (medi-524)":
+        return "motavizumab_medi_524"
+    if s == "medi524yte":
+        return "motavizumab_yte"
     s = re.sub(r"\(.*?\)", "", s)  # remove parenthetical
     s = re.sub(r"[^a-z0-9]+", "_", s)
     s = re.sub(r"_+", "_", s).strip("_")
@@ -162,7 +172,7 @@ def make_targets_yml(
     route_code = normalize_route(route)
     basis = str(clearance_basis or "apparent").strip().lower()
     f = float(bioavailability_frac) if bioavailability_frac is not None else None
-    if route_code == "po" and basis == "systemic":
+    if route_code in {"po", "sl"} and basis == "systemic":
         if f is None or not 0 < f <= 1:
             raise ValueError("Systemic-basis oral targets require bioavailability_frac in (0, 1].")
         auc = compute_auc_ng_h_per_ml(dose_mg * f, cl_for_auc_L_per_h)
@@ -319,7 +329,9 @@ def generate_drug_folder(
     pk_parsed: Dict[str, Any],
     wt_kg: float = 70.0,
     subject_source: Optional[Dict[str, Any]] = None,
+    dose_reference: Optional[Dict[str, Any]] = None,
 ) -> Path:
+    dose_mg = positive_number(dose_mg, "dose_mg")
     route_code = normalize_route(route)
     slug = slugify(name)
     ddir = out_root / "drugs" / slug
@@ -333,7 +345,6 @@ def generate_drug_folder(
         pk_parsed=pk_parsed,
         wt_kg=wt_kg,
     )
-    write_yaml(ddir / "pk.yml", pk_yml)
 
     # Determine CL/V to use in model (default: apparent for oral)
     derived = pk_yml["derived"]
@@ -359,7 +370,7 @@ def generate_drug_folder(
                 0,
                 "Sublingual route is represented by the same first-order extravascular depot as this workflow fixture; it is not interchangeable with GI oral absorption and is not clinically validated.",
             )
-        write_yaml(ddir / "spec_pk1_oral.yml", spec)
+        spec_name = "spec_pk1_oral.yml"
         targets = make_targets_yml(
             name,
             route=route_code,
@@ -371,7 +382,7 @@ def generate_drug_folder(
         )
     else:
         spec = make_spec_iv(name, cl_L_per_h, v_L, dose_mg, wt_kg, subject_source)
-        write_yaml(ddir / "spec_pk1_iv.yml", spec)
+        spec_name = "spec_pk1_iv.yml"
         targets = make_targets_yml(
             name,
             route=route_code,
@@ -382,5 +393,21 @@ def generate_drug_folder(
             bioavailability_frac=pk_parsed.get("bioavailability_frac"),
         )
 
+    if dose_reference is not None:
+        spec["regimen"]["dose_reference"] = dict(dose_reference)
+        if route_code == "iv":
+            spec["regimen"]["arms"]["A"]["infusion_h"] = float(dose_reference.get("infusion_h") or 0)
+        if dose_reference.get("reference_weight_kg") is not None:
+            wt = spec["population"]["covariates"]["wt_kg"]
+            wt["median"] = dose_reference["reference_weight_kg"]
+            wt["cv"] = 0.0
+        issues = validate_dose_reference(spec)
+        if issues:
+            raise ValueError("; ".join(issues))
+        targets["scenario"]["purpose"] = "source_referenced_simulation"
+        if dose_reference.get("citation_version") == 1:
+            targets["scenario"]["population"]["group"] = "synthetic_adults"
+    write_yaml(ddir / "pk.yml", pk_yml)
+    write_yaml(ddir / spec_name, spec)
     write_yaml(ddir / "targets.yml", targets)
     return ddir

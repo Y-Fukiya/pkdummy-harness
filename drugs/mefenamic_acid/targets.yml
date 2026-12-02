@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: mefenamic_acid_dose100mg_po_single
+  id: mefenamic_acid_dose500mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 500
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 4732.60766682442
+    value: 23663.038334122106
     unit: ng*h/mL
     summary: geometric_mean
     variability:

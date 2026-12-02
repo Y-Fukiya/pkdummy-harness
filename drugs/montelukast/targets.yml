@@ -1,11 +1,11 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: montelukast_dose100mg_po_single
+  id: montelukast_dose10mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 10
     unit: mg
   population:
     species: human
@@ -14,7 +14,7 @@ scenario:
 targets:
   auc:
     type: AUC0-inf
-    value: 33008.658008658014
+    value: 3300.8658008658012
     unit: ng*h/mL
     summary: fixture_consistency_check
     variability:
@@ -54,7 +54,7 @@ notes:
   label values.
 - F1=0.61 is the elderly mean after10 mg oral; the prior0.615 mixed elderly61% with a previously measured
   young-subject62%. Do not replace elderly CL/t_half with a different population label value.
-- The retained100 mg oral arm is a computational stress test, not the cited10 mg oral or7 mg IV scenario.
+- The selected 10 mg oral dose follows the source study. The IV comparison used 7 mg.
   The generated body-weight distribution does not reconstruct the elderly cohort. KA, lag, IIV and residual
   errors remain generic fixture assumptions.
 provenance_review:

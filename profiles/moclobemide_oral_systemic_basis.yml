@@ -19,6 +19,26 @@ regimen:
     A:
       n: 100
       dose_mg: 100
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 100
+    source_unit: mg
+    source_url: https://pubmed.ncbi.nlm.nih.gov/3665338/
+    source_locator: Abstract, study design, second sentence (PMID 3665338)
+    source_context: Twelve healthy men were studied after the first oral dose and
+      during 100 mg three-times-daily treatment.
+    selection_reason: Use the first 100 mg oral dose.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: 'Disposition kinetics of moclobemide, a monoamine oxidase-A enzyme
+      inhibitor: single and multiple dosing in normal subjects'
+    source_quote: a 15-day multiple oral dosing regimen (100 mg t.i.d.).
+    source_population: Twelve healthy male subjects
+    context_ja: 健康男性12例に経口100 mgを1日3回、15日間投与した試験の初回経口投与を採用。試験には別途静注期がある。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5

@@ -29,7 +29,6 @@ if _REPO_ROOT not in sys.path:
 import argparse
 import json
 import csv
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -38,7 +37,8 @@ import yaml
 from tools.dailymed import search_spls, pick_best_setid, fetch_spl_xml, extract_relevant_text_from_spl_xml
 from tools.ncbi_eutils import esearch, elink_pubmed_to_pmc, efetch_pmc_fulltext_xml, efetch_pubmed_abstract, strip_xml_to_text
 from tools.pk_extract import extract_pk_from_text, extract_pk_from_pkrow
-from tools.template_gen import generate_drug_folder, slugify
+from tools.template_gen import generate_drug_folder, normalize_route, slugify
+from tools.dose_regimen import positive_number
 
 def load_jobs(path: Path) -> List[Dict[str, Any]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -47,6 +47,44 @@ def load_jobs(path: Path) -> List[Dict[str, Any]]:
     if not isinstance(data, list):
         raise ValueError("jobs.yml must be a list, or {jobs: [...]} structure.")
     return data
+
+def resolve_job_regimen(repo: Path, name: str, job: dict, default_dose_mg: float | None):
+    """Use a registered regimen before falling back to an inferred route."""
+    specs = list((repo / "drugs" / slugify(name)).glob("spec_pk1_*.yml"))
+    if len(specs) > 1:
+        raise ValueError(f"{name}: multiple library specs found; the regimen is ambiguous.")
+    regimen = {}
+    if specs:
+        spec = yaml.safe_load(specs[0].read_text(encoding="utf-8"))
+        regimen = spec["regimen"]
+    recorded = regimen.get("dose_reference")
+    reference = job.get("dose_reference")
+    if reference is not None and not isinstance(reference, dict):
+        raise ValueError(f"{name}: dose_reference must be a mapping.")
+    route = (job.get("route") or (reference or {}).get("route") or regimen.get("route")
+             or job.get("route_inferred") or "oral")
+    amount = job.get("dose_mg")
+    if amount is None:
+        amount = default_dose_mg
+    if recorded and reference is None:
+        arms = regimen["arms"]
+        recorded_amounts = {positive_number(arm.get("dose_mg"), f"{name} dose_mg") for arm in arms.values()}
+        if len(recorded_amounts) != 1:
+            raise ValueError(f"{name}: expected a single registered dose across arms.")
+        registered_dose = recorded_amounts.pop()
+        if amount is None or positive_number(amount, f"{name} dose_mg") == registered_dose:
+            reference = recorded
+            amount = registered_dose
+    if amount is None:
+        raise ValueError(f"{name}: specify dose_mg; no registered dose or explicit batch dose is available.")
+    if reference is not None:
+        ref_route = reference.get("route")
+        explicit_kind = str(route).lower().strip()
+        if (normalize_route(route) != normalize_route(ref_route)
+                or (explicit_kind in {"iv_bolus", "iv_infusion"} and explicit_kind != ref_route)):
+            raise ValueError(f"{name}: job route {route} disagrees with the dose reference ({ref_route}).")
+    return route, positive_number(amount, f"{name} dose_mg"), reference
+
 
 def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", setid: Optional[str] = None) -> Dict[str, Any]:
     if not setid:
@@ -339,7 +377,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=str, required=True, help="YAML file describing drugs and sources")
     ap.add_argument("--repo", type=str, default=".", help="Repo root (contains drugs/ and INDEX.csv)")
-    ap.add_argument("--default-dose-mg", type=float, default=100.0, help="Dose used in generated templates if not specified per job")
+    ap.add_argument("--default-dose-mg", type=float, default=None, help="Explicit batch dose override when jobs do not declare dose_mg")
     ap.add_argument("--no-pubmed", action="store_true", help="Skip PubMed/PMC harvesting")
     ap.add_argument("--report", type=str, default="reports/harvest_report.json", help="Write JSON report here (relative to repo)")
     args = ap.parse_args()
@@ -358,14 +396,27 @@ def main() -> int:
         name = job.get("name") or job.get("drug") or job.get("drug_name")
         if not name:
             raise ValueError(f"Job missing name: {job}")
-        route = job.get("route") or job.get("route_inferred") or "oral"
         # Parameter basis preference:
         #   - auto (default): oral -> apparent (CL/F, V/F), iv -> systemic
         #   - apparent: prioritize CL/F, V/F when both exist
         #   - systemic: prioritize CL, V
         #   - any: no preference
         prefer_basis = str(job.get("param_basis") or job.get("prefer_basis") or "auto")
-        dose_mg = float(job.get("dose_mg") or args.default_dose_mg)
+        try:
+            route, dose_mg, dose_reference = resolve_job_regimen(repo, name, job, args.default_dose_mg)
+        except ValueError as error:
+            reason = "UNRESOLVED_REGIMEN"
+            report["summary"]["failed"] += 1
+            counts = report["summary"]["reason_counts"]
+            counts[reason] = counts.get(reason, 0) + 1
+            report["jobs"].append({"name": name, "status": "failed", "reason_codes": [reason], "error": str(error)})
+            excluded_rows.append({
+                "drug": name, "slug": slugify(name),
+                "route_inferred": job.get("route") or job.get("route_inferred"),
+                "status": "failed", "reason": reason, "reason_json": json.dumps({"error": str(error)}),
+                "remediation_hint": "review_dose_and_route_against_source",
+            })
+            continue
         wt_kg = float(job.get("weight_ref_kg_for_abs") or job.get("wt_kg") or 70.0)
 
         sources_meta = []
@@ -490,8 +541,9 @@ def main() -> int:
             out_dir = generate_drug_folder(
                 out_root=repo,
                 name=name,
-                route="oral" if route.lower().startswith("o") else "iv",
+                route=route,
                 dose_mg=dose_mg,
+                dose_reference=dose_reference,
                 pk_text=pk_text,
                 sources=sources_meta,
                 pk_parsed={
@@ -536,23 +588,18 @@ def main() -> int:
 
     # Write EXCLUDED.csv (machine readable reasons)
     excluded_path = repo / "EXCLUDED.csv"
-    if excluded_rows:
-        excluded_path.parent.mkdir(parents=True, exist_ok=True)
-        fieldnames = [
-            "drug",
-            "slug",
-            "route_inferred",
-            "status",
-            "missing",
-            "reason",
-            "reason_json",
-            "remediation_hint",
-        ]
-        with excluded_path.open("w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=fieldnames)
-            w.writeheader()
-            for r in excluded_rows:
-                w.writerow({k: r.get(k, "") for k in fieldnames})
+    processed = {slugify(item["name"]) for item in report["jobs"]}
+    other_exclusions = []
+    if excluded_path.exists():
+        with excluded_path.open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                if (row.get("slug") or slugify(row["drug"])) not in processed:
+                    other_exclusions.append(row)
+    fieldnames = ["drug", "slug", "route_inferred", "status", "missing", "reason", "reason_json", "remediation_hint"]
+    with excluded_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(other_exclusions + excluded_rows)
 
     print(f"[harvest] ok={report['summary']['ok']} missing={report['summary']['missing_params']} failed={report['summary']['failed']}")
     print(f"[harvest] report: {report_path}")

@@ -1,5 +1,5 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
   id: sufentanil_dose0.03mg_sl_single
   route: sl
@@ -9,7 +9,7 @@ scenario:
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
@@ -44,16 +44,15 @@ targets:
       acknowledged: false
       reason: null
 notes:
-- AUC is a DailyMed single-dose literature target: 278 h*pg/mL converted to 0.278 ng*h/mL. It is independent of the fixture target calculation.
+- DSUVIA section 12.3 reports the mean single-dose AUC and the apparent clearance in the same label.
+  The target uses the reported AUC converted from 278 h·pg/mL to 0.278 ng·h/mL. Its agreement with dose/CL
+  provides a within-source check. Validation against a separate cohort remains outstanding.
 - Variability fields are placeholders unless you replace them with drug-specific PopPK
   values.
-- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.
-  It is an integration consistency check, not an independent literature AUC or clinical
-  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary
-  and add the source, raw text, unit conversion, and derivation note.'
-- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values
-  as the independent simulation parameters. The literature t_half is retained as a
-  target/check and is not used to recalibrate CL or V automatically.'
+- For a 30 µg sublingual dose, the 108 L/h label CL/F gives about 0.278 ng·h/mL.
+  This calculation is a comparison with the stored target.
+- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 - '1-compartment attainability label: no CL/V/t_half warning is currently flagged
   by validate_library at the repository threshold. This is still a workflow-fixture
   label, not evidence of clinical model validity.'

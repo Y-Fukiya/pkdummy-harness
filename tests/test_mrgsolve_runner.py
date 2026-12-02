@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tools.export_fixture_context import resolve_fixture_context
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -99,10 +101,12 @@ def test_mrgsolve_runner_detects_iv_infusion_and_supports_repeated_doses(tmp_pat
     events = [row for row in rows if row["EVID"] == "1"]
     observations = [row for row in rows if row["EVID"] == "0"]
     assert len(events) == 6
-    assert {row["RATE"] for row in events} == {"1"}
+    assert {float(row["RATE"]) for row in events} == {4.8}
     assert {row["CMT"] for row in observations} == {"1"}
     manifest = yaml.safe_load(Path(f"{output}.manifest.yml").read_text(encoding="utf-8"))
     assert manifest["route"] == "iv_infusion"
+    spec = yaml.safe_load((ROOT / "drugs/albuterol/spec_pk1_iv.yml").read_text(encoding="utf-8"))
+    assert manifest["fixture_context"]["dose_reference"] == spec["regimen"]["dose_reference"]
     assert manifest["settings"]["dose_count"] == 3
 
 
@@ -166,3 +170,104 @@ def test_mrgsolve_runner_rejects_unsupported_or_inconsistent_spec_options(tmp_pa
     completed = run_runner_path(spec_path, tmp_path / "invalid.csv", "--n-subjects", "1")
     assert completed.returncode != 0
     assert message in completed.stdout
+
+
+@pytest.mark.skipif(not has_mrgsolve(), reason="Rscript with mrgsolve and yaml is required")
+@pytest.mark.parametrize(("drug", "slug_spec", "expected_route"), [
+    ("alfentanil", "spec_pk1_iv.yml", "iv_bolus"),
+    ("sufentanil", "spec_pk1_oral.yml", "sublingual"),
+])
+def test_named_drug_typical_run_uses_registered_dose_theta_and_route(tmp_path, drug, slug_spec, expected_route):
+    spec = yaml.safe_load((ROOT / "drugs" / drug / slug_spec).read_text(encoding="utf-8"))
+    output = tmp_path / "sim.csv"
+    run = subprocess.run(
+        ["Rscript", "tools/mrgsolve_runner.R", "--drug", drug, "--out", str(output),
+         "--n-subjects", "2", "--t-end-h", "2", "--dt-h", "1", "--no-iiv", "--no-residual"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert run.returncode == 0, run.stderr
+    rows = read_csv(output)
+    assert {float(row["AMT"]) for row in rows if row["EVID"] == "1"} == {spec["regimen"]["arms"]["A"]["dose_mg"]}
+    for row in (row for row in rows if row["EVID"] == "0"):
+        for parameter in ("CL", "V", "KA"):
+            if parameter in spec["model"]["theta"]:
+                assert float(row[f"{parameter}_I"]) == pytest.approx(spec["model"]["theta"][parameter])
+        assert row["DV"] == row["IPRED"]
+    manifest = yaml.safe_load(Path(f"{output}.manifest.yml").read_text(encoding="utf-8"))
+    assert manifest["route"] == expected_route
+    assert manifest["settings"]["iiv_enabled"] is False
+    assert manifest["settings"]["residual_enabled"] is False
+    assert manifest["parameters"]["iiv"] == spec["iiv"]
+    assert manifest["fixture_context"]["dose_reference"] == spec["regimen"]["dose_reference"]
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript is required")
+@pytest.mark.parametrize("args", [["--drug", "missing_drug"], ["--drug", "triazolam", "--spec", "file.yml"]])
+def test_drug_selection_errors_before_writing(tmp_path, args):
+    output = tmp_path / "bad.csv"
+    run = subprocess.run(["Rscript", "tools/mrgsolve_runner.R", *args, "--out", str(output)],
+                         cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode != 0
+    assert not output.exists()
+
+
+@pytest.mark.skipif(not has_mrgsolve(), reason="Rscript with mrgsolve and yaml is required")
+def test_r_refuses_partial_citation_before_writing_csv(tmp_path):
+    spec = yaml.safe_load((ROOT / "drugs/triazolam/spec_pk1_oral.yml").read_text(encoding="utf-8"))
+    del spec["regimen"]["dose_reference"]["source_quote"]
+    path = tmp_path / "missing-quote.yml"
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    output = tmp_path / "invalid.csv"
+    run = run_runner_path(path, output)
+    assert run.returncode != 0
+    assert "source_quote" in run.stdout
+    assert not output.exists()
+
+
+@pytest.mark.skipif(not has_mrgsolve(), reason="Rscript with mrgsolve and yaml is required")
+def test_r_accepts_microgram_per_kg_and_preserves_source_spelling(tmp_path):
+    spec = yaml.safe_load((ROOT / "drugs/alfentanil/spec_pk1_iv.yml").read_text(encoding="utf-8"))
+    reference = spec["regimen"]["dose_reference"]
+    original = reference["source_unit"]
+    assert original in {"ug/kg", "µg/kg", "μg/kg", "mcg/kg"}
+    reference["source_unit"] = "µg/kg"
+    path = tmp_path / "source-spelling.yml"
+    path.write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+    output = tmp_path / "simulation.csv"
+    run = run_runner_path(path, output, "--n-subjects", "1", "--t-end-h", "1")
+    assert run.returncode == 0, run.stdout
+    manifest = yaml.safe_load(Path(f"{output}.manifest.yml").read_text(encoding="utf-8"))
+    assert manifest["fixture_context"]["dose_reference"] == reference
+    amounts = [float(row["AMT"]) for row in read_csv(output) if row["EVID"] == "1"]
+    assert amounts == pytest.approx([reference["source_dose"] * reference["reference_weight_kg"] / 1000])
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript is required")
+def test_r_and_python_context_preserve_every_registered_citation(tmp_path):
+    # Exercise the production manifest writer without compiling the ODE model 37 times.
+    script = """
+if (!requireNamespace('yaml', quietly=TRUE)) quit(status=77L)
+expressions <- parse(file='tools/mrgsolve_runner.R')
+for (expression in head(expressions, -1L)) eval(expression)
+out <- commandArgs(trailingOnly=TRUE)[1L]
+paths <- Sys.glob("drugs/*/spec_pk1_*.yml")
+for (path in paths) {
+    spec <- yaml::read_yaml(path)
+    validate_dose_reference(spec)
+    manifest <- file.path(out, paste0(basename(dirname(path)), ".yml"))
+    write_manifest(manifest, path, "simulation.csv", NULL, spec, route_kind(spec),
+                   data.frame(ID=1), c(0, 1), 1L, 12, 1L, TRUE)
+}
+"""
+    run = subprocess.run(["Rscript", "--vanilla", "-e", script, str(tmp_path)], cwd=ROOT,
+                         capture_output=True, text=True)
+    if run.returncode == 77:
+        pytest.skip("R yaml package is required")
+    assert run.returncode == 0, run.stderr
+    paths = sorted((ROOT / "drugs").glob("*/spec_pk1_*.yml"))
+    assert len(paths) == 37
+    for path in paths:
+        expected = yaml.safe_load(path.read_text(encoding="utf-8"))["regimen"]["dose_reference"]
+        assert resolve_fixture_context(path)["dose_reference"] == expected, path
+        manifest = yaml.safe_load((tmp_path / f"{path.parent.name}.yml").read_text(encoding="utf-8"))
+        assert manifest["fixture_context"]["dose_reference"] == expected, path

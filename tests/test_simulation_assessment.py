@@ -41,7 +41,8 @@ def test_public_projection_separates_screening_from_manual_status():
     assert screening["hold_candidate"] is True
     assert screening["ratio"] == pytest.approx(15.271964109386333)
     assert drug["fixture_assessment"]["dose_context"]["clinical_dose_verified"] is False
-    assert drug["fixture_assessment"]["dose_context"]["arms"]["A"]["dose_mg"] == 100
+    assert drug["fixture_assessment"]["dose_context"]["arms"]["A"]["dose_mg"] == 17.5
+    assert drug["fixture_assessment"]["dose_context"]["dose_reference"]["reference_weight_kg"] == 70
 
 
 def test_contract_rejects_missing_or_unknown_assessment(tmp_path):

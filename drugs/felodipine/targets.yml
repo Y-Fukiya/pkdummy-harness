@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: felodipine_dose100mg_po_single
+  id: felodipine_dose5mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 5
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 166.66666666666666
+    value: 8.333333333333332
     unit: ng*h/mL
     summary: fixture_consistency_check
     variability:
@@ -42,10 +42,8 @@ notes:
 - AUC is computed as F*Dose/CL_systemic for this systemic-basis oral fixture; it is not an independent literature AUC.
 - Variability fields are placeholders unless you replace them with drug-specific PopPK
   values.
-- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.
-  It is an integration consistency check, not an independent literature AUC or clinical
-  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary
-  and add the source, raw text, unit conversion, and derivation note.'
+- The consistency target uses the selected oral bioavailability and systemic clearance,
+  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.
 - 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values
   as the independent simulation parameters. The literature t_half is retained as a
   target/check and is not used to recalibrate CL or V automatically.'

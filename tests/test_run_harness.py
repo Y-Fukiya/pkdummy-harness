@@ -46,7 +46,7 @@ def write_demo_drug(drugs_dir: Path, slug: str) -> None:
             "name": slug,
             "route_inferred": "iv",
             "sources": ["fixture"],
-            "pk_parsed": {"half_life_h": half_life_h},
+            "pk_parsed": {"half_life_h": half_life_h, "clearance_basis": "systemic"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": cl,
                 "V_abs_L_at_70kg": v,
@@ -106,7 +106,8 @@ def write_workflow_inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     write_yaml(
         pk_yml,
         {
-            "pk_parsed": {"half_life_h": 1.0},
+            "route_inferred": "iv",
+            "pk_parsed": {"half_life_h": 1.0, "clearance_basis": "systemic"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": 100.0 * 1000.0 / expected_auc,
                 "V_abs_L_at_70kg": 1.0,

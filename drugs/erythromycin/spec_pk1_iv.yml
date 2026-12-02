@@ -18,8 +18,28 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 125.0
-      infusion_h: 1.0
+      dose_mg: 125
+      infusion_h: 0.5
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 125
+    source_unit: mg
+    source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3581054/
+    source_locator: Methods, Study procedures, second paragraph; Table 2, Healthy controls column
+    source_context: Healthy control participants received a 125 mg IV infusion over thirty minutes.
+    selection_reason: Use the reported dose and thirty-minute input.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.5
+    citation_version: 1
+    source_title: Hepatic Clearance, but Not Gut Availability, of Erythromycin Is Altered in Patients With
+      End-Stage Renal Disease
+    source_quote: 30-min i.v. infusion (125 mg) of ER.
+    source_population: Twelve healthy controls and twelve hemodialysis patients with end-stage renal disease;
+      healthy controls selected
+    context_ja: クロスオーバー試験の健康対照群の静注期を採用。絶食下で125 mgを30分かけて静注。経口期の250 mgとは区別する。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -33,9 +53,8 @@ model:
     CL: 37.1
     V: 123.10516783905524
   notes:
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09

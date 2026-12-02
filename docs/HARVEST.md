@@ -34,7 +34,7 @@ PubMed/PMCも使うなら追加は不要です（同じ依存で動きます）�
 jobs:
   - name: aciclovir
     route: oral        # oral | iv
-    dose_mg: 100       # 省略時は --default-dose-mg
+    # dose_mg を省略すると、この薬剤に登録された出典付き投与量を使います
     weight_ref_kg_for_abs: 70
     param_basis: auto  # auto | apparent | systemic | any
     dailymed: true     # true なら drug_name で検索して最新っぽいSPLを選びます
@@ -76,7 +76,7 @@ PubMed側をPMID指定したい場合：
 
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
-  --jobs jobs.yml --repo . --default-dose-mg 100
+  --jobs jobs.yml --repo .
 ```
 
 - 成功すると `drugs/<slug>/pk.yml`, `spec_*.yml`, `targets.yml` が生成されます
@@ -138,12 +138,14 @@ python tools/make_jobs_from_csv_v01.py --in all_pk_parameters_combined.csv --out
 ```
 
 生成された `jobs_excluded22.yml` をそのまま使うか、既に用意済みの
-`jobs/jobs_excluded22_v01.yml` を使ってOKです。
+`jobs/jobs_excluded22_v01.yml` を使えます。収載済みの19件では薬剤別の登録量・経路を読みます。
+S-Mephenytoin、dAb2、BAY794620 の3件は登録量がありません。既定では `UNRESOLVED_REGIMEN` として記録し、後続の薬剤を処理します。1件でも未解決なら終了コードは2です。
+未登録の薬剤を生成する際はジョブに根拠を確認した `dose_mg` を指定します。明示的な `--default-dose-mg` は用量未指定の全ジョブへの一括指定です。
 
 ### 5.2 harvest → EXCLUDED集計 → 次の改善ポイント抽出
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
-  --jobs jobs_excluded22.yml --repo . --default-dose-mg 100
+  --jobs jobs_excluded22.yml --repo .
 
 python tools/rebuild_index.py
 

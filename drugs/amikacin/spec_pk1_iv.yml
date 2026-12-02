@@ -12,13 +12,32 @@ population:
       min: 40
       max: 120
 regimen:
-  route: iv_bolus
+  route: iv
   units:
     dose: mg
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 500
+      infusion_h: 0.5
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 500
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad
+    source_locator: CLINICAL PHARMACOLOGY, Intravenous Administration, first paragraph
+    source_context: Normal adults received a single 500 mg dose over 30 minutes.
+    selection_reason: Use the fixed absolute dose and infusion duration reported in the label.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.5
+    citation_version: 1
+    source_title: Amikacin Sulfate Injection, USP
+    source_quote: Single doses of 500 mg (7.5 mg/kg) administered to normal adults
+    source_population: Normal adults in the intravenous pharmacokinetic study reported in the US label
+    context_ja: ラベルの健康成人PK試験そのものの固定量500 mgを30分で静注。原典の併記値7.5 mg/kgを仮想70 kgへ再換算した例ではない。
+    evidence_kind: label_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5

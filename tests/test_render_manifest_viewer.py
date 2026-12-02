@@ -77,7 +77,7 @@ def test_manifest_viewer_keeps_clinical_hold_separate_from_execution_ok(tmp_path
     html = render_manifest_viewer(manifest).read_text(encoding="utf-8")
     assert "Execution status:" in html
     assert "clinical_hold" in html and "not_approved" in html
-    assert "computational_stress_test" in html
+    assert "source_referenced_simulation" in html
 
 
 def test_manifest_viewer_keeps_each_drug_clinical_context(tmp_path):

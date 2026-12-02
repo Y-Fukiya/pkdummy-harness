@@ -9,8 +9,10 @@ from typing import Any
 import yaml
 
 try:
+    from dose_regimen import validate_dose_reference
     from simulation_assessment import assess_fixture
 except ModuleNotFoundError:
+    from tools.dose_regimen import validate_dose_reference
     from tools.simulation_assessment import assess_fixture
 
 CONTEXT_FIELDS = ["CLINICAL_ASSESSMENT", "CLINICAL_USE", "HOLD_REASONS", "DOSE_PURPOSE", "CLINICAL_DOSE_VERIFIED", "HOLD_CANDIDATE"]
@@ -43,7 +45,7 @@ def validate_context(context: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Fixture context hold reasons must be strings")
     if validity["status"] == "clinical_hold" and not reasons:
         raise ValueError("Fixture context must explain clinical_hold")
-    if value.get("dose_purpose") != "computational_stress_test" or value.get("clinical_dose_verified") is not False:
+    if value.get("dose_purpose") not in {"computational_stress_test", "source_referenced_simulation"} or value.get("clinical_dose_verified") is not False:
         raise ValueError("Fixture context cannot claim verified clinical dosing")
     check = value.get("half_life_check")
     if not isinstance(check, dict):
@@ -71,6 +73,12 @@ def resolve_fixture_context(spec_path: Path | str | None = None, *, pk_path: Pat
                            "pk_path": str(pk_path) if pk_path and pk_path.exists() else None,
                            "targets_path": str(targets_path) if targets_path and targets_path.exists() else None},
     }
+    reference = (spec.get("regimen") or {}).get("dose_reference")
+    if reference is not None:
+        issues = validate_dose_reference(spec)
+        if issues:
+            raise ValueError("; ".join(issues))
+        context["dose_reference"] = copy.deepcopy(reference)
     return validate_context(context)
 
 

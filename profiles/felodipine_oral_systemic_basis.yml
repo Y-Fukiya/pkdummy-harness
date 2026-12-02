@@ -18,7 +18,27 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 5
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 5
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2e4298cf-02e9-49c7-9803-887161e1989a
+    source_locator: Dosage and Administration, first paragraph
+    source_context: Adults start extended-release tablets at 5 mg once daily, without
+      food or with a light meal.
+    selection_reason: Use one 5 mg administration. The existing first-order absorption
+      remains an approximation.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: FELODIPINE tablet, film coated, extended release
+    source_quote: The recommended starting dose is 5 mg once a day.
+    source_population: Adults starting extended-release felodipine for hypertension.
+    context_ja: 米国添付文書による成人高血圧に対する徐放錠の一般的な開始量は1回5 mg、1日1回。空腹時または軽食とともに毎回同じ条件で服用する。単純モデルは徐放特性を検証していない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 147.0
   dt_h: 0.5
@@ -35,8 +55,8 @@ model:
     F1: 0.15
     ALAG1: 0.5
   notes:
-  - Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure
-      is F*Dose/CL_systemic.
+  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure
+    is F*Dose/CL_systemic.'
   - 'Demo theta policy: CL and V are the independent simulation parameters for this
     1-compartment fixture. t_half is checked downstream and is not used to recalibrate
     theta.'

@@ -42,7 +42,9 @@ Dose/CL等から作られた整合性チェック用AUCの画面表示は有効�
 | --- | --- |
 | `clinical_use: not_approved` | 臨床モデルとして未承認 |
 | `simulation_validity` | 保留／未評価と、その理由 |
-| `dose_purpose: computational_stress_test` | 計算用投与設定 |
+| `dose_purpose: source_referenced_simulation` | 出典に基づく1回分の投与設定 |
+| `dose_reference.status: source_checked` | 投与量・経路・投与時間の出典を記録 |
+| `dose_purpose: computational_stress_test` | 旧形式の計算用投与設定 |
 | `clinical_dose_verified: false` | 常用量として未確認 |
 | `half_life_check` | 1.5倍チェックの候補判定と、独立した照合かどうか |
 | `context_source` | 文脈を取得したspec・PK・targetsの入力経路 |

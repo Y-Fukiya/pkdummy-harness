@@ -16,13 +16,13 @@
   - `volume`: `{value, unit}`（`L/kg` or `L`）
   - `bioavailability_frac`: 0–1
 - `derived`:
-  - `ke_1_per_h = ln(2)/t1/2`
+  - `ke_1_per_h = CL_abs / V_abs`（同じbasisの採用値）。1-compartmentモデルの暗黙の半減期は `ln(2)/ke`。出典の半減期は別に保持して照合します。
   - `CL_abs_L_per_h_at_70kg`
   - `V_abs_L_at_70kg`
   - `CL_systemic_L_per_h_at_70kg` / `V_systemic_L_at_70kg`
 - `value_provenance`: warning薬剤の主要fixture値について、値の由来、正規化、変換、review状態を機械可読に記録します
 
-> oral の場合、ラベルにある CL/V は **CL/F, V/F** のことが多いので、`*_abs` は「見かけ値」として扱い、`*_systemic = *_abs * F` を別途持っています。
+> `*_abs` は絶対単位（L/h、L）にそろえた値です。CLとVのbasisは各値を求めた試験と算出法から確認します。静注などで求めた全身のCL・Vは直接使えます。経口データからの見かけ値を全身値へ換算するときは、対応する絶対バイオアベイラビリティFの根拠を示し、CL = (CL/F) × F、V = (V/F) × F とします。見かけ値のまま使う経口モデルのF1 = 1は計算上の規約です。未確認のbasisは未確認として扱います。
 
 ### `value_provenance`
 
@@ -71,11 +71,13 @@ CLI report の `resolved_entries` は `drug.field -> source_id`、`resolved_sour
 
 ## `drugs/<slug>/spec_pk1_oral.yml` / `spec_pk1_iv.yml`
 
-`mrg-dummy` スキル（`pk1_oral_ode`, `pk1_iv_ode`）に渡すための実行 spec。
+公開本体の `tools/mrgsolve_runner.R` が使う実行spec。別配布の `mrg-dummy` v4.4 は専用のspecを使います。版番号・投与群・残差の違いは[配布物の対応表](HARNESS_ARCHITECTURE.md)を参照してください。
 
 - `population`: 体重分布など
   - `subject_source`（任意）: `subjects.csv` のような外部被験者テーブルを使うための参照情報
-- `regimen`: 投与経路と用量
+- `regimen.route` と `regimen.arms.<arm>.dose_mg` は投与経路と1回分の絶対量（mg）です。
+  - 同梱の37薬剤は `regimen.dose_reference` に原典の表記（`source_dose`、`source_unit`）、経路、対象集団、短い引用、出典URLと箇所を保持します。`evidence_kind` は米国添付文書の用法・用量（`US_label_regimen`）、添付文書中のPK試験（`label_PK_study`）、ヒトPK試験（`human_PK_study`）、製剤の成分量（`product_component`）を区別します。
+  - 体重当たりの投与条件では `reference_weight_kg` と単位を確認します。同梱specでは70 kgに固定して絶対量へ換算しています。`source_population` は出典の対象集団、`context_ja` は原典のどの条件をモデルに取り入れたかを記載します。[薬剤別の投与条件・原典](SOURCE_REFERENCED_DOSES.md)
   - `arms.<arm>.infusion_h`（任意）: IV infusion duration in hours。`route: iv` または `iv_infusion` かつ `infusion_h > 0` の場合、demo generatorは注入式を使い、PopPK fixtureの投与行 `RATE = dose_mg / infusion_h` を出力します
 - `sampling`: 観測スケジュール
 - `model.theta`: 主に `CL`/`V`/（oral は `KA`/`F1`/`ALAG1`）
@@ -129,16 +131,16 @@ population:
 
 `pk-targets`（想定）に渡すためのターゲット定義。
 
-- `targets.auc.value` は v0.1 では **Dose/CL から自動計算**（暫定）
+- `targets.auc.value` は計算目標または原典の報告値です。全身CLでの静注はDose/CL、全身CLを用いる経口・舌下投与はF×Dose/CL、見かけのCL/FではDose/(CL/F)を使います。
 - `targets.auc.basis`: `dose_over_cl` など、AUC targetの由来を機械可読に示します
-- `targets.auc.independent_literature_target`: `false` の場合、AUC targetは独立文献AUCではなくfixture整合性チェックです
+- `targets.auc.independent_literature_target` は、設定したAUCが計算式によらず資料中に報告されているかを表します。スフェンタニルでは同じ米国ラベルにAUCとCL/Fが掲載されています。このフラグから別集団での外部検証の有無は判断できません。
 - `targets.auc.source_value`: `CL_abs_L_per_h_at_70kg` など、Dose/CL計算に使う入力値の識別子です
 - `targets.auc.role`: `consistency_check` など、targetの用途を示します
 - `targets.t_half.role`: `check_only` など、t_half targetの用途を示します
 - `targets.t_half.used_to_calibrate_cl_v`: `false` の場合、t_halfはCL/Vを自動再較正しません
 - `targets.t_half.structural_mismatch.acknowledged`: `true` の場合、CL/Vとt_halfの不一致をfixture limitationとして確認済みです
 - `provenance_review`: warning薬剤では、CL/V/t_halfをjoint calibrationしない理由を短く記録します
-- `notes` には、人間向けの補足として、AUCが `Dose/CL` 由来で独立文献AUCではないこと、spec側で採用する独立パラメータ対、1-compartment attainability labelを残します
+- `notes` には、人間向けの補足として、AUCの出所と単位変換、CL・V・半減期のどの値を用いて他を導出したか、1-コンパートメントモデルの制約を記録します
 
 AUCがpassしても臨床妥当性の証拠にはなりません。文献AUCで検証したい場合は、`targets.auc.value/unit/summary` を文献値に差し替え、source/raw/parsed/derived の対応と単位変換式を notes に残してください。
 

@@ -1,16 +1,8 @@
 # Oral CL basis worklist — resolution
 
-All nine oral drugs whose source clearance used a mL/min-family unit have been
-re-labelled `clearance_basis: systemic`. In drug labels a mL/min(/kg, /1.73 m2)
-or L/min clearance is a systemic (plasma/renal) clearance, not apparent CL/F
-(which is conventionally reported in L/h). Provenance is `unit_inferred`: the
-call is made from the source *unit*, not verified against full label text. To
-upgrade to human-verified, set `clearance_basis_source: confirmed`.
+**Historical worklist.** The table below records an earlier unit-based classification and the F values used in that review. The current library uses the original study design, method and definition to establish systemic CL or apparent CL/F. Both can be reported in mL/min or L/h. An unresolved basis remains unconfirmed.
 
-Effect: `CL_systemic` now equals the source value (previously it was the inverted
-`CL_abs*F`); `CL_apparent = CL/F` is populated. The spec is untouched, so the
-fixture profile is unchanged — only the metadata labelling is corrected. These
-remain fixture values, not clinically calibrated PK.
+Current values, evidence and hold reasons are available in each drug’s `pk.yml` and in the [parameter atlas](https://y-fukiya.github.io/pkdummy-harness/parameters/). Use the [current dose sources](SOURCE_REFERENCED_DOSES.md) for the executable regimens.
 
 | Drug | raw source CL | F | CL_systemic (L/h) | CL_apparent = CL/F (L/h) |
 | --- | --- | ---: | ---: | ---: |

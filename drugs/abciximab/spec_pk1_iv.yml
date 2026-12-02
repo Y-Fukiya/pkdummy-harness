@@ -8,7 +8,7 @@ population:
     wt_kg:
       dist: lognormal
       median: 70.0
-      cv: 0.25
+      cv: 0.0
       min: 40
       max: 120
 regimen:
@@ -18,7 +18,26 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 17.5
+  dose_reference:
+    status: source_checked
+    route: iv_bolus
+    source_dose: 0.25
+    source_unit: mg/kg
+    source_url: https://www.accessdata.fda.gov/drugsatfda_docs/label/2013/103575s5126lbl.pdf
+    source_locator: DOSAGE AND ADMINISTRATION, p. 20, lines 688–690 (2013 FDA label)
+    source_context: Single IV bolus component in adults. The clinical PCI regimen also includes an infusion.
+    selection_reason: Select the 0.25 mg/kg bolus component for a single-input teaching simulation.
+    checked_date: '2026-12-02'
+    simulation_scope: bolus_component_only
+    infusion_h: 0.0
+    reference_weight_kg: 70.0
+    citation_version: 1
+    source_title: ReoPro (Abciximab) for intravenous administration
+    source_quote: The recommended dosage of Abciximab in adults is a 0.25 mg/kg intravenous bolus
+    source_population: Adults undergoing percutaneous coronary intervention (PCI)
+    context_ja: 旧米国ラベルのPCI前ボーラス0.25 mg/kgをモデル体重70 kgで17.5 mgに換算。「PCI開始10～60分前」は処置との時間関係を示し、ボーラス自体の所要時間を示さない。モデルは瞬時入力とし、その後の12時間の持続静注を含まない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5

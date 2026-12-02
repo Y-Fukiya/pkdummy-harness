@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: motavizumab_yte_dose100mg_iv_single
+  id: motavizumab_yte_dose21mg_iv_single
   route: iv
   regimen: single
   dose:
-    value: 100.0
+    value: 21.0
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 43636363.63636363
+    value: 9163636.363636363
     unit: ng*h/mL
     summary: geometric_mean
     variability:
@@ -46,9 +46,8 @@ notes:
   It is an integration consistency check, not an independent literature AUC or clinical
   validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary
   and add the source, raw text, unit conversion, and derivation note.'
-- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values
-  as the independent simulation parameters. The literature t_half is retained as a
-  target/check and is not used to recalibrate CL or V automatically.'
+- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 - '1-compartment attainability label: no CL/V/t_half warning is currently flagged
   by validate_library at the repository threshold. This is still a workflow-fixture
   label, not evidence of clinical model validity.'

@@ -47,7 +47,7 @@ def write_demo_drug(
             "name": slug,
             "route_inferred": "po" if route == "oral" else "iv",
             "sources": ["fixture"],
-            "pk_parsed": {"half_life_h": half_life_h},
+            "pk_parsed": {"half_life_h": half_life_h, "clearance_basis": "apparent" if route == "oral" else "systemic"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": cl,
                 "V_abs_L_at_70kg": v,

@@ -3,3 +3,16 @@ description: PK-like SDTM/ADaM/NCA/PopPK workflow fixture harness
 theme: minima
 markdown: kramdown
 plugins: []
+defaults:
+  - scope: { path: releases }
+    values: { lang: en }
+  - scope: { path: BASIS_WORKLIST_RESOLUTION.md }
+    values: { lang: en }
+  - scope: { path: CALIBRATED_PROFILES.md }
+    values: { lang: en }
+  - scope: { path: DERIVED_DRIFT_DECISIONS.md }
+    values: { lang: en }
+  - scope: { path: READINESS_GAPS.md }
+    values: { lang: en }
+  - scope: { path: RELEASE_NOTES_TEMPLATE.md }
+    values: { lang: en }

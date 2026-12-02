@@ -1,15 +1,15 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
   id: metoprolol_dose100mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 100
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
@@ -43,13 +43,10 @@ notes:
   clearance and source_1 reports oral F approximately 50%.
 - Variability fields are placeholders unless you replace them with drug-specific PopPK
   values.
-- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.
-  It is an integration consistency check, not an independent literature AUC or clinical
-  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary
-  and add the source, raw text, unit conversion, and derivation note.'
-- 'Parameter-pair policy: spec theta uses systemic CL and V from pk.yml as the independent
-  simulation parameters. The representative t_half is retained as a check and is not
-  used to claim a jointly validated one-compartment model.'
+- The consistency target uses the selected oral bioavailability and systemic clearance,
+  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.
+- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 - '1-compartment attainability label: no CL/V/t_half warning is currently flagged
   by validate_library at the repository threshold. This is still a workflow-fixture
   label, not evidence of clinical model validity.'

@@ -18,7 +18,27 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 200.0
+      dose_mg: 200
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 200
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1fc170d7-db1a-486d-8c10-faa6e3da3b1e
+    source_locator: Dosage and Administration — dosing table, Epilepsy, Over 12 yr, Initial Dose, Extended-Release
+      Tablets
+    source_context: Extended-release tablets start at 200 mg twice daily in adults.
+    selection_reason: Use one 200 mg administration. The existing first-order depot approximates the formulation.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: CARBAMAZEPINE tablet, film coated, extended release
+    source_quote: 200 mg twice a day
+    source_population: Patients over 12 years of age initiating extended-release carbamazepine for epilepsy,
+      including adults.
+    context_ja: 米国添付文書のてんかんに対する徐放錠開始時の1回200 mg（1日2回、計400 mg）。徐放性や自己誘導による時間変化を単純モデルは再現しない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -38,9 +58,8 @@ model:
   - Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to
     your chosen bioavailability AND adjust CL/V accordingly if your sources report
     systemic CL/V.
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09

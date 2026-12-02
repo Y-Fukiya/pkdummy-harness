@@ -18,7 +18,25 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 200
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 200
+    source_unit: mg
+    source_url: https://pubmed.ncbi.nlm.nih.gov/7363531/
+    source_locator: Abstract, first sentence (PMID 7363531)
+    source_context: Six gastric-ulcer and six duodenal-ulcer patients received 200 mg IV and orally.
+    selection_reason: Use the study oral dose.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Pharmacokinetics and bioavailability of cimetidine in gastric and duodenal ulcer patients
+    source_quote: 200 mg given intravenously and orally
+    source_population: Six gastric ulcer patients and six duodenal ulcer patients, aged 28–64 years.
+    context_ja: ヒトPK原著。胃・十二指腸潰瘍患者で静注と経口各200 mgを比較した試験の経口投与量を採用。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -35,7 +53,7 @@ model:
     F1: 0.6
     ALAG1: 0.5
   notes:
-  - Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.
+  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.'
   - 'Demo theta policy: CL and V are the independent simulation parameters for this
     1-compartment fixture. t_half is checked downstream and is not used to recalibrate
     theta.'

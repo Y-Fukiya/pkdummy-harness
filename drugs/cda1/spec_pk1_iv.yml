@@ -8,17 +8,39 @@ population:
     wt_kg:
       dist: lognormal
       median: 70.0
-      cv: 0.25
+      cv: 0.0
       min: 40
       max: 120
 regimen:
-  route: iv_bolus
+  route: iv
   units:
     dose: mg
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 70
+      infusion_h: 2.0
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 1
+    source_unit: mg/kg
+    source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC2628753/
+    source_locator: Subjects and Methods, Study Product Administration (1 mg/kg cohort and infusion duration);
+      Subject Population
+    source_context: Healthy adult cohort received a single 1 mg/kg infusion over two hours.
+    selection_reason: Use the 1 mg/kg cohort and its two-hour infusion.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 2.0
+    reference_weight_kg: 70.0
+    citation_version: 1
+    source_title: Open-Label, Dose Escalation Phase I Study in Healthy Volunteers to Evaluate the Safety
+      and Pharmacokinetics of a Human Monoclonal Antibody to Clostridium difficile Toxin A
+    source_quote: 2 hours for the 1 mg/kg and 5 mg/kg cohorts.
+    source_population: Healthy adult volunteers aged 18–55 years, phase I 1 mg/kg cohort
+    context_ja: 健康成人の1 mg/kg試験群から2時間の単回点滴を選択。70 mgは仮想体重70 kgでの換算値。CDA1はactoxumab（抗毒素A）。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 3938.4000000000005
   dt_h: 0.5

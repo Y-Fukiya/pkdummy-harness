@@ -18,8 +18,27 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 1.0
-      infusion_h: 1.0
+      dose_mg: 0.4
+      infusion_h: 0.08333333333333333
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 400
+    source_unit: ug
+    source_url: https://doi.org/10.1111/j.1365-2125.1986.tb02939.x
+    source_locator: Methods, p. 588, intravenous phase; Fig. 1(a) and Table 1, p. 590
+    source_context: Eight of ten healthy volunteers received the 400 µg loading infusion over 5 minutes;
+      the model omits subsequent maintenance.
+    selection_reason: Select the study loading infusion for the single-input teaching simulation.
+    checked_date: '2026-12-02'
+    simulation_scope: loading_component_only
+    infusion_h: 0.08333333333333333
+    citation_version: 1
+    source_title: Pharmacokinetics of intravenous and oral salbutamol and its sulphate conjugate
+    source_quote: a loading dose of 400 μg salbutamol (as the sulphate salt)
+    source_population: Healthy volunteers aged 22–25 years; eight of ten received the 400 μg loading dose
+    context_ja: 絶食下の静注試験で400 µgを5分かけて投与した8例の初期負荷を採用。残りの2例は200 µg。400 µg群に直後から最長2時間行った10 µg/minの維持注入はモデルに含めない。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -33,9 +52,8 @@ model:
     CL: 28.8
     V: 160.38152230554428
   notes:
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09

@@ -19,7 +19,27 @@ regimen:
     A:
       n: 100
       dose_mg: 0.3
-      infusion_h: 1.0
+      infusion_h: 0.03333333333333333
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 0.3
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=34767dda-ce52-4f98-a45f-bb5cee0cd5e6
+    source_locator: DOSAGE AND ADMINISTRATION, Dosing, Adults and Pediatric Patients over 12 years of age,
+      first paragraph
+    source_context: Adults and patients over twelve may receive 0.3 mg by slow IV injection over at least
+      two minutes.
+    selection_reason: Use the labeled initial dose with a two-minute IV input.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.03333333333333333
+    citation_version: 1
+    source_title: Buprenorphine Hydrochloride Injection
+    source_quote: The initial starting dose is 1 mL buprenorphine hydrochloride (0.3 mg buprenorphine)
+    source_population: Adults and pediatric patients over 12 years of age receiving parenteral analgesia
+    context_ja: 注射剤1 mLに含まれるブプレノルフィンとしての0.3 mgを初回1回分とした。ラベルの緩徐静注は少なくとも2分で、モデルでは下限の2分を選択。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5

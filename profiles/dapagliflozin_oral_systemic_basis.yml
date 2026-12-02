@@ -18,7 +18,29 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 10.0
+      dose_mg: 10
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 10
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8019c87e-752c-4b06-8485-e21ed4391231
+    source_locator: 2.2 Recommended Dosage for Glycemic Control in Adults with Type
+      2 Diabetes Mellitus, first paragraph
+    source_context: Adults with type 2 diabetes may increase from 5 mg to 10 mg once
+      daily for additional glycemic control under the labeled renal conditions.
+    selection_reason: Use one 10 mg administration. The labeled glycemic-control starting
+      dose is 5 mg.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: DAPAGLIFLOZIN- dapagliflozin tablet, film coated
+    source_quote: the dosage can be increased to 10 mg orally once daily.
+    source_population: Adults with type 2 diabetes requiring additional glycemic control,
+      with eGFR at least 45 mL/min/1.73 m² for this indication.
+    context_ja: 米国添付文書による成人2型糖尿病の血糖管理では、1日1回5 mgから開始し、追加の血糖改善が必要な場合に10 mgへ増量できる。増量後の経口投与1回を採用。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5

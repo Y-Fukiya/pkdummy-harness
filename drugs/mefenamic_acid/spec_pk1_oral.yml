@@ -18,7 +18,25 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 500
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 500
+    source_unit: mg
+    source_url: https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/015034s046lbl.pdf
+    source_locator: Dosage and Administration, acute pain, PDF p. 18 of 22
+    source_context: The initial adult oral dose is 500 mg, followed by 250 mg every six hours as needed.
+    selection_reason: Use the initial 500 mg administration.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Mefenamic Acid Capsules, USP 250 mg
+    source_quote: the recommended dose is 500 mg as an initial dose
+    source_population: Adults and adolescents aged 14 years or older with acute pain
+    context_ja: 米国ラベルの急性疼痛の初回量。250 mgカプセル2個を用い、続く250 mgの必要時6時間ごとの投与はこの単回例に含めない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5

@@ -19,7 +19,29 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 10
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 10
+    source_unit: mg
+    source_url: https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291099-081X%28199712%2918%3A9%3C769%3A%3AAID-BDD60%3E3.0.CO%3B2-K
+    source_locator: Abstract, elderly oral bioavailability following the 10 mg dose (PMID 9429741)
+    source_context: The simulation selects the single 10 mg oral dose in 12 healthy elderly volunteers.
+      The young group received 10 mg once daily for seven days. The comparison for absolute
+      bioavailability used a previously measured value in healthy young subjects.
+    selection_reason: Use the study oral dose.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Pharmacokinetics and bioavailability of montelukast sodium (MK-0476) in healthy young
+      and elderly volunteers
+    source_quote: Following a 10 mg oral dose,
+    source_population: Healthy elderly volunteers (n=12) in the oral bioavailability arm; separate healthy
+      young group (n=12)
+    context_ja: 高齢群の経口10 mgを採用。高齢群の静注は7 mg、若年群の経口投与は10 mgを1日1回7日間。高齢群とのバイオアベイラビリティ比較には既報の若年群の値を使用。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -46,7 +68,7 @@ model:
     label values.
   - F1=0.61 is the elderly mean after10 mg oral; the prior0.615 mixed elderly61% with a previously measured
     young-subject62%. Do not replace elderly CL/t_half with a different population label value.
-  - The retained100 mg oral arm is a computational stress test, not the cited10 mg oral or7 mg IV scenario.
+  - The selected 10 mg oral dose follows the source study. The IV comparison used 7 mg.
     The generated body-weight distribution does not reconstruct the elderly cohort. KA, lag, IIV and residual
     errors remain generic fixture assumptions.
 iiv:

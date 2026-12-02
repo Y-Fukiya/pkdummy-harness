@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import rawBundle from "./drugs.json";
 import parameterAudit from "../../docs/research/2026-10-02-all-drug-audit/all-drug-audit.json";
 
@@ -21,7 +21,7 @@ function AuditPanel({ slug, lang, currentNotes = [] }: { slug?: string; lang: La
     <span className="eyebrow">PARAMETER AUDIT · {parameterAudit.audit_date}</span>
     <h2>{lang === "ja" ? "2026-10-02監査の記録" : "Audit record from 2026-10-02"}</h2>
     <p>{lang === "ja" ? "37薬剤・148項目を監査。数値照合はモデル採用の承認ではありません。全37薬剤とも臨床モデルとしては未承認です。" : "37 drugs and 148 parameters reviewed. Matching a value does not qualify a model. None of the 37 drugs is approved as a clinical model."}</p>
-    <p className="audit-scope">{lang === "ja" ? "この判定は2026-10-28の原典修正前の記録です。下の現行採用値とは区別してください。修正によって臨床モデルとして承認されたわけではありません。" : "These verdicts describe the snapshot before the 2026-10-28 source corrections. Current values below are separate. Corrections do not establish clinical model approval."}</p>
+    <p className="audit-scope">{lang === "ja" ? "この判定は2026-10-28の原典修正前の記録です。薬剤一覧・詳細の現行採用値とは区別してください。修正によって臨床モデルとして承認されたわけではありません。" : "These verdicts describe the snapshot before the 2026-10-28 source corrections. Current values in the drug records are separate. Corrections do not establish clinical model approval."}</p>
     {currentNotes.length > 0 && <aside className="audit-scope" aria-label={lang === "ja" ? "監査後の出典確認" : "Source checks after the historical audit"}>
       <strong>{lang === "ja" ? "監査後の出典確認" : "Source checks after this audit"}</strong>
       {currentNotes.map(note => <p key={note}>{note}</p>)}
@@ -98,6 +98,28 @@ type PharmacologyClaim = {
 
 type FixtureLocalizedText = { ja: string; en: string };
 
+type DoseReference = {
+  source_dose: number;
+  source_unit: string;
+  source_url: string;
+  source_locator: string;
+  source_context: string;
+  simulation_scope: string;
+  reference_weight_kg?: number;
+  source_title?: string;
+  source_quote?: string;
+  source_population?: string;
+  context_ja?: string;
+  evidence_kind?: string;
+};
+
+const doseEvidenceKinds: Record<string, FixtureLocalizedText> = {
+  US_label_regimen: { ja: "米国添付文書の用法・用量", en: "Regimen in US prescribing information" },
+  label_PK_study: { ja: "添付文書に掲載されたPK試験", en: "PK study reported in prescribing information" },
+  human_PK_study: { ja: "ヒトPK試験の原著", en: "Primary human PK study" },
+  product_component: { ja: "配合剤の対象成分量", en: "Component amount in a combination product" },
+};
+
 type Drug = {
   slug: string;
   id: string | null;
@@ -113,7 +135,7 @@ type Drug = {
   simulation_validity: { status: "not_assessed" | "clinical_hold"; reasons: string[]; source_correction_date?: string; correction_notes?: string[] };
   fixture_assessment: {
     half_life_check: { evaluated: boolean; reported_h: number | null; implied_h: number | null; ratio: number | null; threshold_fold: number; hold_candidate: boolean | null; circular: boolean };
-    dose_context: { purpose: string; clinical_dose_verified: boolean; arms: Record<string, { dose_mg: number; n: number; infusion_h?: number }> };
+    dose_context: { purpose: string; clinical_dose_verified: boolean; arms: Record<string, { dose_mg: number; n: number; infusion_h?: number }>; dose_reference?: DoseReference | null };
   };
   fixture_limitations: { code: string; statement: string; source_id: string; source_locator: string }[];
   fixture_context_i18n: {
@@ -452,18 +474,64 @@ function statusClass(drug: Drug): string {
 
 function doseLabel(drug: Drug): string {
   return Object.entries(drug.fixture_assessment.dose_context.arms)
-    .map(([name, arm]) => `${name}: ${arm.dose_mg} mg${arm.infusion_h ? ` / ${arm.infusion_h} h` : ""}`).join(" · ");
+    .map(([name, arm]) => {
+      const minutes = Number(((arm.infusion_h ?? 0) * 60).toFixed(3));
+      const duration = minutes > 0 ? ` / ${minutes} min` : "";
+      return `${name}: ${arm.dose_mg} mg${duration}`;
+    }).join(" · ");
 }
 
 function FixtureContext({ drug, lang }: { drug: Drug; lang: Language }) {
   const check = drug.fixture_assessment.half_life_check;
   const population = record(record(drug.targets.scenario).population);
+  const reference = drug.fixture_assessment.dose_context.dose_reference;
+  const regimen = record(drug.spec.regimen);
+  const route = regimen.route === "iv_bolus"
+    ? (lang === "ja" ? "静注ボーラス" : "IV bolus")
+    : regimen.route === "iv_infusion"
+      ? (lang === "ja" ? "静脈内点滴" : "IV infusion")
+      : routeLabel(regimen.route ?? drug.route, lang);
+  const scopeNames: Record<string, string> = {
+    single_administration: lang === "ja" ? "1回分の投与" : "One administration",
+    bolus_component_only: lang === "ja" ? "ボーラス部分" : "Bolus component",
+    loading_component_only: lang === "ja" ? "初期負荷部分" : "Loading component",
+    combination_component_only: lang === "ja" ? "配合錠中の対象成分" : "Selected combination component",
+  };
   return <section className="panel fixture-context" aria-label={lang === "ja" ? "計算用投与設定とモデル評価" : "Computational dose and model assessment"}>
     <span className="eyebrow">COMPUTATIONAL FIXTURE</span>
-    <h2>{lang === "ja" ? "計算用投与設定・臨床用量未確認" : "Computational regimen; clinical dose not verified"}</h2>
-    <p className="fixture-dose"><strong>{doseLabel(drug)}</strong> · {routeLabel(drug.route, lang)}</p>
-    <p>{lang === "ja" ? "この投与設定は計算用ストレス試験です。常用量・推奨用量として照合していません。100 mgを含む実行量をそのまま表示しており、添付文書の用量案内ではありません。" : "This is a computational stress-test regimen. These actual execution doses, including 100 mg settings, have not been verified as usual or recommended clinical doses."}</p>
-    <p>{lang === "ja" ? "記録された集団コンテキスト" : "Recorded population context"}: {formatValue(population.group, lang)}. {lang === "ja" ? "このラベルは投与量の妥当性や同集団の臨床試験再現を保証しません。" : "This label does not validate the dose or establish reproduction of a clinical study in that population."}</p>
+    <h2>{reference ? (lang === "ja" ? "出典に基づく単回投与設定" : "Source-referenced single administration") : (lang === "ja" ? "計算用投与設定・臨床用量未確認" : "Computational regimen; clinical dose not verified")}</h2>
+    <p className="fixture-dose"><strong>{doseLabel(drug)}</strong> · {route}</p>
+    {reference ? <>
+      <div className="dose-evidence">
+        <h3>{lang === "ja" ? "原典の投与条件" : "Administration in the source"}</h3>
+        <dl>
+          {reference.evidence_kind && <><dt>{lang === "ja" ? "資料の種類" : "Evidence type"}</dt><dd>{doseEvidenceKinds[reference.evidence_kind]?.[lang] ?? reference.evidence_kind}</dd></>}
+          <dt>{lang === "ja" ? "書誌・該当箇所" : "Citation and location"}</dt>
+          <dd><a href={reference.source_url} target="_blank" rel="noreferrer">{reference.source_title || (lang === "ja" ? "投与条件の出典" : "Regimen source")} ↗</a><br />{reference.source_locator}</dd>
+          <dt>{lang === "ja" ? "原典の対象集団" : "Source population"}</dt>
+          <dd>{reference.source_population || (lang === "ja" ? "未記録" : "Not recorded")}</dd>
+          <dt>{lang === "ja" ? "原典で選んだ量" : "Selected source amount"}</dt>
+          <dd>{reference.source_dose} {reference.source_unit}</dd>
+          <dt>{lang === "ja" ? "原文の抜粋" : "Source excerpt"}</dt>
+          <dd>{reference.source_quote ? <blockquote cite={reference.source_url}>{reference.source_quote}</blockquote> : (lang === "ja" ? "未収録" : "No excerpt recorded")}</dd>
+        </dl>
+        <h3>{lang === "ja" ? "モデルで計算する条件" : "Simulation conditions"}</h3>
+        <p>{(lang === "ja" && reference.context_ja) || reference.source_context}</p>
+        <dl>
+          <dt>{lang === "ja" ? "計算の範囲" : "Scope"}</dt>
+          <dd>{scopeNames[reference.simulation_scope] ?? reference.simulation_scope}</dd>
+          {reference.reference_weight_kg != null && <><dt>{lang === "ja" ? "用量の換算体重" : "Dose conversion weight"}</dt><dd>{reference.reference_weight_kg} kg</dd></>}
+          <dt>{lang === "ja" ? "モデルの集団設定" : "Model population label"}</dt>
+          <dd>{formatValue(population.group, lang)}</dd>
+        </dl>
+      </div>
+      <p>{lang === "ja" ? "Rで濃度データを生成" : "Simulate concentrations in R"}</p>
+      <pre><code>{`Rscript tools/mrgsolve_runner.R --drug ${drug.slug} --n-subjects 3 --out outputs/${drug.slug}/raw/sim_full.csv`}</code></pre>
+      <p>{lang === "ja" ? "Pythonの解析式で解析用CSVまで生成" : "Generate analysis CSVs with the Python analytical model"}</p>
+      <pre><code>{`python3 -m tools.pk_fixture_cli simulate --drugs ${drug.slug} --n-subjects 3 --out-dir outputs/${drug.slug}`}</code></pre>
+    </> : <p>{lang === "ja" ? "この投与設定は計算用ストレス試験です。常用量・推奨用量として照合していません。" : "This computational stress-test regimen has not been verified as a usual clinical dose."}</p>}
+    {!reference && <p>{lang === "ja" ? "モデルの集団設定" : "Model population label"}: {formatValue(population.group, lang)}</p>}
+    <p>{lang === "ja" ? "このモデルは合成データを生成するための設定です。原典の対象集団でのモデル妥当性や、患者の用量選択は未評価です。" : "This model generates synthetic data. Model validity in the source population and individual dose selection have not been established."}</p>
     <h3>{statusForDrug(drug, lang)}</h3>
     <ul>{drug.fixture_context_i18n.reasons.map(reason => <li key={reason.en}>{reason[lang]}</li>)}</ul>
     <p>{lang === "ja" ? "半減期スクリーニング" : "Half-life screen"}: {check.evaluated
@@ -479,6 +547,12 @@ function FixtureContext({ drug, lang }: { drug: Drug; lang: Language }) {
   </section>;
 }
 
+function parameterLabel(parameter: "CL" | "V", basis: unknown, lang: Language): string {
+  if (basis === "systemic") return parameter;
+  if (basis === "apparent") return `${parameter}/F`;
+  return `${parameter} (${lang === "ja" ? "basis未確認" : "basis unconfirmed"})`;
+}
+
 function SelectionPanel({ drug, lang }: { drug: Drug; lang: Language }) {
   const labels: Record<string, [string, string]> = {
     recorded_point_value: ["記録された点の値", "Recorded point value"],
@@ -488,7 +562,7 @@ function SelectionPanel({ drug, lang }: { drug: Drug; lang: Language }) {
     censored_lower_bound: ["下限のみの値", "Censored lower bound"],
     derived_value: ["計算による導出", "Derived value"], legacy_fixture_value: ["旧fixtureの選択値", "Legacy fixture choice"],
   };
-  const parameters: Record<string, string> = { CL_abs_L_per_h_at_70kg: "CL", V_abs_L_at_70kg: "V", t_half_h: "t½", bioavailability_frac: "F" };
+  const parameters: Record<string, string> = { CL_abs_L_per_h_at_70kg: parameterLabel("CL", drug.parsed.clearance_basis, lang), V_abs_L_at_70kg: parameterLabel("V", drug.parsed.volume_basis, lang), t_half_h: "t½", bioavailability_frac: "F" };
   return <section className="panel" aria-label={lang === "ja" ? "値の選択ルール" : "Parameter selection rules"}>
     <h2>{lang === "ja" ? "値の選択ルール" : "Parameter selection rules"}</h2>
     <p>{lang === "ja" ? "原典の点推定・範囲からの選択・計算による導出を区別します。旧fixtureの選択を記録したもので、上下限や中点を臨床的な代表値として承認するものではありません。" : "Reported points, range selections and derived values are separate. Recording a legacy choice does not qualify an endpoint or midpoint as a clinical representative."}</p>
@@ -530,10 +604,9 @@ function parameterRows(drug: Drug, lang: Language) {
   const provenance = record(drug.provenance);
   const clearance = record(parsed.clearance);
   const volume = record(parsed.volume);
-  const basis = String(parsed.clearance_basis ?? "apparent").toLowerCase();
   const entries = [
     {
-      key: "CL",
+      key: parameterLabel("CL", parsed.clearance_basis, lang),
       value: `${formatValue(derived.CL_abs_L_per_h_at_70kg, lang)} L/h`,
       source: "derived.CL_abs_L_per_h_at_70kg",
       note: "CL/V independent fixture parameter",
@@ -541,7 +614,7 @@ function parameterRows(drug: Drug, lang: Language) {
       fixturePolicy: false,
     },
     {
-      key: "V",
+      key: parameterLabel("V", parsed.volume_basis, lang),
       value: `${formatValue(derived.V_abs_L_at_70kg, lang)} L`,
       source: "derived.V_abs_L_at_70kg",
       note: "70 kg normalized volume",
@@ -562,10 +635,10 @@ function parameterRows(drug: Drug, lang: Language) {
       source: "pk_parsed.bioavailability_frac",
       note: "fraction; interpretation depends on CL/V basis",
       prov: provenance.bioavailability_frac,
-      fixturePolicy: basis !== "systemic" && !provenance.bioavailability_frac,
+      fixturePolicy: parsed.clearance_basis === "apparent" && !provenance.bioavailability_frac,
     },
     {
-      key: "raw CL",
+      key: `raw ${parameterLabel("CL", parsed.clearance_basis, lang)}`,
       value: `${formatValue(clearance.value, lang)} ${formatValue(clearance.unit, lang)}`,
       source: "pk_parsed.clearance",
       note: "parsed input",
@@ -573,7 +646,7 @@ function parameterRows(drug: Drug, lang: Language) {
       fixturePolicy: false,
     },
     {
-      key: "raw V",
+      key: `raw ${parameterLabel("V", parsed.volume_basis, lang)}`,
       value: `${formatValue(volume.value, lang)} ${formatValue(volume.unit, lang)}`,
       source: "pk_parsed.volume",
       note: "parsed input",
@@ -738,7 +811,7 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
       <div className="detail-head">
         <div>
           <div className="eyebrow">{String(drug.id ?? drug.slug).toUpperCase()}</div>
-          <h1>{drug.name}</h1>
+          <h1 id="drug-title" tabIndex={-1}>{drug.name}</h1>
           <p className="lead">
             {lang === "ja"
               ? "この薬剤の値が、どの原文からどのように変換され、どのfixtureパラメータに採用されたかを確認します。"
@@ -754,12 +827,12 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
 
       <div className="metrics detail-metrics">
         <div className="metric-card accent-blue">
-          <span>CL</span>
+          <span>{parameterLabel("CL", parsed.clearance_basis, lang)}</span>
           <strong>{metricNumber(derived.CL_abs_L_per_h_at_70kg)}</strong>
           <small>L/h · 70 kg</small>
         </div>
         <div className="metric-card accent-teal">
-          <span>V</span>
+          <span>{parameterLabel("V", parsed.volume_basis, lang)}</span>
           <strong>{metricNumber(derived.V_abs_L_at_70kg)}</strong>
           <small>L · 70 kg</small>
         </div>
@@ -770,7 +843,7 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
         </div>
         <div className="metric-card accent-purple">
           <span>CL/V basis</span>
-          <strong className="metric-word">{formatValue(parsed.clearance_basis, lang)}</strong>
+          <strong className="metric-word">{formatValue(parsed.clearance_basis, lang)} / {formatValue(parsed.volume_basis, lang)}</strong>
           <small>{t.referenceWeight}: {formatValue(parsed.weight_ref_kg_for_abs, lang)} kg</small>
         </div>
       </div>
@@ -789,7 +862,7 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
         return typeof note === "string" ? [note] : [];
       })} />
 
-      <section className="panel decision-panel" id="about">
+      <section className="panel decision-panel" id="about" tabIndex={-1}>
         <div className="section-heading">
           <div>
             <span className="eyebrow">INTERPRETATION SUMMARY</span>
@@ -799,8 +872,8 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
         </div>
         <p>
           {lang === "ja"
-            ? `このfixtureでは CL=${metricNumber(derived.CL_abs_L_per_h_at_70kg)} L/h と V=${metricNumber(derived.V_abs_L_at_70kg)} L を1-compartmentの採用定数として扱います。文献t½ ${metricNumber(parsed.half_life_h)} hは下流のcheck-only targetであり、CL/Vを自動的に再較正しません。`
-            : `This fixture treats CL=${metricNumber(derived.CL_abs_L_per_h_at_70kg)} L/h and V=${metricNumber(derived.V_abs_L_at_70kg)} L as the adopted one-compartment constants. The reported t½ of ${metricNumber(parsed.half_life_h)} h remains a downstream check-only target and does not automatically recalibrate CL/V.`}
+            ? `このfixtureでは ${parameterLabel("CL", parsed.clearance_basis, lang)}=${metricNumber(derived.CL_abs_L_per_h_at_70kg)} L/h と ${parameterLabel("V", parsed.volume_basis, lang)}=${metricNumber(derived.V_abs_L_at_70kg)} L を1-compartmentの採用定数として扱います。文献t½ ${metricNumber(parsed.half_life_h)} hは下流のcheck-only targetであり、CL/Vを自動的に再較正しません。`
+            : `This fixture treats ${parameterLabel("CL", parsed.clearance_basis, lang)}=${metricNumber(derived.CL_abs_L_per_h_at_70kg)} L/h and ${parameterLabel("V", parsed.volume_basis, lang)}=${metricNumber(derived.V_abs_L_at_70kg)} L as the adopted one-compartment constants. The reported t½ of ${metricNumber(parsed.half_life_h)} h remains a downstream check-only target and does not automatically recalibrate CL/V.`}
         </p>
         <div className="decision-grid">
           <div>
@@ -940,7 +1013,7 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
                     <span className={`mini-status ${claim.evidence_level === "reviewed" ? "good" : "warning"}`}>{claim.evidence_level === "reviewed" ? t.pharmacologyCurated : t.pharmacologySourceCandidate}</span>
                   </div>
                   <p className="pharmacology-statement">{localizedText(claim.statement, lang, 240)}</p>
-                  {claim.evidence_summary && <p className="evidence-summary-text">{localizedText(claim.evidence_summary, lang, 210)}</p>}
+                  {Boolean(claim.evidence_summary) && <p className="evidence-summary-text">{localizedText(claim.evidence_summary, lang, 210)}</p>}
                   <div className="pharmacology-meta">
                     <span>{t.pharmacologyClaimStatus}: {claim.claim_status === "reviewed" ? t.pharmacologyCurated : t.unknown}</span>
                     <span>{t.pharmacologySourceFit}: {claim.source_fit_status === "reviewed" ? t.pharmacologyCurated : t.unknown}</span>
@@ -1048,6 +1121,36 @@ function Catalog({
         </div>
       </section>
 
+      <section className="catalog-section" id="catalog-section" tabIndex={-1}>
+        <div className="catalog-heading">
+          <div><span className="eyebrow">CATALOG</span><h2>{t.catalog}</h2><p>{t.catalogIntro}</p></div>
+          <div className="catalog-controls">
+            <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} /></label>
+            <select value={route} onChange={(event) => setRoute(event.target.value)} aria-label={t.route}>
+              <option value="all">{t.allRoutes}</option><option value="po">{t.oral}</option><option value="sl">{t.sublingual}</option><option value="iv">{t.iv}</option>
+            </select>
+          </div>
+        </div>
+        <div className="catalog-result-line"><span role="status">{filtered.length} / {bundle.drugs.length} {t.drugs}</span><span>{t.language}: {lang === "ja" ? t.japanese : t.english}</span></div>
+        {filtered.length ? (
+          <div className="drug-grid">
+            {filtered.map((drug) => {
+              const parsed = record(drug.parsed);
+              const derived = record(drug.derived);
+              return (
+                <button className="drug-card" id={`card-${drug.slug}`} key={drug.slug} onClick={() => onOpen(drug.slug)} type="button">
+                  <div className="drug-card-top"><span className="route-badge">{routeLabel(drug.route, lang)}</span><span className={statusClass(drug)}>{statusForDrug(drug, lang)}</span></div>
+                  <h3>{drug.name}</h3><p className="slug">{drug.slug}</p><p className="card-dose">{drug.fixture_assessment.dose_context.dose_reference ? (lang === "ja" ? "出典付き単回設定" : "Source-referenced dose") : (lang === "ja" ? "計算用・常用量未確認" : "Computational; usual dose not verified")} · {doseLabel(drug)}</p>
+                  <div className={`pharmacology-card-status ${pharmacologyStatusClass(drug)}`}><span aria-hidden="true" />{pharmacologyStatusForDrug(drug, lang)}</div>
+                  <div className="drug-card-values"><div><span>{parameterLabel("CL", parsed.clearance_basis, lang)}</span><strong>{metricNumber(derived.CL_abs_L_per_h_at_70kg)}</strong><small>L/h · 70 kg</small></div><div><span>{parameterLabel("V", parsed.volume_basis, lang)}</span><strong>{metricNumber(derived.V_abs_L_at_70kg)}</strong><small>L · 70 kg</small></div><div><span>{lang === "ja" ? "t½ 参照・検証用" : "t½ source; check only"}</span><strong>{metricNumber(parsed.half_life_h)}</strong><small>h</small></div><div><span>{lang === "ja" ? "t½ モデル暗黙値" : "t½ model-implied"}</span><strong>{metricNumber(drug.fixture_assessment.half_life_check.implied_h)}</strong><small>h</small></div></div>
+                  <div className="drug-card-footer"><span>{drug.sources.length} {t.sourceCount} · {drug.evidence.summary.unresolved_count} {t.unresolvedEvidence}</span><span className="view-link">{lang === "ja" ? "根拠を見る" : "View evidence"} →</span></div>
+                </button>
+              );
+            })}
+          </div>
+        ) : <div className="empty-state">{t.noResults}</div>}
+      </section>
+
       <section className="panel correction-panel" aria-label={lang === "ja" ? "現行データ" : "Current data"}>
         <span className="eyebrow">CURRENT SNAPSHOT · 2026-10-28</span>
         <h2>{lang === "ja" ? "実行specと表示値を統一しました" : "Displayed values match execution specs"}</h2>
@@ -1057,7 +1160,7 @@ function Catalog({
       <section className="panel fixture-context" aria-label={lang === "ja" ? "全薬剤の評価と投与設定" : "Library assessment and regimen context"}>
         <h2>{lang === "ja" ? "全37剤の評価状態と計算用投与設定" : "Assessment and computational regimens for all 37 drugs"}</h2>
         <p>{lang === "ja" ? "臨床モデル評価" : "Clinical model assessment"}: {bundle.drugs.filter(drug => drug.simulation_validity.status === "clinical_hold").length} {lang === "ja" ? "剤保留" : "on hold"} · {bundle.drugs.filter(drug => drug.simulation_validity.status === "not_assessed").length} {lang === "ja" ? "剤未評価" : "not assessed"}. {bundle.drugs.filter(drug => drug.fixture_assessment.half_life_check.hold_candidate).length} {lang === "ja" ? "剤が半減期の1.5倍スクリーニングで保留候補です。" : "drugs are hold candidates under the 1.5-fold half-life screen."}</p>
-        <p>{lang === "ja" ? "全剤の投与量は計算用ストレス試験の設定で、常用量として未確認です。adult_healthy等の集団名は投与量の妥当性を保証しません。各カード・詳細画面に実際の実行用量を表示しています。" : "All regimens are computational stress-test settings, with usual clinical doses unverified. Population labels such as adult_healthy do not validate the dose. Actual execution doses appear on each card and detail page."}</p>
+        <p>{lang === "ja" ? "薬剤資料に基づく1回分の投与量・経路・投与時間を選び、出典と計算条件を各詳細画面に表示しています。CL・Vや吸収のモデル評価も確認できます。" : "Each drug records a source-referenced dose, route and input duration for one administration. Detail pages provide the source, simulation conditions and model assessment."}</p>
         <a href="/pkdummy-harness/fixture-governance/">{lang === "ja" ? "評価・用量・範囲選択の方針と原典" : "Assessment, dose and selection policy with sources"} ↗</a>
       </section>
       <p><a href="/pkdummy-harness/atlas-output-semantics/">{lang === "ja" ? "表示と生成データへの評価情報の引き継ぎ" : "Display semantics and assessment context in generated data"} ↗</a></p>
@@ -1072,7 +1175,7 @@ function Catalog({
         <div className="metric-card accent-gold"><span>{t.pharmacologyMetric}</span><strong>{pharmacologyReviewedCount}/{pharmacologyClaimCount}</strong><small>{lang === "ja" ? `引用確認${pharmacologyReviewedCount}件 · 原典候補${pharmacologyCandidateCount}件` : `${pharmacologyReviewedCount} reviewed · ${pharmacologyCandidateCount} source candidates`}</small></div>
       </div>
 
-      <section className="about-strip" id="about">
+      <section className="about-strip" id="about" tabIndex={-1}>
         <div className="about-heading">
           <span className="eyebrow">HOW TO READ</span>
           <h2>{t.aboutTitle}</h2>
@@ -1084,36 +1187,6 @@ function Catalog({
           <li><span>03</span><div><strong>{t.aboutModelTitle}</strong><p>{t.aboutModelText}</p></div></li>
         </ol>
       </section>
-
-      <section className="catalog-section" id="catalog-section">
-        <div className="catalog-heading">
-          <div><span className="eyebrow">CATALOG</span><h2>{t.catalog}</h2><p>{t.catalogIntro}</p></div>
-          <div className="catalog-controls">
-            <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} /></label>
-            <select value={route} onChange={(event) => setRoute(event.target.value)} aria-label={t.route}>
-              <option value="all">{t.allRoutes}</option><option value="po">{t.oral}</option><option value="sl">{t.sublingual}</option><option value="iv">{t.iv}</option>
-            </select>
-          </div>
-        </div>
-        <div className="catalog-result-line"><span>{filtered.length} / {bundle.drugs.length} {t.drugs}</span><span>{t.language}: {lang === "ja" ? t.japanese : t.english}</span></div>
-        {filtered.length ? (
-          <div className="drug-grid">
-            {filtered.map((drug) => {
-              const parsed = record(drug.parsed);
-              const derived = record(drug.derived);
-              return (
-                <button className="drug-card" key={drug.slug} onClick={() => onOpen(drug.slug)} type="button">
-                  <div className="drug-card-top"><span className="route-badge">{routeLabel(drug.route, lang)}</span><span className={statusClass(drug)}>{statusForDrug(drug, lang)}</span></div>
-                  <h3>{drug.name}</h3><p className="slug">{drug.slug}</p><p className="card-dose">{lang === "ja" ? "計算用・常用量未確認" : "Computational; usual dose not verified"} · {doseLabel(drug)}</p>
-                  <div className={`pharmacology-card-status ${pharmacologyStatusClass(drug)}`}><span aria-hidden="true" />{pharmacologyStatusForDrug(drug, lang)}</div>
-                  <div className="drug-card-values"><div><span>CL</span><strong>{metricNumber(derived.CL_abs_L_per_h_at_70kg)}</strong><small>L/h</small></div><div><span>V</span><strong>{metricNumber(derived.V_abs_L_at_70kg)}</strong><small>L</small></div><div><span>{lang === "ja" ? "t½ 参照・検証用" : "t½ source; check only"}</span><strong>{metricNumber(parsed.half_life_h)}</strong><small>h</small></div><div><span>{lang === "ja" ? "t½ モデル暗黙値" : "t½ model-implied"}</span><strong>{metricNumber(drug.fixture_assessment.half_life_check.implied_h)}</strong><small>h</small></div></div>
-                  <div className="drug-card-footer"><span>{drug.sources.length} {t.sourceCount} · {drug.evidence.summary.unresolved_count} {t.unresolvedEvidence}</span><span className="view-link">{lang === "ja" ? "根拠を見る" : "View evidence"} →</span></div>
-                </button>
-              );
-            })}
-          </div>
-        ) : <div className="empty-state">{t.noResults}</div>}
-      </section>
     </div>
   );
 }
@@ -1123,36 +1196,57 @@ export default function Home() {
   const [lang, setLang] = useState<Language>("ja");
   const [query, setQuery] = useState("");
   const [route, setRoute] = useState("all");
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [hash, setHash] = useState("");
+  const previousDrug = useRef<string | null>(null);
+  const slug = hash.match(/^#drug=([a-z0-9_%-]+)(?:&section=about)?$/)?.[1];
+  const selected = bundle.drugs.find(drug => drug.slug === slug) ?? null;
+  const aboutHref = selected ? `#drug=${selected.slug}&section=about` : "#about";
 
   useEffect(() => {
-    const syncHash = () => {
-      const value = window.location.hash.match(/^#drug=([^&]+)/)?.[1];
-      setSelectedSlug((current) => value
-        ? decodeURIComponent(value)
-        : window.location.hash === "" ? null : current);
-    };
+    const syncHash = () => setHash(window.location.hash);
     syncHash();
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    let target: HTMLElement | null = null;
+    if (selected) {
+      previousDrug.current = selected.slug;
+      target = document.getElementById(hash.endsWith("&section=about") ? "about" : "drug-title");
+    } else if (hash === "#about" || hash === "#catalog-section") {
+      target = document.getElementById(hash.slice(1));
+    } else if (previousDrug.current) {
+      target = document.getElementById(`card-${previousDrug.current}`);
+      previousDrug.current = null;
+    }
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [hash, selected]);
+
   const openDrug = (slug: string) => { window.location.hash = `drug=${encodeURIComponent(slug)}`; };
-  const backToCatalog = () => { window.location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const selected = bundle?.drugs.find((drug) => drug.slug === selectedSlug) ?? null;
+  const backToCatalog = () => {
+    window.location.hash = selected ? "" : "catalog-section";
+  };
   const t = copy[lang];
 
   return (
     <div className="site-shell">
       <aside className="sidebar">
         <button className="brand" onClick={backToCatalog} type="button"><span className="brand-mark">PK</span><span><strong>{t.brand}</strong><small>source-linked docs</small></span></button>
-        <nav className="side-nav" aria-label="Documentation navigation"><button className={!selected ? "active" : ""} onClick={backToCatalog} type="button"><span>⌂</span>{t.catalog}</button><a href="#about"><span>◎</span>{t.readGuide}</a></nav>
+        <nav className="side-nav" aria-label="Documentation navigation"><button className={!selected ? "active" : ""} onClick={backToCatalog} type="button"><span>⌂</span>{t.catalog}</button><a href={aboutHref}><span>◎</span>{t.readGuide}</a></nav>
         <div className="sidebar-rule" />
         <div className="sidebar-note"><span className="eyebrow">SOURCE POLICY</span><p>{lang === "ja" ? "URLの存在だけでは値単位の直接根拠とみなしません。確認済み・導出・fixture仮定・未確認を分けて表示します。" : "A URL alone is not treated as value-level evidence. Checked, derived, fixture-policy, and unconfirmed claims stay separate."}</p></div>
         <div className="sidebar-foot"><span>PKDUMMY-HARNESS</span><span>2026 · bilingual</span></div>
       </aside>
       <main className="main-content">
-        <header className="topbar"><div className="breadcrumbs"><span>docs</span><span>/</span><strong>{selected ? selected.slug : "index"}</strong></div><div className="top-actions"><a className="mobile-about-link" href="#about">{t.readGuide}</a><span className="lang-label">{t.language}</span><button className={lang === "ja" ? "lang active" : "lang"} onClick={() => setLang("ja")} type="button">日本語</button><button className={lang === "en" ? "lang active" : "lang"} onClick={() => setLang("en")} type="button">EN</button></div></header>
+        <header className="topbar"><div className="breadcrumbs"><a href="/pkdummy-harness/">{lang === "ja" ? "トップ" : "Home"}</a><span>/</span><strong>{selected ? selected.slug : t.catalog}</strong></div><div className="top-actions"><a className="mobile-about-link" href={aboutHref}>{t.readGuide}</a><span className="lang-label">{t.language}</span><button className={lang === "ja" ? "lang active" : "lang"} onClick={() => setLang("ja")} type="button">日本語</button><button className={lang === "en" ? "lang active" : "lang"} onClick={() => setLang("en")} type="button">EN</button></div></header>
         {selected ? <DetailView drug={selected} lang={lang} onBack={backToCatalog} /> : <Catalog bundle={bundle} lang={lang} query={query} setQuery={setQuery} route={route} setRoute={setRoute} onOpen={openDrug} />}
       </main>
     </div>

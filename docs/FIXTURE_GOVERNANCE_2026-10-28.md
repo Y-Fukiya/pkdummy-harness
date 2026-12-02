@@ -6,7 +6,7 @@ permalink: /fixture-governance/
 
 # モデル評価・計算用投与設定・値の選択方針
 
-全37剤を対象に、原典照合と臨床モデル評価を分離しました。今回の変更ではCL、V、F、半減期、実行用量、AUCターゲットを変更していません。出典付きの制約と選択記録を追加し、実行用量を画面とダウンロードへ表示しています。
+全37剤のPK値、モデル評価、投与条件の出典を記録します。2026-12-01に出典付き単回投与条件を追加し、27剤の投与量とそれに依存するAUC比較値を更新しました。各薬剤の詳細画面とダウンロードから、採用した条件と原典を確認できます。
 
 [パラメータ画面](https://y-fukiya.github.io/pkdummy-harness/parameters/) / [全37剤の評価・投与設定CSV](https://y-fukiya.github.io/pkdummy-harness/parameters/FIXTURE_GOVERNANCE.csv) / [選択ルールCSV](https://y-fukiya.github.io/pkdummy-harness/parameters/PARAMETER_SELECTIONS.csv)
 
@@ -31,9 +31,9 @@ permalink: /fixture-governance/
 
 ## 2. 実行用量を計算用設定として表示する
 
-全37剤の `targets.scenario` に `purpose: computational_stress_test` と `clinical_dose_verified: false` を明示します。実行用量の正本は引き続きspecです。画面・CSVはspecの各armから投与量と点滴時間を取得し、ターゲット側の投与量との一致を検査します。
+2026-12-01に全37剤へ出典付きの単回投与条件を追加しました。`targets.scenario.purpose` は `source_referenced_simulation`、投与条件の出典確認は `spec.regimen.dose_reference.status: source_checked` で記録します。`clinical_dose_verified: false` は、個別患者への投与選択まで検証した状態へ進めていないことを表します。実行用量の正本は引き続きspecです。画面・CSVはspecの各armから投与量と点滴時間を取得し、ターゲット側の投与量との一致を検査します。
 
-28剤に100 mgの設定が残っています。これは計算用ストレス用量であり、添付文書の常用量・推奨用量として照合した値ではありません。100 mg以外の設定も、今回臨床用量として承認していません。各薬剤に実際の量、経路、該当する点滴時間を表示します。mg/kgやμg単位の臨床推奨を推測して追加していません。
+2026-12-01に27剤の投与量を更新しました。mg/kg・µg/kgの出典は70 kgを明示してmgへ換算し、その条件では生成体重も70 kgにそろえます。元の治療が反復投与やボーラスと点滴の組み合わせの場合、今回取り出した1回分の範囲を記録します。[全37剤の変更内容と原典](SOURCE_REFERENCED_DOSES.md)を参照してください。
 
 `adult_healthy`、`elderly_healthy` などは保存された集団コンテキストです。その名称だけで、設定用量を用いた同集団の臨床試験が再現されるとは扱いません。特に非線形PKでは固定値の用量比例外挿を臨床曝露として解釈できません。
 

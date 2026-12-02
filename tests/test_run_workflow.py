@@ -99,7 +99,8 @@ def write_inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                     "reviewer_note": "Synthetic test fixture provenance.",
                 },
             },
-            "pk_parsed": {"half_life_h": 1.0},
+            "route_inferred": "po",
+            "pk_parsed": {"half_life_h": 1.0, "clearance_basis": "apparent"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": 100.0 * 1000.0 / expected_auc,
                 "V_abs_L_at_70kg": 1.0,
@@ -273,7 +274,8 @@ def test_run_workflow_manifest_exposes_target_basis_and_structural_mismatch(tmp_
     write_yaml(
         pk_yml,
         {
-            "pk_parsed": {"half_life_h": 1.0},
+            "route_inferred": "po",
+            "pk_parsed": {"half_life_h": 1.0, "clearance_basis": "apparent"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": 1.0,
                 "V_abs_L_at_70kg": 100.0,

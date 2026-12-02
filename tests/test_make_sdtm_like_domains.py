@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_sdtm_like_domains import make_sdtm_like_domains
 
 
@@ -42,7 +43,7 @@ def write_spec(path: Path) -> None:
     )
 
 
-def write_clinical_samples(path: Path) -> None:
+def write_clinical_samples(path: Path, dose_mg: str = "100") -> None:
     write_csv(
         path,
         [
@@ -54,7 +55,7 @@ def write_clinical_samples(path: Path) -> None:
                 "WT": "70",
                 "AGE": "40",
                 "SEX_CHAR": "M",
-                "DOSE_MG": "100",
+                "DOSE_MG": dose_mg,
                 "DV": "0",
                 "TIME_H": "0",
                 "NOMTIME_H": "0",
@@ -69,7 +70,7 @@ def write_clinical_samples(path: Path) -> None:
                 "WT": "70",
                 "AGE": "40",
                 "SEX_CHAR": "M",
-                "DOSE_MG": "100",
+                "DOSE_MG": dose_mg,
                 "DV": "123.4",
                 "TIME_H": "1",
                 "NOMTIME_H": "1",
@@ -84,7 +85,7 @@ def write_clinical_samples(path: Path) -> None:
                 "WT": "60",
                 "AGE": "55",
                 "SEX_CHAR": "F",
-                "DOSE_MG": "100",
+                "DOSE_MG": dose_mg,
                 "DV": "0",
                 "TIME_H": "0",
                 "NOMTIME_H": "0",
@@ -99,7 +100,7 @@ def write_clinical_samples(path: Path) -> None:
                 "WT": "60",
                 "AGE": "55",
                 "SEX_CHAR": "F",
-                "DOSE_MG": "100",
+                "DOSE_MG": dose_mg,
                 "DV": "45.6",
                 "TIME_H": "1",
                 "NOMTIME_H": "1",
@@ -175,6 +176,86 @@ def test_make_sdtm_like_domains_writes_limited_domains(tmp_path: Path) -> None:
     assert manifest["purpose"] == "workflow_fixture_not_submission_ready_sdtm"
     assert manifest["counts"] == result.counts
     assert manifest["warnings"] == []
+
+
+@pytest.mark.parametrize(
+    ("slug", "dose", "expected_end", "expected_rate"),
+    [
+        ("inulin", "5000", "2027-01-01T00:00:30", "300000"),
+        ("abciximab", "17.5", "2026-12-31T23:59:30", "0"),
+    ],
+)
+def test_checked_ex_carries_duration_and_rate_across_midnight(
+    tmp_path, slug, dose, expected_end, expected_rate,
+):
+    samples = tmp_path / "samples.csv"
+    write_clinical_samples(samples, dose_mg=dose)
+    sample_rows = read_csv(samples)
+    for row in sample_rows:
+        row["WT"] = "70"
+    write_csv(samples, sample_rows, list(sample_rows[0]))
+    result = make_sdtm_like_domains(
+        clinical_samples_csv=samples, spec_yml=ROOT / f"drugs/{slug}/spec_pk1_iv.yml",
+        out_dir=tmp_path / "sdtm", study_start="2026-12-31T23:59:30",
+    )
+    ex = read_csv(result.files["EX"])
+    assert all(row["EXSTDTC"] == "2026-12-31T23:59:30" and row["EXENDTC"] == expected_end for row in ex)
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    poppk = read_csv(analysis.files["POPPK_INPUT"])
+    doses = [row for row in poppk if row["EVID"] == "1"]
+    assert len(doses) == len(ex)
+    assert all(row["AMT"] == dose and row["RATE"] == expected_rate for row in doses)
+    assert all(row["RATE"] == "0" for row in poppk if row["EVID"] == "0")
+
+
+@pytest.mark.parametrize("source", ["subjects", "later_sample"])
+@pytest.mark.parametrize(("field", "bad"), [("DOSE_MG", "100"), ("ARM", "other"), ("ACTARM", "other"), ("WT", "60"), ("DOSE_MG", "bad")])
+def test_checked_ex_rejects_conflicting_subject_or_sample_before_export(tmp_path, source, field, bad):
+    clinical = tmp_path / "clinical.csv"
+    write_clinical_samples(clinical, dose_mg="17.5")
+    samples = read_csv(clinical)
+    for row in samples:
+        row["WT"] = "70"
+    subjects = [dict(row) for row in samples[::2]]
+    (subjects[0] if source == "subjects" else samples[1])[field] = bad
+    write_csv(clinical, samples, list(dict.fromkeys([*samples[0], field])))
+    subject_file = tmp_path / "subjects.csv"
+    write_csv(subject_file, subjects, list(dict.fromkeys([*subjects[0], field])))
+    with pytest.raises(ValueError, match=field):
+        make_sdtm_like_domains(
+            clinical_samples_csv=clinical, subjects_csv=subject_file,
+            spec_yml=ROOT / "drugs/abciximab/spec_pk1_iv.yml", out_dir=tmp_path / "sdtm",
+        )
+    assert not (tmp_path / "sdtm/EX.csv").exists()
+
+
+def test_checked_ex_does_not_assign_two_valid_arms_to_one_subject(tmp_path):
+    spec = yaml.safe_load((ROOT / "drugs/aciclovir/spec_pk1_oral.yml").read_text(encoding="utf-8"))
+    arms = spec["regimen"]["arms"]
+    arms["B"] = dict(arms["A"])
+    spec_path = tmp_path / "spec.yml"
+    spec_path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    clinical = tmp_path / "clinical.csv"
+    write_clinical_samples(clinical, dose_mg="200")
+    samples = read_csv(clinical)
+    samples[1]["ARM"] = "B"
+    write_csv(clinical, samples, list(samples[0]))
+    with pytest.raises(ValueError, match="ARM"):
+        make_sdtm_like_domains(clinical_samples_csv=clinical, spec_yml=spec_path, out_dir=tmp_path / "sdtm")
+
+
+def test_checked_spec_preserves_existing_external_ex(tmp_path):
+    samples = tmp_path / "samples.csv"
+    write_clinical_samples(samples)
+    source_ex = tmp_path / "external.csv"
+    external = {"USUBJID": "OSP_test-001", "EXTRT": "OBSERVED", "EXDOSE": "19", "EXROUTE": "INTRAVENOUS"}
+    write_csv(source_ex, [external], list(external))
+    result = make_sdtm_like_domains(
+        clinical_samples_csv=samples, ex_csv=source_ex, spec_yml=ROOT / "drugs/abciximab/spec_pk1_iv.yml",
+        out_dir=tmp_path / "sdtm",
+    )
+    ex = read_csv(result.files["EX"])
+    assert [{key: row[key] for key in external} for row in ex] == [external]
 
 
 def test_make_sdtm_like_domains_preserves_input_concentration_unit(tmp_path: Path) -> None:

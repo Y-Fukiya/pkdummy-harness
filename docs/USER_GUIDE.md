@@ -626,20 +626,22 @@ UI/launcherが読むべき入出力契約は [LAUNCHER_CONTRACT.md](LAUNCHER_CON
 
 ## 12. 被験者属性CSVを使う場合
 
-任意で `simPop` を使って被験者属性CSVを作れます。
+以下は `drugs/aciclovir/spec_pk1_oral.yml` に合わせて、Arm Aの被験者100人にアシクロビルの経口投与1回200 mgを設定する例です。別の薬剤では該当specの `regimen.arms` にある群と1回量を使います。
 
 ```bash
 Rscript -e 'install.packages("simPop", repos="https://cloud.r-project.org")'
 Rscript tools/make_simpop_subjects.R \
   --out subjects/subjects.csv \
   --n 100 \
-  --dose-mg 100 \
+  --dose-mg 200 \
   --seed 20260217
 
 python3 tools/validate_subjects_csv.py subjects/subjects.csv \
   --expected-n 100 \
   --allowed-arm A
 ```
+
+根拠付きのspecからEXを生成するときは、被験者CSVと採血データに記録された用量・群、および体重換算シナリオの固定体重をspecと照合します。上の例で生成する体重は被験者ごとに異なります。固定体重のシナリオには、その体重にそろえた被験者データを使ってください。
 
 `simPop` は年齢、性別、体重などの属性生成に限定します。PK個人差、`CL`, `V`, `KA`, `ETA` の根拠にはしません。
 
@@ -688,8 +690,7 @@ flowchart LR
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
   --jobs jobs.yml \
-  --repo . \
-  --default-dose-mg 100
+  --repo .
 
 python tools/rebuild_index.py .
 make harness-check

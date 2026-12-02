@@ -18,7 +18,25 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 50
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 50
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993
+    source_locator: §2.1 Dosage Information
+    source_context: The adult tablet dose is usually 50 mg as needed, approximately one hour before sexual activity.
+    selection_reason: Use one 50 mg tablet administration.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Sildenafil tablet
+    source_quote: For most patients, the recommended dose is 50 mg
+    source_population: Adult men with erectile dysfunction
+    context_ja: 米国ラベルの勃起不全に対する通常の1回量。性行為の約1時間前に必要時服用し、最大頻度は1日1回。肺動脈性肺高血圧症の用法とは異なる。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -43,8 +61,8 @@ model:
   - F1=0.41 is the reported mean absolute oral bioavailability. The terminal half-life4 h is only the
     midpoint of the reported3–5 h range; CL/Vss does not reproduce this terminal phase in a one-compartment
     model.
-  - The retained100 mg oral dose is within the cited recommended-dose range, but Vss mapping, KA, lag,
-    IIV and residual errors remain fixture approximations and do not establish clinical model validity.
+  - The 50 mg oral dose is the usual US label dose for adults with erectile dysfunction.
+    Vss mapping, absorption, lag and variability remain fixture assumptions.
 iiv:
   eta:
     CL: 0.09

@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: tizanidine_dose100mg_po_single
+  id: tizanidine_dose2mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 2
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 858.7470481481926
+    value: 17.174940962963852
     unit: ng*h/mL
     summary: geometric_mean
     variability:
@@ -43,13 +43,10 @@ notes:
   and the label reports oral F approximately 40%.
 - Variability fields are placeholders unless you replace them with drug-specific PopPK
   values.
-- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.
-  It is an integration consistency check, not an independent literature AUC or clinical
-  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary
-  and add the source, raw text, unit conversion, and derivation note.'
-- 'Parameter-pair policy: spec theta uses systemic CL and V from pk.yml as the independent
-  simulation parameters. Here CL is a cross-route fixture derivation and t_half remains
-  a check; neither establishes clinical model validity.'
+- The consistency target uses the selected oral bioavailability and systemic clearance,
+  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.
+- The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life.
+  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 - '1-compartment attainability label: no CL/V/t_half warning is currently flagged
   by validate_library at the repository threshold. This is still a workflow-fixture
   label, not evidence of clinical model validity.'

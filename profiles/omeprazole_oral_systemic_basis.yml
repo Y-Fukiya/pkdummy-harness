@@ -18,7 +18,29 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 20
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 20
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=54612d26-9e1a-1960-e063-6394a90a5784
+    source_locator: §2.1 Recommended Adult Dosage Regimen by Indication, Table 1,
+      Treatment of Active Duodenal Ulcer; §2.3 Administration Instructions
+    source_context: Adult delayed-release oral regimens include 20 mg once daily before
+      a meal.
+    selection_reason: Use one 20 mg administration. Delayed release remains approximated
+      by the existing depot and lag.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Omeprazole capsule, delayed release
+    source_quote: 20 mg once daily
+    source_population: Adults with active duodenal ulcer receiving omeprazole delayed-release
+      capsules
+    context_ja: 米国ラベルの活動性十二指腸潰瘍用の遅延放出カプセル。20 mgを1日1回、食前に服用する用法の1回分を扱う。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.1
@@ -38,7 +60,7 @@ model:
   - 'Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure
     is F*Dose/CL_systemic.'
   - F1=0.35 is the midpoint of the healthy-subject 30-40% label range at 20-40 mg;
-    the 100 mg arm is a fixture stress test, not a clinical dose-exposure assertion.
+    the selected dose is 20 mg from the delayed-release label.
   - 'Demo theta policy: CL and V are the independent simulation parameters for this
     1-compartment fixture. t_half is checked downstream and is not used to recalibrate
     theta.'
@@ -48,9 +70,8 @@ model:
     source_4 mean IV Vss 0.23 L/kg * 70 kg; median CL and mean Vss are different summary
     statistics.
   - F1=0.35 and half-life 0.75 h are midpoint fixture selections from the healthy-subject
-    label ranges, not the PubMed study median F=39% or its IV half-life. The retained
-    100 mg dose is a stress-test fixture, not a validated 20 mg oral buffered-solution
-    scenario.
+    label ranges, not the PubMed study median F=39% or its IV half-life. The selected
+    20 mg dose follows the delayed-release label.
   - Legacy pk_raw volume 0.4 L/kg is retained as the original capture; the adopted
     source_4 IV Vss is 0.23 L/kg. KA, lag, IIV and residual errors remain generic
     fixture assumptions.

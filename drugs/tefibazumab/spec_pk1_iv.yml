@@ -8,7 +8,7 @@ population:
     wt_kg:
       dist: lognormal
       median: 70.0
-      cv: 0.25
+      cv: 0.0
       min: 40
       max: 120
 regimen:
@@ -18,7 +18,30 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 700
+      infusion_h: 0.5
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 10
+    source_unit: mg/kg
+    source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC1610062/
+    source_locator: p. 3499, unheaded paragraphs describing eligibility and dosing; Table 1 (10 mg/kg cohort)
+    source_context: Adults with end-stage renal disease requiring hemodialysis received a single 10 mg/kg
+      IV dose over thirty minutes.
+    selection_reason: Use the lower ESRD study cohort and its thirty-minute infusion.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.5
+    reference_weight_kg: 70.0
+    citation_version: 1
+    source_title: Phase I Dose Escalation Study To Evaluate the Safety and Pharmacokinetic Profile of Tefibazumab
+      in Subjects with End-Stage Renal Disease Requiring Hemodialysis
+    source_quote: single doses of 10 mg/kg intravenously over 30 min.
+    source_population: Adults with end-stage renal disease requiring hemodialysis; four in the 10 mg/kg
+      cohort; active infection excluded
+    context_ja: 血液透析を要する成人末期腎不全患者4例の10 mg/kg群。単回30分点滴。700 mgは仮想体重70 kgでの換算値で、原著の群平均体重は89 kg。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 168.0
   dt_h: 0.5

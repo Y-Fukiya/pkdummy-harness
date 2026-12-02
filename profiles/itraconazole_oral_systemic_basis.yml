@@ -18,7 +18,28 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 200
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 200
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2ab38a8a-3708-4b97-9f7f-8e554a15348d
+    source_locator: Dosage and Administration, Treatment of Blastomycosis and Histoplasmosis
+    source_context: Capsules are taken after a full meal. The listed regimen includes
+      200 mg once daily.
+    selection_reason: Use one 200 mg administration (two 100 mg capsules). Oral solution
+      is a separate formulation.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Itraconazole capsule
+    source_quote: The recommended dose is 200 mg once daily (2 capsules).
+    source_population: Adults treated for blastomycosis or histoplasmosis with itraconazole
+      capsules
+    context_ja: 米国ラベルで100 mgカプセル2個を1日1回。吸収を確保するため十分な食事の直後に服用し、内用液と置換しない。例では1回分を扱う。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 132.0
   dt_h: 0.5
@@ -35,8 +56,8 @@ model:
     F1: 0.55
     ALAG1: 0.5
   notes:
-  - Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure
-      is F*Dose/CL_systemic.
+  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure
+    is F*Dose/CL_systemic.'
   - 'Demo theta policy: CL and V are the independent simulation parameters for this
     1-compartment fixture. t_half is checked downstream and is not used to recalibrate
     theta.'

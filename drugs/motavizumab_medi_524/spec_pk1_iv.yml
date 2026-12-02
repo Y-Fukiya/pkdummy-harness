@@ -8,7 +8,7 @@ population:
     wt_kg:
       dist: lognormal
       median: 70.0
-      cv: 0.25
+      cv: 0.0
       min: 40
       max: 120
 regimen:
@@ -18,7 +18,30 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 21
+      infusion_h: 0.25
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 0.3
+    source_unit: mg/kg
+    source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/
+    source_locator: Materials and Methods, Study design (cohort 1 and intravenous infusion duration); Participants
+    source_context: Healthy adults in the lowest-dose cohort received 0.3 mg/kg IV. The lowest-dose infusion
+      lasted fifteen minutes.
+    selection_reason: Use the lowest study cohort and its fifteen-minute infusion.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.25
+    reference_weight_kg: 70.0
+    citation_version: 1
+    source_title: A Novel Investigational Fc-Modified Humanized Monoclonal Antibody, Motavizumab-YTE, Has
+      an Extended Half-Life in Healthy Adults
+    source_quote: cohort 1, 0.3 mg/kg dose group
+    source_population: Healthy normotensive adult volunteers aged 18–45 years, weight ≤90 kg; phase I cohort
+      1
+    context_ja: 健康成人の最低用量群における親抗体の単回点滴（15分）。21 mgは0.3 mg/kgを仮想体重70 kgで換算した値。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 168.0
   dt_h: 0.5

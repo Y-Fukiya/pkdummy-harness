@@ -68,7 +68,7 @@ make harness-check
 
 - PK値を推測だけで作らない。
 - `pk_raw`, `sources`, `pk_parsed`, `derived` の対応関係を壊さない。
-- 経口薬の CL/V は原則として見かけ値（CL/F, V/F）として扱う。
+- CLとVのbasisは各値の試験デザイン・算出法・出典の定義で確認する。経口製剤のラベルに含まれる静注由来の値にも注意し、不明なbasisは未確認として残す。
 - systemic CL/V に切り替える場合は、F、根拠、式を明記する。
 - `simPop` は被験者属性CSVの任意生成だけに使う。PK個人差の根拠にはしない。
 - `validate_simulation.py` の WARN/FAILED は、値の自動修正ではなく見直しのサインとして扱う。
