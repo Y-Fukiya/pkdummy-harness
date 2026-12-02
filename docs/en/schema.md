@@ -1,0 +1,192 @@
+---
+layout: page
+title: "PK template and workflow schema"
+lang: en
+lang_pair: /SCHEMA.html
+permalink: /en/schema/
+---
+
+# PK template and workflow schema
+
+This reference describes the PK summary, executable one-compartment specification, numerical targets and run manifest. [Quickstart]({{ '/en/quickstart/' | relative_url }}).
+
+## Drug summary in `drugs/<slug>/pk.yml`
+
+Keep the drug `id`, `name` and `route_inferred` together with the source URLs. `pk_raw` preserves the original values, ranges and units. `pk_parsed` extracts half-life in hours, clearance with units, volume with units and bioavailability as a fraction. `derived` records the values used at the reference weight and, where supported, systemic CL and V. `ke_1_per_h = CL_abs / V_abs` requires a matching basis. The implied half-life is ln(2)/ke. A reported half-life remains a separate comparison.
+
+The suffix `_abs` means absolute units (L/h or L). Review the source study and method to determine whether values are systemic or apparent. Conversion requires a supported absolute F: CL = (CL/F) × F and V = (V/F) × F. When modeling oral input with apparent values, F1=1 is a computational convention. Preserve an unknown basis as unknown.
+
+### Value-level provenance
+
+The first review covered 13 drugs with one-compartment attainability warnings. Required fields were `CL_abs_L_per_h_at_70kg`, `V_abs_L_at_70kg` and `t_half_h`. Each entry can record raw and normalized values, units, source mapping, conversion, assumptions, role and review decisions.
+
+```yaml
+value_provenance:
+  CL_abs_L_per_h_at_70kg:
+    source_id: null
+    source_field: pk_parsed.clearance
+    value_basis: derived_from_reported
+    raw_value: 19.62
+    raw_unit: L/h
+    normalized_value: 19.62
+    normalized_unit: L/h
+    conversion:
+      method: direct
+      formula: pk_parsed.clearance.value
+      assumptions: {}
+    role: simulation_parameter
+    source_review_status: needs_source_review
+    fixture_limitation_status: not_applicable
+    reviewer_status: needs_source_review
+    reviewer_note: >
+      Clearance is used as a deterministic fixture model parameter.
+```
+
+The validator checks `value_basis`, `conversion.method`, `role`, `source_review_status`, `fixture_limitation_status` and legacy `reviewer_status` against enumerated values. A non-null `source_id` must match `sources[].id`. Retain null and keep a field in the review queue if a direct source cannot be identified.
+
+Optional `source_verification` documents the sources checked, blocker, next action, fixture decision and reason. A `no_exact_public_source_match` entry retains a null source ID. Separate the source review status from acknowledgement of a model limitation. Use `python tools/check_value_provenance.py --help` for the CLI, including reporting options. The report lists resolved and unresolved mappings by field and drug, reasons, coverage, priorities and a review queue with candidate source references.
+
+## Executable specification
+
+The included R runner reads `spec_pk1_oral.yml` or `spec_pk1_iv.yml`. The separately distributed mrg-dummy v4.4 uses a different specification. [Interface comparison]({{ '/en/architecture/' | relative_url }}).
+
+| Field | Meaning |
+| --- | --- |
+| `population` | Sample size, covariates and optional external subject source. |
+| `regimen.route`, `regimen.arms.<arm>.dose_mg` | Route and absolute amount in mg for one administration. |
+| `regimen.dose_reference` | Original dose and unit, route, population, quotation, URL and location. `evidence_kind` distinguishes US labeled regimen, label PK study, human PK study and product component. Record reference weight for conversions and the chosen administration. [Drug-specific dose evidence]({{ '/en/dose-sources/' | relative_url }}). |
+| `arms.<arm>.infusion_h` | For a supported IV infusion, positive duration in hours determines RATE = dose_mg / infusion_h. |
+| `sampling`, `model.theta`, `model.notes` | Observation times, model inputs (CL/V and, for oral input, KA/F1/ALAG1) and decisions about parameter pairs or warnings. |
+| `iiv`, `residual` | The mrgsolve runner uses these variability specifications. The analytical demo has separate lightweight variability options. |
+
+### Quantification limits and sampling
+
+```yaml
+assay:
+  lloq:
+    value: 10
+    unit: ng/mL
+```
+
+New files should use `assay.lloq`. Older files can specify `lloq`, `model.assay.lloq` or `model.lloq`. The analytical generator supports oral/po, sublingual/sl, sc/subcutaneous, im/intramuscular, iv, iv_bolus, iv_infusion and intravenous. SC/IM use a first-order absorption approximation. Unsupported routes raise an error.
+
+`sample_clinical_timepoints.py` supports exact, nearest, linear and log-linear methods. Log-linear interpolation applies to positive concentrations. Other numeric columns use linear interpolation. Set `sampling.predose_mdv1: true` or `--predose-mdv1` to mark a nominal time-zero observation MDV=1 in the PopPK fixture.
+
+Below-limit PC observations carry `PCSTAT=BLQ`, `PCBLFL=Y` and `PCLLOQ`. Default PopPK fields are DV=0, MDV=1, BLQ=1, CENS=1 and LIMIT=LLOQ. Adapt this representation to the target control stream or data standard, including any required character result, blank numeric result and supplementary qualification flags.
+
+### External subject table
+
+```yaml
+population:
+  n: 100
+  covariates:
+    wt_kg:
+      dist: lognormal
+      median: 70.0
+      cv: 0.25
+      min: 40
+      max: 120
+  subject_source:
+    type: external_csv
+    path: subjects/aciclovir_subjects.csv
+    generator: simPop
+    required_columns: [ID, ARM, DOSE_MG, WT, AGE, SEX]
+    optional_columns: [USUBJID, STUDYID, HEIGHT_CM]
+```
+
+An external CSV provides subject characteristics. Specify PK random effects in the model/IIV block. If present, HEIGHT_CM enters the VS height, BMI and BSA derivations. The fixture uses a generated height when the column is absent.
+
+## Targets in `targets.yml`
+
+An AUC target can be calculated or reported. The underlying formula is Dose/CL for systemic IV, F × Dose/CL for extravascular input with systemic CL, or Dose/(CL/F) with apparent clearance. `basis`, `source_value`, `role` and `independent_literature_target` record how the value was obtained. A reported AUC and CL/F may come from the same label, as for sufentanil. Check the source population before inferring independent external validation.
+
+The half-life record identifies its `role`, whether it was used to calibrate CL/V, and any `structural_mismatch.acknowledged`. Preserve the derivation, unit conversions, review rationale and simplifications in the notes. Passing a Dose/CL comparison shows integration consistency.
+
+## Run manifest
+
+`MANIFEST.yml` records inputs, outputs, counts, the target basis and model limitations. Detected and acknowledged discrepancies are distinct. The example below preserves the values from an earlier schema example. For the current aciclovir parameters, see the [parameter table]({{ '/en/parameter-values/' | relative_url }}).
+
+```yaml
+target_metadata:
+  parameter_pair_policy: spec_theta_uses_pk_yml_derived_cl_v_abs
+  clearance_basis: systemic
+  volume_basis: systemic
+  auc:
+    basis: dose_over_cl
+    target_basis: dose_over_cl_not_literature_auc
+    independent_literature_target: false
+    value: 5096.83995922528
+    unit: ng*h/mL
+    summary: geometric_mean
+  t_half:
+    basis: literature_target_retained_as_check
+    value: 2.5
+    unit: h
+    summary: arithmetic_mean
+    pk_parsed_half_life_h: 2.5
+    target_half_life_h: 2.5
+    cl_v_implied_half_life_h: 1.4838
+    relative_error: 0.406
+    warning_threshold: 0.25
+    attainability_status: WARN
+    detected_structural_mismatch: true
+    acknowledged_structural_mismatch: true
+    structural_mismatch_reason: one_compartment_fixture_approximation
+```
+
+The output checksums cover generated CSVs and reports. The manifest itself, trace and subordinate tool manifests are excluded from this hash list. With `--reproducible`, `SOURCE_DATE_EPOCH` supplies the UTC timestamp (Unix epoch by default).
+
+```yaml
+output_checksums:
+  clinical_samples_csv: 75b0...
+  simulation_validation_md: f319...
+  dm_csv: 9c2e...
+  pc_csv: 5d44...
+  adpc_csv: 8805...
+  nca_input_csv: 03aa...
+  poppk_input_csv: c75c...
+```
+
+`value_provenance_summary` records required fields, metadata presence, checked and outstanding evidence, IDs and acknowledged mismatches. The legacy `checked_fields` alias must match `metadata_present_fields`. The second example illustrates an entry outside the required review scope.
+
+```yaml
+value_provenance_summary:
+  scope: value_provenance_present
+  provenance_required: true
+  required_fields:
+    - CL_abs_L_per_h_at_70kg
+    - V_abs_L_at_70kg
+    - t_half_h
+  metadata_present_fields:
+    - CL_abs_L_per_h_at_70kg
+    - V_abs_L_at_70kg
+    - t_half_h
+  source_checked_fields:
+    - t_half_h
+  checked_fields:  # legacy alias for metadata_present_fields; validator requires it to match
+    - CL_abs_L_per_h_at_70kg
+    - V_abs_L_at_70kg
+    - t_half_h
+  fields_needing_review:
+    - CL_abs_L_per_h_at_70kg
+  source_ids: []
+  mismatch_acknowledged_fields:
+    - t_half_h
+```
+
+```yaml
+value_provenance_summary:
+  scope: warning_drugs_only
+  provenance_required: false
+  required_fields: []
+  metadata_present_fields: []
+  source_checked_fields: []
+  checked_fields: []
+  fields_needing_review: []
+  source_ids: []
+  mismatch_acknowledged_fields: []
+```
+
+## Programs that consume the schema
+
+Use `validate_library.py`, `validate_subjects_csv.py`, `validate_harness_config.py`, `check_examples.py` and `validate_manifest.py` for library, subject, configuration, regression and manifest checks respectively. `rebuild_index.py` refreshes the index. Run jobs through the shared CLI and inspect available subcommands using `python3 -m tools.pk_fixture_cli --help`. The [process flow]({{ '/en/process-flow/' | relative_url }}) identifies the sampling, domain, adapter and reporting tools. The [feature guide]({{ '/en/features/' | relative_url }}) distinguishes them from optional external execution.
