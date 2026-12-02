@@ -125,7 +125,8 @@ value_provenance:
     reviewer_note: DailyMed source_2 reports absolute bioavailability of about 30-40%
       at 20-40 mg in healthy subjects and notes that bioavailability increases slightly
       with repeated dosing. The canonical F=0.35 is a midpoint fixture for that dose/formulation
-      context; it must not be extrapolated to the 100 mg demo dose or to hepatic impairment.
+      context and the current 20 mg example. Extrapolation to the former 100 mg demo
+      dose or to hepatic impairment has not been established.
     source_review_status: checked
     fixture_limitation_status: acknowledged
     source_locator: DailyMed label, Clinical Pharmacology, Pharmacokinetics, Absorption
@@ -175,12 +176,10 @@ simulation_validity:
   - The elimination-route description was corrected to distinguish hepatic metabolism
     from urinary recovery of metabolites.
   reasons:
-  - The selected CL of 37.44 L/h and V of 16.1 L combine a median systemic CL with
-    a mean IV Vss from source_4. These different summary statistics are not a jointly
-    estimated one-compartment parameter set.
-  - F1 of 0.35 and half-life of 0.75 h are midpoint fixture selections from separate
-    healthy-subject label ranges. They are not the study's median F of 39% or its
-    IV half-life, and the retained CL and V do not reproduce the selected half-life.
-  - The 100 mg computational regimen has not been qualified for extrapolation from
-    the 20 mg oral buffered-solution study. KA, lag, IIV and residual errors remain
-    generic fixture assumptions.
+  - The selected CL of 37.44 L/h and V of 16.1 L combine a median systemic CL with a mean IV Vss from source_4.
+    These different summary statistics are not a jointly estimated one-compartment parameter set.
+  - F1 of 0.35 and half-life of 0.75 h are midpoint fixture selections from separate healthy-subject label
+    ranges. They are not the study's median F of 39% or its IV half-life, and the retained CL and V do not
+    reproduce the selected half-life.
+  - The selected 20 mg oral dose follows the delayed-release label. The source_4 study used a buffered solution.
+    Formulation, KA, lag, IIV and residual errors remain model assumptions.
