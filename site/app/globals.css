@@ -101,7 +101,7 @@ a { color: inherit; }
 .breadcrumbs strong { color: var(--ink); font-weight: 700; }
 .top-actions { display: flex; align-items: center; gap: 5px; }
 .lang-label { color: var(--faint); font-size: 10px; margin-right: 7px; text-transform: uppercase; letter-spacing: .12em; }
-.lang { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 6px; min-width: 44px; min-height: 44px; padding: 8px 10px; font-size: 13px; }
+.lang { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 6px; min-width: 44px; min-height: 44px; padding: 8px 10px; font-size: 13px; }
 .lang:hover, .lang.active { border-color: var(--line-dark); background: #fff; color: var(--ink); }
 .mobile-about-link { display: none; }
 
