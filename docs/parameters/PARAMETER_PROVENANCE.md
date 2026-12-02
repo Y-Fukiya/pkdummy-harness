@@ -1,13 +1,15 @@
 ---
 layout: page
 title: 全パラメータと出典
+lang: ja
+lang_pair: /en/parameters/PARAMETER_PROVENANCE.html
 ---
 
 # PK fixture parameter provenance inventory
 
 この一覧は `drugs/*/pk.yml`、`targets.yml`、`spec_pk1_*.yml` を読み取り、値の由来を確認するための監査用出力です。ソースURLが存在することだけでは、URL内のどの記載が特定の値に対応するかを証明しません。`reference_status` を必ず確認してください。
 
-全投与設定は計算用ストレス試験です。CSVのclinical_assessmentは臨床モデル評価、hold_candidateは半減期の自動候補で、どちらも出典照合済み表示とは別です。execution_armsは実行specの投与量で、常用量の案内ではありません。
+execution_armsはモデルで実行する投与条件です。各薬剤の投与量の出典と、CSVのclinical_assessment（臨床モデル評価）、hold_candidate（半減期の自動候補）をそれぞれ確認してください。
 
 ## 読み方
 
