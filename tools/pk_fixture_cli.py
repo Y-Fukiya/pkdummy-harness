@@ -21,6 +21,7 @@ class CommandSpec:
 
 COMMANDS: dict[str, CommandSpec] = {
     "doctor": CommandSpec("tools.doctor", "Check local Python/R/Quarto/simPop readiness."),
+    "simulate": CommandSpec("tools.run_demo_set", "Select drugs and generate concentration and analysis CSVs from their recorded regimens."),
     "run": CommandSpec("tools.run_harness", "Run a harness YAML config."),
     "workflow": CommandSpec("tools.run_workflow", "Run post-simulation validate/sample/SDTM-like/analysis workflow."),
     "validate-simulation": CommandSpec("tools.validate_simulation", "Recalculate AUC/Cmax/Tmax/t1/2 from sim_full.csv."),

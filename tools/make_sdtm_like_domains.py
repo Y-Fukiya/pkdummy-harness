@@ -25,8 +25,10 @@ from typing import Any
 import yaml
 
 try:
+    from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
+    from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 
 
@@ -198,7 +200,10 @@ def _arm_dose(spec: dict[str, Any], arm: str) -> float | None:
 
 
 def _arm_infusion_h(spec: dict[str, Any], arm: str) -> float:
-    arms = ((spec.get("regimen") or {}).get("arms")) or {}
+    regimen = spec.get("regimen") or {}
+    if str(regimen.get("route") or "").lower() not in {"iv", "intravenous", "iv_infusion"}:
+        return 0.0
+    arms = regimen.get("arms") or {}
     arm_block = arms.get(arm) or (next(iter(arms.values())) if arms else {})
     infusion_h = _to_float((arm_block or {}).get("infusion_h")) or 0.0
     if infusion_h < 0:
@@ -283,17 +288,63 @@ def _first_by_subject(rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
     return subjects
 
 
+def _apply_checked_regimen(rows: list[dict[str, str]], spec: dict[str, Any]) -> None:
+    """Reconcile the supplied exposure fields before collapsing rows to one subject."""
+    regimen = spec.get("regimen") or {}
+    reference = regimen.get("dose_reference")
+    if reference is None:
+        return
+    issues = validate_dose_reference(spec)
+    if issues:
+        raise ValueError("; ".join(issues))
+
+    arms = regimen.get("arms") or {}
+    declared_arms: dict[str, str] = {}
+    for row in rows:
+        subject = _subject_match_key(row)
+        for field in ("ARM", "ACTARM"):
+            arm = str(row.get(field) or "").strip()
+            if not arm:
+                continue
+            if arm not in arms or arm != declared_arms.get(subject, arm):
+                raise ValueError(
+                    f"Subject {subject}: {field}={arm!r} conflicts with the source_checked regimen or another input row."
+                )
+            declared_arms[subject] = arm
+
+    sole_arm = next(iter(arms)) if len(arms) == 1 else None
+    fixed_weight = reference.get("reference_weight_kg")
+    for row in rows:
+        subject = _subject_match_key(row)
+        arm = declared_arms.get(subject, sole_arm)
+        if arm is None:
+            raise ValueError(f"Subject {subject}: ARM is required to resolve the source_checked regimen.")
+        row["ARM"] = row["ACTARM"] = arm
+        expected = {"DOSE_MG": arms[arm]["dose_mg"]}
+        if fixed_weight is not None:
+            expected["WT"] = fixed_weight
+        for field, value in expected.items():
+            if not _is_blank(row.get(field)):
+                supplied = positive_number(row[field], f"Subject {subject}: {field}")
+                if not math.isclose(supplied, float(value), rel_tol=1e-9, abs_tol=1e-12):
+                    raise ValueError(f"Subject {subject}: {field}={supplied} disagrees with source_checked value {value} for arm {arm}.")
+            row[field] = str(value)
+
+
 def _load_subjects(
     *,
     clinical_rows: list[dict[str, str]],
     subjects_csv: Path | None,
     study_id: str,
+    generated_ex_spec: dict[str, Any] | None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
+    subject_rows = _read_csv(subjects_csv)[1] if subjects_csv is not None else []
+    if generated_ex_spec is not None:
+        _apply_checked_regimen([*subject_rows, *clinical_rows], generated_ex_spec)
     clinical_subjects = _first_by_subject(clinical_rows)
     if subjects_csv is None:
         return [_normalize_subject(row, study_id=study_id) for row in clinical_subjects.values()], []
 
-    _, subject_rows = _read_csv(subjects_csv)
     normalized: list[dict[str, Any]] = []
     warnings: list[str] = []
     clinical_by_id = {_subject_match_key(row): row for row in clinical_subjects.values()}
@@ -447,12 +498,13 @@ def _make_ex(
                 "USUBJID": subject["USUBJID"],
                 "EXSEQ": seq,
                 "EXTRT": drug_name,
-                "EXDOSE": dose,
+                # Preserve the inputs to AMT / EXINFH in the downstream RATE.
+                "EXDOSE": format(dose, ".16g") if dose != "" else "",
                 "EXDOSU": "mg",
                 "EXROUTE": route,
-                "EXINFH": infusion_h,
-                "EXSTDTC": study_start.isoformat(timespec="seconds"),
-                "EXENDTC": study_start.isoformat(timespec="seconds"),
+                "EXINFH": format(infusion_h, ".16g"),
+                "EXSTDTC": study_start.isoformat(),
+                "EXENDTC": (study_start + timedelta(hours=infusion_h)).isoformat(),
                 "EXARM": subject["ARM"],
                 "EXACTARM": subject["ACTARM"],
             }
@@ -705,6 +757,7 @@ def make_sdtm_like_domains(
         clinical_rows=clinical_rows,
         subjects_csv=Path(subjects_csv) if subjects_csv else None,
         study_id=study_id,
+        generated_ex_spec=None if ex_csv else spec,
     )
     if strict_subject_match and warnings:
         raise ValueError("; ".join(warnings))

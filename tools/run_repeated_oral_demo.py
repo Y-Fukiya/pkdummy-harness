@@ -88,7 +88,7 @@ def _format_number(value: float, digits: int = 12) -> str:
 
 
 def _format_datetime(start: datetime, time_h: float) -> str:
-    return (start + timedelta(hours=time_h)).isoformat(timespec="seconds")
+    return (start + timedelta(hours=time_h)).isoformat()
 
 
 def _subject_values(study_id: str, index: int, dose_mg: float) -> dict[str, Any]:
@@ -276,7 +276,7 @@ def _mrgsolve_output_to_repeated_fixture(
                 "EXROUTE": route,
                 "EXINFH": infusion_h,
                 "EXSTDTC": _format_datetime(study_start, time_h or 0.0),
-                "EXENDTC": _format_datetime(study_start, time_h or 0.0),
+                "EXENDTC": _format_datetime(study_start, (time_h or 0.0) + infusion_h),
                 "EXARM": row.get("ARM", "A"),
                 "EXACTARM": row.get("ARM", "A"),
             }

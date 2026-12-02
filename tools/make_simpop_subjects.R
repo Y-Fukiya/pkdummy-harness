@@ -18,7 +18,9 @@ args <- commandArgs(trailingOnly = TRUE)
 if("--help" %in% args || "-h" %in% args) {
   cat(paste(
     "Usage:",
-    "  Rscript tools/make_simpop_subjects.R --out subjects.csv --n 100 --dose-mg 100 [--arm A] [--seed 20260217]",
+    "  Rscript tools/make_simpop_subjects.R --out subjects.csv --n 100 --dose-mg MG [--arm A] [--seed 20260217]",
+    "",
+    "Use the single administration dose in mg for the selected spec and arm.",
     "",
     "Output columns:",
     "  ID, ARM, DOSE_MG, WT, AGE, SEX, HEIGHT_CM",
@@ -36,7 +38,7 @@ if(!requireNamespace("simPop", quietly = TRUE)) {
 
 out <- get_arg(args, "--out", "subjects.csv")
 n <- as.integer(get_arg(args, "--n", "100"))
-dose_mg <- as.numeric(get_arg(args, "--dose-mg", "100"))
+dose_mg <- as.numeric(get_arg(args, "--dose-mg", NA_character_))
 arm <- get_arg(args, "--arm", "A")
 seed <- as.integer(get_arg(args, "--seed", "20260217"))
 

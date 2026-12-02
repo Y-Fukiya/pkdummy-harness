@@ -502,7 +502,7 @@ def build_drug(
                 "evidence_level": "summary_only" if target_checked else ("fixture_check" if fixture_check else "unresolved"),
                 "fixture_derived": fixture_check,
                 "evidence_summary": (
-                    "Independent literature AUC target with declared raw-unit conversion."
+                    "Source-reported AUC with a documented unit conversion. The reporting cohort may also supply the model parameters."
                     if target_checked
                     else "AUC target is derived or lacks a value-level source mapping."
                 ),

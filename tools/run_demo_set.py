@@ -27,6 +27,7 @@ if __package__ in {None, ""}:
 from tools.run_workflow import WorkflowResult, run_workflow
 from tools.sample_clinical_timepoints import parse_times
 from tools.export_fixture_context import CONTEXT_FIELDS, context_columns, load_manifest_fixture_context
+from tools.dose_regimen import positive_number, validate_dose_reference
 
 
 DEFAULT_DEMO_DRUGS = ["albuterol", "alprazolam", "aciclovir", "abciximab", "felodipine"]
@@ -114,9 +115,13 @@ def _time_grid(spec: dict[str, Any]) -> list[float]:
     while current <= t_end + 1e-9:
         times.append(round(current, 10))
         current += dt
+    for arm in ((spec.get("regimen") or {}).get("arms") or {}).values():
+        infusion_h = float(arm.get("infusion_h") or 0)
+        if 0 < infusion_h <= t_end:
+            times.append(infusion_h)
     if not times:
         raise ValueError("Sampling settings produced no time points.")
-    return times
+    return sorted(set(times))
 
 
 def _arms(
@@ -134,7 +139,12 @@ def _arms(
     arm_blocks = list((regimen.get("arms") or {}).values())
     if route == "iv_infusion" and (not arm_blocks or not all((_to_float((block or {}).get("infusion_h"), 0.0) or 0.0) > 0 for block in arm_blocks)):
         raise ValueError("regimen.route=iv_infusion requires a positive infusion_h on every arm.")
-    arms = regimen.get("arms") or {"A": {"n": (spec.get("population") or {}).get("n", 1), "dose_mg": 100.0}}
+    arms = regimen.get("arms") or {}
+    if not arms:
+        raise ValueError("regimen.arms must explicitly declare the dose for each arm.")
+    reference_issues = validate_dose_reference(spec)
+    if reference_issues:
+        raise ValueError("; ".join(reference_issues))
     if n_subjects_override is not None:
         if isinstance(n_subjects_override, bool) or not isinstance(n_subjects_override, int) or n_subjects_override < 1:
             raise ValueError("n_subjects_override must be a positive integer.")
@@ -149,11 +159,7 @@ def _arms(
         n = n_subjects_override if n_subjects_override is not None else default_n
         if n < 1:
             raise ValueError(f"Arm {arm} must have a positive subject count.")
-        dose = _to_float((block or {}).get("dose_mg"), 100.0)
-        if dose is None:
-            dose = 100.0
-        if dose <= 0:
-            raise ValueError(f"Arm {arm} dose_mg must be positive.")
+        dose = positive_number((block or {}).get("dose_mg"), f"Arm {arm} dose_mg")
         infusion_h = _to_float((block or {}).get("infusion_h"), 0.0) or 0.0
         if infusion_h < 0:
             raise ValueError(f"Arm {arm} infusion_h must be non-negative.")
@@ -167,7 +173,7 @@ def _is_oral(spec: dict[str, Any]) -> bool:
 
 
 def _has_first_order_absorption(spec: dict[str, Any], route: str) -> bool:
-    return route in {"oral", "po", "sc", "im", "subcutaneous", "intramuscular"}
+    return route in {"oral", "po", "sublingual", "sl", "sc", "im", "subcutaneous", "intramuscular"}
 
 
 def _is_iv_infusion(route: str, *, infusion_h: float) -> bool:
@@ -295,6 +301,9 @@ def make_demo_sim_full(
     for arm, n_subjects, dose_mg, infusion_h in _arms(spec, n_subjects_override=n_subjects_override):
         for _ in range(n_subjects):
             subject = _subject_row_values(study_id, subject_index, arm, dose_mg)
+            reference_weight = ((spec.get("regimen") or {}).get("dose_reference") or {}).get("reference_weight_kg")
+            if reference_weight is not None:
+                subject["WT"] = float(reference_weight)
             cl_factor = _lognormal_factor(rng, float(var["iiv_cv"]))
             v_factor = _lognormal_factor(rng, float(var["iiv_cv"]))
             route = str(((spec.get("regimen") or {}).get("route")) or "").strip().lower()

@@ -25,6 +25,11 @@ from typing import Any, Dict, List
 
 import yaml
 
+try:
+    from .dose_regimen import validate_dose_reference
+except ImportError:  # Executed directly by make validate.
+    from dose_regimen import validate_dose_reference
+
 
 # Per-time volumetric clearance units (mL/min, L/min, mL/min/kg, mL/min/1.73 m2, ...)
 # In drug labels these are almost always *systemic* clearances (plasma/renal),
@@ -262,6 +267,8 @@ def main() -> int:
 
         # Targets AUC consistency (Dose/CL rule) if targets has auc.value
         targets = load_yaml(targets_path)
+        source_regimen = (targets.get("scenario") or {}).get("purpose") == "source_referenced_simulation"
+        issues.extend(f"{slug}: {issue}" for issue in validate_dose_reference(spec, require_citation=source_regimen))
         auc = (((targets.get("targets") or {}).get("auc")) or {})
         try:
             auc_value = float(auc.get("value"))

@@ -18,6 +18,11 @@ from typing import Any, Iterable
 import yaml
 
 try:
+    from .pharmacology_review import normalize_route
+except ImportError:  # direct script invocation
+    from pharmacology_review import normalize_route
+
+try:
     from tools import __version__ as HARNESS_VERSION
 except Exception:  # pragma: no cover - allows running as a loose script
     HARNESS_VERSION = "unknown"
@@ -366,13 +371,13 @@ def _add_comparison(
 def _target_observed(summary: dict[str, Any], metric: str, target: dict[str, Any]) -> float | None:
     summary_name = str(target.get("summary") or "").strip().lower()
     if metric == "auc":
-        if summary_name == "arithmetic_mean":
+        if summary_name in {"mean", "arithmetic_mean"}:
             return summary.get("auc0_inf_mean")
         if summary_name == "median":
             return summary.get("auc0_inf_median")
         return summary.get("auc0_inf_geomean")
     if metric == "cmax":
-        if summary_name == "arithmetic_mean":
+        if summary_name in {"mean", "arithmetic_mean"}:
             return summary.get("cmax_mean")
         if summary_name == "median":
             return summary.get("cmax_median")
@@ -404,6 +409,39 @@ def _dose_mg(targets: dict[str, Any], rows: list[dict[str, str]]) -> float | Non
         if value is not None and value > 0:
             return value
     return None
+
+
+def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any]) -> tuple[float, str]:
+    """Resolve the systemic input fraction for AUC from explicitly classified CL."""
+    parsed = pk.get("pk_parsed") or {}
+    scenario = targets.get("scenario") or {}
+    route = normalize_route(scenario.get("route") or pk.get("route_inferred"))
+    basis = parsed.get("clearance_basis")
+    target = (targets.get("targets") or {}).get("auc") or {}
+    target_basis = target.get("basis")
+    if basis not in {"apparent", "systemic"}:
+        raise ValueError("clearance_basis must identify systemic CL or apparent CL/F")
+    if route not in {"iv", "po", "sl", "sc", "subcutaneous", "im", "intramuscular"}:
+        raise ValueError("administration route is missing or unsupported")
+    if route == "iv" and basis != "systemic":
+        raise ValueError("IV exposure requires systemic clearance")
+    needs_f = basis == "systemic" and route != "iv"
+    expected_basis = "f_dose_over_cl" if needs_f else "dose_over_cl"
+    if target_basis in {"f_dose_over_cl", "dose_over_cl"} and target_basis != expected_basis:
+        raise ValueError("the AUC target formula conflicts with the route and stated clearance basis")
+    if not needs_f:
+        return (1.0, "Dose / (CL/F)" if basis == "apparent" else "Dose / CL")
+    # The literature AUC is a separate measured target. It never supplies the
+    # bioavailability for this model-based consistency comparison.
+    fractions = [parsed.get("bioavailability_frac")]
+    if target_basis == "f_dose_over_cl":
+        fractions.append(target.get("bioavailability_frac"))
+    values = [_to_float(value) for value in fractions if value is not None]
+    if not values or any(value is None or not 0 < value <= 1 for value in values):
+        raise ValueError("extravascular systemic CL requires a documented F in (0, 1]")
+    if len(values) == 2 and not math.isclose(values[0], values[1], rel_tol=1e-12):
+        raise ValueError("pk.yml and targets.yml disagree on bioavailability")
+    return values[0], f"F × Dose / CL (F={values[0]:g})"
 
 
 def validate_simulation(
@@ -483,16 +521,22 @@ def validate_simulation(
         if multiplier is None:
             warnings.append(f"derived.CL_abs implied AUC skipped: unsupported concentration unit {concentration_unit!r}")
         else:
-            _add_comparison(
-                comparisons,
-                warnings,
-                failures,
-                label="derived.CL_abs implied AUC",
-                observed=summary.get("auc0_inf_geomean"),
-                expected=dose * multiplier / cl_abs,
-                unit=auc_unit,
-                tolerances=tolerances,
-            )
+            try:
+                factor, formula = _cl_auc_factor(pk, targets)
+            except ValueError as exc:
+                warnings.append(f"derived.CL_abs implied AUC skipped: {exc}")
+            else:
+                summary["cl_implied_auc_formula"] = formula
+                _add_comparison(
+                    comparisons,
+                    warnings,
+                    failures,
+                    label="derived.CL_abs implied AUC",
+                    observed=summary.get("auc0_inf_geomean"),
+                    expected=factor * dose * multiplier / cl_abs,
+                    unit=auc_unit,
+                    tolerances=tolerances,
+                )
 
     status = "FAILED" if failures else "WARN" if warnings else "OK"
     return ValidationResult(status, summary, comparisons, warnings, failures, subject_metrics)
@@ -555,8 +599,11 @@ def render_markdown(
     ]
     if result.comparisons:
         for comp in result.comparisons:
+            label = comp.label
+            if label == "derived.CL_abs implied AUC" and result.summary.get("cl_implied_auc_formula"):
+                label += f" ({result.summary['cl_implied_auc_formula']})"
             lines.append(
-                f"| {comp.label} | {_fmt(comp.observed)} {comp.unit} | "
+                f"| {label} | {_fmt(comp.observed)} {comp.unit} | "
                 f"{_fmt(comp.expected)} {comp.unit} | {_fmt(comp.rel_error)} | {comp.status} |"
             )
     else:

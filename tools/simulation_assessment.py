@@ -7,11 +7,17 @@ import math
 import re
 from typing import Any
 
+try:
+    from dose_regimen import validate_dose_reference
+except ModuleNotFoundError:
+    from tools.dose_regimen import validate_dose_reference
+
 
 DEPENDENCY_FIELDS = {"CL_abs_L_per_h_at_70kg", "V_abs_L_at_70kg", "t_half_h"}
 HALF_LIFE_THRESHOLD_FOLD = 1.5
 SIMULATION_STATUSES = {"not_assessed", "clinical_hold"}
 FIXTURE_PURPOSE = "computational_stress_test"
+SOURCE_REGIMEN_PURPOSE = "source_referenced_simulation"
 SELECTION_RULES = {
     "recorded_point_value", "range_midpoint", "range_midpoint_mixed_contexts",
     "upper_bound", "lower_bound", "censored_lower_bound", "derived_value", "legacy_fixture_value",
@@ -74,7 +80,7 @@ def _positive_number(value: Any) -> float | None:
 
 
 def validate_fixture_context(pk: dict[str, Any], spec: dict[str, Any], targets: dict[str, Any]) -> list[str]:
-    issues: list[str] = []
+    issues: list[str] = validate_dose_reference(spec)
     validity = pk.get("simulation_validity")
     if not isinstance(validity, dict) or validity.get("status") not in SIMULATION_STATUSES:
         issues.append("simulation_validity.status must be explicit not_assessed or clinical_hold")
@@ -103,8 +109,10 @@ def validate_fixture_context(pk: dict[str, Any], spec: dict[str, Any], targets: 
         if limitation.get("source_id") not in source_ids or not all(limitation.get(key) for key in ("code", "statement", "source_locator")):
             issues.append("fixture_limitations require a resolved source_id, code, statement and locator")
     scenario = targets.get("scenario") or {}
-    if scenario.get("purpose") != FIXTURE_PURPOSE:
-        issues.append(f"scenario.purpose must be {FIXTURE_PURPOSE}")
+    if scenario.get("purpose") not in {FIXTURE_PURPOSE, SOURCE_REGIMEN_PURPOSE}:
+        issues.append(f"scenario.purpose must be {FIXTURE_PURPOSE} or {SOURCE_REGIMEN_PURPOSE}")
+    if scenario.get("purpose") == SOURCE_REGIMEN_PURPOSE and not (spec.get("regimen") or {}).get("dose_reference"):
+        issues.append("source_referenced_simulation requires regimen.dose_reference")
     if scenario.get("clinical_dose_verified") is not False:
         issues.append("scenario.clinical_dose_verified must be false for computational fixtures")
     target_dose = scenario.get("dose") or {}
@@ -156,5 +164,6 @@ def assess_fixture(pk: dict[str, Any], spec: dict[str, Any], targets: dict[str, 
             "purpose": scenario.get("purpose"),
             "clinical_dose_verified": scenario.get("clinical_dose_verified"),
             "arms": copy.deepcopy((spec.get("regimen") or {}).get("arms") or {}),
+            "dose_reference": copy.deepcopy((spec.get("regimen") or {}).get("dose_reference")),
         },
     }

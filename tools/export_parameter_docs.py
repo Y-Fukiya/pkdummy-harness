@@ -44,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             "dose_purpose": drug["fixture_assessment"]["dose_context"]["purpose"],
             "clinical_dose_verified": False,
             "execution_arms": json.dumps(drug["spec"]["regimen"]["arms"], ensure_ascii=False),
+            "dose_reference": json.dumps(drug["fixture_assessment"]["dose_context"].get("dose_reference"), ensure_ascii=False),
             "half_life_ratio": check["ratio"], "hold_candidate": check["hold_candidate"],
             "circular": check["circular"], "limitations": json.dumps(drug["fixture_limitations"], ensure_ascii=False),
         })
@@ -67,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
         "このコミットの正本YAMLから生成した採用値です。CLはL/h、VはL、KAは1/h、F1は無次元、ALAG1はhです。",
         "数値の整合性は臨床モデルの妥当性を意味しません。全37剤とも臨床モデルとしては未承認です。", "",
         "[検索・詳細画面](https://y-fukiya.github.io/pkdummy-harness/parameters/) / [原典修正と残る制約](https://y-fukiya.github.io/pkdummy-harness/parameter-corrections/)", "",
-        "全剤の投与設定は計算用ストレス試験で、臨床常用量として未確認です。集団名は投与量の妥当性を保証しません。", "",
+        "薬剤資料に基づく1回分の投与条件を採用しています。各specのdose_referenceに出典・換算・対象条件を記録しています。", "",
         "| 薬剤 | 経路 | CL | V | KA | F1 | ALAG1 | CL basis / V basis | 臨床評価 | 半減期比・候補 | 実行用量・計算用 |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
@@ -81,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         candidate = "保留候補" if check["hold_candidate"] else "臨床妥当性未判定"
         dose = "; ".join(f"{name}: {arm['dose_mg']} mg" for name, arm in drug["spec"]["regimen"]["arms"].items())
         cells = [drug["slug"], drug["spec"]["regimen"]["route"], *values, basis,
-                 drug["simulation_validity"]["status"], ratio + " " + candidate, dose + "・常用量未確認"]
+                 drug["simulation_validity"]["status"], ratio + " " + candidate, dose + ("・出典付き単回設定" if drug["fixture_assessment"]["dose_context"].get("dose_reference") else "・常用量未確認")]
         lines.append("| " + " | ".join(cells) + " |")
     lines.extend([
         "", "## 出典・変換・確認状態", "",

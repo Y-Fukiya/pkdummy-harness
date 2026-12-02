@@ -11,6 +11,7 @@ args <- commandArgs(trailingOnly = TRUE)
 
 parse_args <- function(args) {
   out <- list(
+    drug = NULL,
     spec = NULL,
     output = NULL,
     n_subjects = NULL,
@@ -20,14 +21,16 @@ parse_args <- function(args) {
     interval_h = 12,
     seed = 20260217L,
     model_code = NULL,
+    no_iiv = FALSE,
     no_residual = FALSE
   )
   i <- 1L
   while (i <= length(args)) {
     key <- args[[i]]
-    if (key %in% c("--spec", "--out", "--n-subjects", "--t-end-h", "--dt-h", "--dose-count", "--interval-h", "--seed", "--model-code")) {
+    if (key %in% c("--drug", "--spec", "--out", "--n-subjects", "--t-end-h", "--dt-h", "--dose-count", "--interval-h", "--seed", "--model-code")) {
       if (i == length(args)) stop(paste("Missing value for", key), call. = FALSE)
       value <- args[[i + 1L]]
+      if (key == "--drug") out$drug <- value
       if (key == "--spec") out$spec <- value
       if (key == "--out") out$output <- value
       if (key == "--n-subjects") out$n_subjects <- value
@@ -38,15 +41,20 @@ parse_args <- function(args) {
       if (key == "--seed") out$seed <- value
       if (key == "--model-code") out$model_code <- value
       i <- i + 2L
+    } else if (key == "--no-iiv") {
+      out$no_iiv <- TRUE
+      i <- i + 1L
     } else if (key == "--no-residual") {
       out$no_residual <- TRUE
       i <- i + 1L
     } else if (key %in% c("-h", "--help")) {
       cat(paste(
         "Usage:",
-        "  Rscript tools/mrgsolve_runner.R --spec <spec_pk1_*.yml> --out <sim_full.csv> [options]",
+        "  Rscript tools/mrgsolve_runner.R (--drug <slug> | --spec <spec.yml>) --out <sim_full.csv> [options]",
         "",
         "Options:",
+        "  --drug <slug>        Read drugs/<slug>/spec_pk1_*.yml from the repository root.",
+        "  --no-iiv             Use typical CL/V/KA for every subject (all ETA variances zero).",
         "  --n-subjects <int>   Override a single-arm subject count.",
         "  --t-end-h <number>   Override sampling.t_end_h.",
         "  --dt-h <number>      Override sampling.dt_h.",
@@ -56,7 +64,7 @@ parse_args <- function(args) {
         "  --model-code <path>  Save generated mrgsolve model code.",
         "  --no-residual        Set residual error to zero while retaining the model block.",
         "",
-        "Supported routes: oral/po, iv/iv_bolus/intravenous, iv_infusion.",
+        "Supported routes: oral/po, sublingual/sl, iv/iv_bolus/intravenous, iv_infusion.",
         "Output: NONMEM/PopPK-like sim_full.csv plus <out>.manifest.yml.",
         sep = "\n"
       ), "\n")
@@ -65,13 +73,21 @@ parse_args <- function(args) {
       stop(paste("Unknown argument:", key), call. = FALSE)
     }
   }
-  if (is.null(out$spec) || is.null(out$output)) {
-    stop("Both --spec and --out are required. Use --help for usage.", call. = FALSE)
+  if (is.null(out$spec) == is.null(out$drug) || is.null(out$output)) {
+    stop("Specify exactly one of --drug and --spec, and supply --out.", call. = FALSE)
+  }
+  if (!is.null(out$drug)) {
+    if (!grepl("^[a-z0-9_]+$", out$drug)) stop("--drug expects a library slug such as triazolam.", call. = FALSE)
+    directory <- file.path("drugs", out$drug)
+    files <- list.files(directory, pattern = "^spec_pk1_.*[.]yml$", full.names = TRUE)
+    if (length(files) != 1L) stop(paste("Expected one spec_pk1_*.yml in", directory, "but found", length(files)), call. = FALSE)
+    out$spec <- files[[1L]]
   }
   out
 }
 
 as_finite_number <- function(value, label, default = NULL) {
+  if (is.logical(value)) stop(paste(label, "must be numeric."), call. = FALSE)
   if (is.null(value) || length(value) == 0L || (length(value) == 1L && (is.na(value) || trimws(as.character(value)) == ""))) {
     if (!is.null(default)) return(default)
     stop(paste(label, "is required."), call. = FALSE)
@@ -123,11 +139,11 @@ route_kind <- function(spec) {
   route <- tolower(trimws(as.character(first_non_missing((spec$regimen %||% list())$route, ""))))
   template <- tolower(trimws(as.character(first_non_missing((spec$model %||% list())$template, ""))))
   template_is_oral <- grepl("oral", template, fixed = TRUE)
-  if (route %in% c("oral", "po")) {
+  if (route %in% c("oral", "po", "sublingual", "sl")) {
     if (nzchar(template) && !template_is_oral) {
       stop("regimen.route is oral/po but model.template does not describe an oral model.", call. = FALSE)
     }
-    return("oral")
+    return(if (route %in% c("sublingual", "sl")) "sublingual" else "oral")
   }
   if (route %in% c("iv_infusion")) {
     if (template_is_oral) stop("regimen.route=iv_infusion conflicts with an oral model.template.", call. = FALSE)
@@ -209,6 +225,66 @@ validate_model_options <- function(spec) {
     stop("mrgsolve runner supports only residual.type=prop+add (proportional plus additive error).", call. = FALSE)
   }
   validate_units(spec)
+  validate_dose_reference(spec)
+  invisible(TRUE)
+}
+
+validate_dose_reference <- function(spec) {
+  regimen <- spec$regimen %||% list()
+  reference <- regimen$dose_reference
+  if (is.null(reference)) return(invisible(TRUE))
+  if (!is.list(reference) || !identical(reference$status, "source_checked")) {
+    stop("regimen.dose_reference must have status=source_checked.", call. = FALSE)
+  }
+  required <- c("source_url", "source_locator", "source_context", "selection_reason", "checked_date")
+  citation_fields <- c("source_quote", "source_title", "source_population", "context_ja", "evidence_kind")
+  if (any(c("citation_version", citation_fields) %in% names(reference))) {
+    if (!identical(reference$citation_version, 1L)) stop("dose_reference.citation_version must be integer 1.", call. = FALSE)
+    if (!identical(tolower(trimws(regimen$units$dose %||% "")), "mg")) {
+      stop("A cited regimen must explicitly declare regimen.units.dose in absolute mg.", call. = FALSE)
+    }
+    evidence_kinds <- c("US_label_regimen", "label_PK_study", "human_PK_study", "product_component")
+    if (!is.character(reference$evidence_kind) || length(reference$evidence_kind) != 1L ||
+        !(reference$evidence_kind %in% evidence_kinds)) stop("Unsupported dose_reference.evidence_kind.", call. = FALSE)
+    required <- c(required, citation_fields)
+  }
+  for (field in required) {
+    if (!is.character(reference[[field]]) || length(reference[[field]]) != 1L || !nzchar(trimws(reference[[field]]))) {
+      stop(paste("dose_reference requires", field), call. = FALSE)
+    }
+  }
+  https_url <- "^https://([a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?|\\[[a-fA-F0-9:]+\\])(:[0-9]+)?([/?#][^[:space:]]*)?$"
+  if (!grepl(https_url, reference$source_url)) {
+    stop("dose_reference.source_url must be an https URL.", call. = FALSE)
+  }
+  factors <- c("mg" = 1, "ug" = 0.001, "g" = 1000, "mg/kg" = 1, "ug/kg" = 0.001)
+  unit <- sub("^(mcg|\u00b5g|\u03bcg)(/kg)?$", "ug\\2", reference$source_unit)
+  if (length(unit) != 1L || !(unit %in% names(factors))) stop("Unsupported dose_reference.source_unit.", call. = FALSE)
+  expected <- as_positive_number(reference$source_dose, "dose_reference.source_dose") * factors[[unit]]
+  if (endsWith(unit, "/kg")) {
+    weight <- as_positive_number(reference$reference_weight_kg, "dose_reference.reference_weight_kg")
+    expected <- expected * weight
+    wt <- ((spec$population %||% list())$covariates %||% list())$wt_kg %||% list()
+    if (!isTRUE(wt$median == weight) || !isTRUE(wt$cv == 0)) {
+      stop("Weight-based reference doses require the declared fixed reference weight.", call. = FALSE)
+    }
+  }
+  for (arm in regimen$arms %||% list()) {
+    dose <- as_positive_number(arm$dose_mg, "regimen.arms.<arm>.dose_mg")
+    if (abs(dose - expected) > max(1e-12, expected * 1e-9)) stop("dose_mg disagrees with dose_reference.", call. = FALSE)
+    infusion <- as_finite_number(arm$infusion_h, "infusion_h", 0)
+    expected_infusion <- as_finite_number(reference$infusion_h, "dose_reference.infusion_h", 0)
+    if (infusion < 0 || expected_infusion < 0 ||
+        abs(infusion - expected_infusion) > max(1e-12, 1e-9 * max(infusion, expected_infusion))) {
+      stop("infusion_h disagrees with dose_reference.", call. = FALSE)
+    }
+  }
+  declared_route <- tolower(trimws(regimen$route %||% ""))
+  kind <- route_kind(spec)
+  if (!identical(reference$route, kind) || (declared_route == "iv_bolus" && kind != "iv_bolus") ||
+      (kind != "iv_infusion" && any(infusion_hours(spec) > 0))) {
+    stop("regimen.route disagrees with dose_reference.", call. = FALSE)
+  }
   invisible(TRUE)
 }
 
@@ -217,13 +293,16 @@ get_omega <- function(spec, name, default = 0) {
   first_non_missing(eta[[name]], default)
 }
 
-build_model_code <- function(spec, kind, residual_prop, residual_add) {
+build_model_code <- function(spec, kind, residual_prop, residual_add, no_iiv = FALSE) {
   cl <- as_positive_number(get_theta(spec, "CL"), "model.theta.CL")
   v <- as_positive_number(get_theta(spec, "V"), "model.theta.V")
   mult <- as_positive_number(get_units(spec, "mult", 1000), "model.units.mult")
-  omega_cl <- as_finite_number(get_omega(spec, "CL", 0), "iiv.eta.CL")
-  omega_v <- as_finite_number(get_omega(spec, "V", 0), "iiv.eta.V")
-  if (omega_cl < 0 || omega_v < 0) stop("iiv.eta.CL and iiv.eta.V must be non-negative OMEGA variances.", call. = FALSE)
+  omega <- function(name) {
+    label <- paste0("iiv.eta.", name)
+    variance <- as_finite_number(get_omega(spec, name), label)
+    if (variance < 0) stop(paste(label, "must be a non-negative OMEGA variance."), call. = FALSE)
+    if (no_iiv) 0 else variance
+  }
   lines <- c(
     "$PROB pkdummy-harness mrgsolve fixture",
     paste0("$PARAM CL=", format(cl, scientific = FALSE, digits = 15),
@@ -233,19 +312,17 @@ build_model_code <- function(spec, kind, residual_prop, residual_add) {
       ", add_err=", format(residual_add, scientific = FALSE, digits = 15),
       ", WT=70"),
     paste0("$OMEGA @labels ETA_CL ETA_V\n",
-      format(omega_cl, scientific = FALSE, digits = 15), " ",
-      format(omega_v, scientific = FALSE, digits = 15))
+      format(omega("CL"), scientific = FALSE, digits = 15), " ",
+      format(omega("V"), scientific = FALSE, digits = 15))
   )
-  if (kind == "oral") {
+  if (kind %in% c("oral", "sublingual")) {
     ka <- as_positive_number(get_theta(spec, "KA"), "model.theta.KA")
     f1 <- as_finite_number(get_theta(spec, "F1", 1), "model.theta.F1")
     alag <- as_finite_number(get_theta(spec, "ALAG1", 0), "model.theta.ALAG1")
     if (f1 < 0 || f1 > 1 || alag < 0) stop("model.theta.F1 must be between 0 and 1 and ALAG1 must be non-negative.", call. = FALSE)
-    omega_ka <- as_finite_number(get_omega(spec, "KA", 0), "iiv.eta.KA")
-    if (omega_ka < 0) stop("iiv.eta.KA must be a non-negative OMEGA variance.", call. = FALSE)
     lines <- c(lines,
       "$OMEGA @labels ETA_KA",
-      format(omega_ka, scientific = FALSE, digits = 15),
+      format(omega("KA"), scientific = FALSE, digits = 15),
       "$SIGMA @labels EPS_PROP EPS_ADD",
       "1 1"
     )
@@ -411,7 +488,7 @@ fixture_context <- function(spec_path, spec) {
   validity$reasons <- as.list(reasons)
   purpose <- (targets$scenario %||% list())$purpose %||% "computational_stress_test"
   verified <- (targets$scenario %||% list())$clinical_dose_verified %||% FALSE
-  if (!identical(purpose, "computational_stress_test") || !identical(verified, FALSE)) stop("Fixture cannot claim verified clinical dosing.", call. = FALSE)
+  if (!(purpose %in% c("computational_stress_test", "source_referenced_simulation")) || !identical(verified, FALSE)) stop("Fixture cannot claim verified clinical dosing.", call. = FALSE)
   positive <- function(value) {
     if (is.logical(value) || length(value) != 1L || !is.numeric(value) || !is.finite(value) || value <= 0) return(NULL)
     as.numeric(value)
@@ -434,11 +511,12 @@ fixture_context <- function(spec_path, spec) {
     half_life_check = list(evaluated = !is.null(ratio), reported_h = reported, implied_h = implied,
       ratio = ratio, threshold_fold = 1.5, hold_candidate = candidate, circular = circular),
     context_source = list(spec_path = spec_path, pk_path = if (file.exists(pk_path)) pk_path else NULL,
-      targets_path = if (file.exists(targets_path)) targets_path else NULL)
+      targets_path = if (file.exists(targets_path)) targets_path else NULL),
+    dose_reference = (spec$regimen %||% list())$dose_reference
   )
 }
 
-write_manifest <- function(path, spec_path, output_path, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, no_residual) {
+write_manifest <- function(path, spec_path, output_path, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, no_residual, no_iiv = FALSE, output_rows = NA_integer_) {
   model <- spec$model %||% list()
   residual <- spec$residual %||% list()
   conc_unit <- as.character(get_units(spec, "conc", "ng/mL"))
@@ -460,6 +538,7 @@ write_manifest <- function(path, spec_path, output_path, model_code_path, spec, 
       dose_count = dose_count,
       interval_h = interval_h,
       seed = seed,
+      iiv_enabled = !no_iiv,
       residual_enabled = !no_residual,
       omega_source = "spec.iiv.eta interpreted as diagonal OMEGA variances",
       residual_source = "spec.residual.prop/add scaled by unit SIGMA EPS terms"
@@ -468,7 +547,7 @@ write_manifest <- function(path, spec_path, output_path, model_code_path, spec, 
       subjects = nrow(subjects),
       observation_rows = nrow(subjects) * length(times),
       dose_rows = nrow(subjects) * dose_count,
-      output_rows = NA_integer_
+      output_rows = output_rows
     ),
     units = list(
       concentration = conc_unit,
@@ -488,7 +567,8 @@ write_manifest <- function(path, spec_path, output_path, model_code_path, spec, 
       "The Python analytical_demo path remains a separate implementation for cross-checking."
     )
   )
-  yaml::write_yaml(obj, path)
+  # Preserve the spec's sub-hour infusion durations when the YAML is read by Python.
+  yaml::write_yaml(obj, path, precision = 22L)
 }
 
 main <- function() {
@@ -514,6 +594,11 @@ main <- function() {
     infusion_values <- infusion_hours(spec)
     if (any(infusion_values <= 0) || length(unique(infusion_values)) > 1L) stop("All IV infusion arms must use the same positive infusion_h in this runner.", call. = FALSE)
   } else infusion_h <- 0
+  if (infusion_h > 0) {
+    dose_times <- seq(0, by = interval_h, length.out = dose_count)
+    infusion_ends <- dose_times + infusion_h
+    times <- sort(unique(c(times, infusion_ends[infusion_ends <= max(times)])))
+  }
   residual <- spec$residual %||% list()
   residual_prop <- as_finite_number(residual$prop, "residual.prop", 0)
   residual_add <- as_finite_number(residual$add, "residual.add", 0)
@@ -522,7 +607,7 @@ main <- function() {
     residual_prop <- 0
     residual_add <- 0
   }
-  model_code <- build_model_code(spec, if (kind == "oral") "oral" else "iv", residual_prop, residual_add)
+  model_code <- build_model_code(spec, kind, residual_prop, residual_add, opts$no_iiv)
   model_code_path <- opts$model_code
   if (!is.null(model_code_path)) {
     dir.create(dirname(model_code_path), recursive = TRUE, showWarnings = FALSE)
@@ -542,7 +627,7 @@ main <- function() {
   out <- out[order(out$row_id), , drop = FALSE]
   if (nrow(out) != nrow(obs_input)) stop(paste0("mrgsolve returned ", nrow(out), " observation rows; expected ", nrow(obs_input), "."), call. = FALSE)
   if (!all(out$row_id == obs_input$row_id[order(obs_input$row_id)])) stop("mrgsolve observation row_id alignment failed.", call. = FALSE)
-  observation_cmt <- if (kind == "oral") 2 else 1
+  observation_cmt <- if (kind %in% c("oral", "sublingual")) 2 else 1
   observations <- data.frame(
     ID = obs_input$ID, time = obs_input$time, CMT = observation_cmt, EVID = 0, MDV = 0, AMT = 0, RATE = 0,
     CP = as.numeric(out$CP), IPRED = as.numeric(out$IPRED), DV = as.numeric(out$DV),
@@ -574,10 +659,7 @@ main <- function() {
   dir.create(dirname(opts$output), recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(result, opts$output, row.names = FALSE, na = "")
   manifest_path <- paste0(opts$output, ".manifest.yml")
-  write_manifest(manifest_path, spec_path, opts$output, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, opts$no_residual)
-  manifest <- yaml::read_yaml(manifest_path)
-  manifest$counts$output_rows <- nrow(result)
-  yaml::write_yaml(manifest, manifest_path)
+  write_manifest(manifest_path, spec_path, opts$output, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, opts$no_residual, no_iiv = opts$no_iiv, output_rows = nrow(result))
   cat(paste0("mrgsolve simulation: OK\nroute: ", kind, "\nsubjects: ", nrow(subjects), "\noutput: ", opts$output, "\nmanifest: ", manifest_path, "\n"))
 }
 

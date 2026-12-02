@@ -161,7 +161,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--in", dest="inp", required=True, help="all_pk_parameters_combined.csv")
     ap.add_argument("--out", default="jobs_excluded22.yml")
-    ap.add_argument("--default-dose-mg", type=float, default=100.0)
+    ap.add_argument("--default-dose-mg", type=float, default=None)
     ap.add_argument("--weight-ref-kg", type=float, default=70.0)
     ap.add_argument("--pubmed", action="store_true", help="Force-enable PubMed search even if no PMID is pinned.")
     args = ap.parse_args()
@@ -190,8 +190,8 @@ def main() -> int:
 
         job: Dict[str, Any] = {
             "name": name,
-            "route": route,
-            "dose_mg": float(args.default_dose_mg),
+            "route_inferred": route,
+            "dose_mg": args.default_dose_mg,
             "weight_ref_kg_for_abs": float(args.weight_ref_kg),
             "param_basis": "auto",
             "dailymed": True,
