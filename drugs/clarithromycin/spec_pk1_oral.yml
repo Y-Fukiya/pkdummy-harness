@@ -18,7 +18,27 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 250
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 250
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=81c0c69e-b1ae-42f3-9e85-09b8daa75d8d
+    source_locator: 2.2 Adult Dosage, Table 1. Adult Dosage Guidelines — Pharyngitis/Tonsillitis row, Dosage
+      (every 12 hours); see also 1.4
+    source_context: Immediate-release adult regimens include 250 mg every twelve hours.
+    selection_reason: Use one 250 mg administration of the immediate-release tablet.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: CLARITHROMYCIN tablet, film coated
+    source_quote: 250 mg
+    source_population: Adults with mild to moderate streptococcal pharyngitis or tonsillitis who cannot
+      use first-line therapy.
+    context_ja: 米国添付文書にある成人の咽頭炎・扁桃炎に対する通常放出錠の1回250 mg。12時間ごと、10日間のうち経口投与1回を採用。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
