@@ -30,10 +30,11 @@ regimen:
     source_context: Adults with end-stage renal disease requiring hemodialysis received a single 10 mg/kg
       IV dose over thirty minutes.
     selection_reason: Use the lower ESRD study cohort and its thirty-minute infusion.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.5
     reference_weight_kg: 70.0
+    infusion_duration_basis: reported_duration
     citation_version: 1
     source_title: Phase I Dose Escalation Study To Evaluate the Safety and Pharmacokinetic Profile of Tefibazumab
       in Subjects with End-Stage Renal Disease Requiring Hemodialysis
