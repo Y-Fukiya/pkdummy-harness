@@ -1,7 +1,5 @@
 jobs:
 - name: Aciclovir
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
@@ -9,16 +7,12 @@ jobs:
   pubmed:
     pmid: '6355048'
 - name: Atazanavir
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: 7fbea274-d6b5-4faa-bbf0-05fefab42114
   pubmed: false
 - name: Carbamazepine
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
@@ -26,16 +20,12 @@ jobs:
   pubmed:
     pmid: '346287'
 - name: Dapagliflozin
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: 72ad22ae-efe6-4cd6-a302-98aaee423d69
   pubmed: false
 - name: Efavirenz
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
@@ -43,23 +33,18 @@ jobs:
   pubmed:
     pmid: '40851704'
 - name: Erythromycin
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
-  dailymed: true
-  pubmed: false
+  dailymed: false
+  pubmed:
+    pmid: '20090676'
 - name: Ethinylestradiol
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: 142c4b90-c9ab-45ce-9172-f1ea7d366686
   pubmed: false
 - name: Metoprolol
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
@@ -67,32 +52,23 @@ jobs:
   pubmed:
     pmid: '35764772'
 - name: Raltegravir
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed: true
   pubmed: false
 - name: Sufentanil
-  route: iv
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
-    setid: 95e639db-1ca3-4328-b347-7ea348f6cc72
-  pubmed:
-    pmid: '8050423'
+    setid: 8b580f3d-e3b5-4086-b093-87a980631147
+  pubmed: false
 - name: Fluconazole
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
-    setid: 69f199fa-bb92-4837-8b12-427a1c71f622
+    setid: cd24a261-9c15-42b4-8040-89d2dbda174e
   pubmed: false
 - name: Fluvoxamine
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
@@ -100,8 +76,6 @@ jobs:
   pubmed:
     pmid: '9184622'
 - name: Mexiletine
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
@@ -110,68 +84,53 @@ jobs:
     pmid: '10589372'
 - name: S-Mephenytoin
   route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed: true
   pubmed:
     pmid: '1505151'
 - name: Sildenafil
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: 7086e222-0f2b-4c02-84c0-4f8635c90993
   pubmed: false
 - name: Tizanidine
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: 043d9e51-bfa2-4add-9058-5ece332f7e99
   pubmed: false
 - name: Triazolam
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: ce6ddb53-89ca-4edf-a519-553d34ce7938
   pubmed: false
 - name: Mefenamic acid
-  route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed:
     setid: d0291319-ab3e-20c8-e053-2a95a90afabb
   pubmed: false
 - name: Motavizumab (MEDI-524)
-  route: iv
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed: true
   pubmed: false
 - name: MEDI524YTE
-  route: iv
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed: true
   pubmed: false
 - name: dAb2
   route: iv
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed: true
   pubmed: false
 - name: BAY794620
   route: oral
-  dose_mg: 100.0
   weight_ref_kg_for_abs: 70.0
   param_basis: auto
   dailymed: true
