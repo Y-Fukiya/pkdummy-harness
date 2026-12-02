@@ -1,15 +1,15 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
   id: apixaban_dose10mg_po_single
   route: po
   regimen: single
   dose:
-    value: 10.0
+    value: 10
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf

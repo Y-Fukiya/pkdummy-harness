@@ -18,7 +18,25 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 10.0
+      dose_mg: 10
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 10
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c
+    source_locator: 2.1 Recommended Dose — Treatment of DVT and PE
+    source_context: Adult DVT/PE initial treatment is 10 mg twice daily for seven days.
+    selection_reason: Use one 10 mg administration from the initial-treatment regimen.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: APIXABAN tablet, film coated
+    source_quote: 10 mg taken orally twice daily for the first 7 days of therapy.
+    source_population: Adults starting treatment for deep vein thrombosis or pulmonary embolism.
+    context_ja: 米国添付文書のDVT・PE初期治療で、最初の7日間は1回10 mgを1日2回、その後は1回5 mgを1日2回。モデルは初期の経口投与1回を表す。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
