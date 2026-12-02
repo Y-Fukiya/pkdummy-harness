@@ -31,10 +31,10 @@ pk_parsed:
   weight_ref_kg_for_abs: 70.0
   clearance_basis: apparent
   volume_basis: apparent
-  clearance_basis_source: confirmed
-  clearance_basis_note: Source_1 reports oral absorption about 90% and an apparent
-    distribution-volume range; the repository retains apparent CL/F and V/F for the
-    oral fixture.
+  clearance_basis_source: fixture_assumption
+  clearance_basis_note: The US label reports a distribution-volume range without specifying
+    the route and method used to estimate it. The fixture assumes V/F and derives CL/F
+    from that volume and half-life. The label does not establish this basis.
 derived:
   ke_1_per_h: 0.06301338005090412
   CL_abs_L_per_h_at_70kg: 30.87655622494302
@@ -69,9 +69,8 @@ value_provenance:
         representative_half_life_h: 11.0
     role: simulation_parameter
     reviewer_status: checked
-    reviewer_note: Source_1 supplies the apparent volume range and oral half-life
-      range; CL/F is derived for the one-compartment fixture and is not a directly
-      reported clearance.
+    reviewer_note: Source_1 supplies the volume and half-life ranges. The fixture
+      assumes the selected volume is V/F and derives CL/F. CL/F is not directly reported.
     source_review_status: checked
     fixture_limitation_status: acknowledged
     selection:
@@ -82,7 +81,7 @@ value_provenance:
       - t_half_h
   V_abs_L_at_70kg:
     source_id: source_1
-    source_field: oral_apparent_volume_of_distribution_range
+    source_field: volume_of_distribution_range
     value_basis: derived_from_reported
     raw_value: 7.0
     raw_unit: L/kg
@@ -100,13 +99,13 @@ value_provenance:
     role: simulation_parameter
     reviewer_status: checked
     reviewer_note: DailyMed source_1 reports a 5-7 L/kg distribution-volume range.
-      The canonical 7 L/kg selects the upper bound as the deterministic fixture representative
-      and is scaled to 70 kg.
+      The fixture selects the upper bound of the US label range and scales it to 70 kg.
+      The historical 5–9 L/kg summary in pk_raw comes from the source_2 review.
+      The label does not specify the study design for its 5–7 L/kg range.
     source_review_status: checked
     fixture_limitation_status: acknowledged
-    source_locator: PubMed source_1, Abstract
-    exact_quote: Its volume of distribution is large and varies from 5 to 9 L/kg in
-      healthy individuals
+    source_locator: DailyMed source_1, Clinical Pharmacology, Pharmacokinetics
+    exact_quote: a volume of distribution of 5 to 7 liters/kg.
     selection:
       rule: upper_bound
       rationale: 7 L/kg * 70 kg Retained as an explicit legacy fixture choice, not
