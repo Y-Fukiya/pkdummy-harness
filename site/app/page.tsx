@@ -111,6 +111,7 @@ type DoseReference = {
   source_population?: string;
   context_ja?: string;
   evidence_kind?: string;
+  infusion_duration_basis?: string;
 };
 
 const doseEvidenceKinds: Record<string, FixtureLocalizedText> = {
@@ -118,6 +119,12 @@ const doseEvidenceKinds: Record<string, FixtureLocalizedText> = {
   label_PK_study: { ja: "添付文書に掲載されたPK試験", en: "PK study reported in prescribing information" },
   human_PK_study: { ja: "ヒトPK試験の原著", en: "Primary human PK study" },
   product_component: { ja: "配合剤の対象成分量", en: "Component amount in a combination product" },
+};
+
+const infusionDurationBasis: Record<string, FixtureLocalizedText> = {
+  reported_duration: { ja: "原典に記載された時間", en: "Duration stated in the source" },
+  selected_label_minimum: { ja: "添付文書が示す最短時間を採用", en: "Minimum duration in labeling selected" },
+  derived_from_rate_limit: { ja: "添付文書の速度上限から算出", en: "Calculated from the labeled rate limit" },
 };
 
 type Drug = {
@@ -520,6 +527,7 @@ function FixtureContext({ drug, lang }: { drug: Drug; lang: Language }) {
         <dl>
           <dt>{lang === "ja" ? "計算の範囲" : "Scope"}</dt>
           <dd>{scopeNames[reference.simulation_scope] ?? reference.simulation_scope}</dd>
+          {reference.infusion_duration_basis && <><dt>{lang === "ja" ? "点滴時間の根拠" : "Basis for infusion duration"}</dt><dd>{infusionDurationBasis[reference.infusion_duration_basis]?.[lang] ?? reference.infusion_duration_basis}</dd></>}
           {reference.reference_weight_kg != null && <><dt>{lang === "ja" ? "用量の換算体重" : "Dose conversion weight"}</dt><dd>{reference.reference_weight_kg} kg</dd></>}
           <dt>{lang === "ja" ? "モデルの集団設定" : "Model population label"}</dt>
           <dd>{formatValue(population.group, lang)}</dd>
