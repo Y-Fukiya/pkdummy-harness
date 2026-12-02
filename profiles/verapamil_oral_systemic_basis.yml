@@ -18,7 +18,27 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 120
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 120
+    source_unit: mg
+    source_url: https://pubmed.ncbi.nlm.nih.gov/432439/
+    source_locator: Abstract, opening sentence (PMID 432439)
+    source_context: Six healthy volunteers received 120 mg orally and 10 mg intravenously.
+    selection_reason: Use the study oral dose. The abstract does not establish an
+      extended-release formulation.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Pharmacokinetics of verapamil in man
+    source_quote: Verapamil was given intravenously (10 mg) and orally (120 mg) in
+      six healthy subjects.
+    source_population: Six healthy subjects
+    context_ja: 経口120 mgと静注10 mgを比較したヒトPK試験の経口期を採用。抄録では経口製剤の放出特性を特定できない。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -35,8 +55,8 @@ model:
     F1: 0.2247
     ALAG1: 0.5
   notes:
-  - Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure
-      is F*Dose/CL_systemic.
+  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure
+    is F*Dose/CL_systemic.'
   - 'Demo theta policy: CL and V are the independent simulation parameters for this
     1-compartment fixture. t_half is checked downstream and is not used to recalibrate
     theta.'

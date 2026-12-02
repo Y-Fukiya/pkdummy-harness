@@ -18,7 +18,26 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 2
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 2
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=043d9e51-bfa2-4add-9058-5ece332f7e99
+    source_locator: §2.1 Dosing Information; §3 Dosage Forms and Strengths
+    source_context: The adult starting tablet dose is 2 mg, with consistent administration
+      relative to food.
+    selection_reason: Use one 2 mg starting administration.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Zanaflex (tizanidine hydrochloride) capsules and tablets
+    source_quote: The recommended starting dose is 2 mg.
+    source_population: Adults starting tizanidine for spasticity
+    context_ja: 米国の開始量2 mgを1回分採用。米国引用製品の錠剤は割線付き4 mg錠。服用時の食事条件と剤形を一定にする。必要時6～8時間間隔、24時間に最大3回。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -40,9 +59,9 @@ model:
   - 'The CL is not directly reported: it is a cross-route fixture derivation from
     IV Vss and oral half-life. It must not be used as a clinical dosing estimate without
     independent clearance evidence.'
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives CL from V and the selected half-life using CL = ln(2) × V
+    / half-life. Agreement with that half-life checks the calculation. The runner
+    reads the stored CL and V without refitting.
   - 'F-corrected profile: theta.F1 set to label bioavailability and theta.CL kept
     as the systemic clearance, so simulated exposure is F*Dose/CL_systemic. This is
     a parameterization consistent with the systemic basis; it is still a fixture template,

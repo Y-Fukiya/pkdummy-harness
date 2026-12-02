@@ -19,6 +19,26 @@ regimen:
     A:
       n: 100
       dose_mg: 100
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 100
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419
+    source_locator: §2.2 Angina Pectoris; §11 Description (strength equivalence)
+    source_context: The extended-release adult angina starting dose is 100 mg daily.
+    selection_reason: Use one 100 mg administration. The existing first-order depot
+      approximates the formulation.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Metoprolol succinate tablet, extended release
+    source_quote: The usual initial dosage is 100 mg daily, given in a single dose.
+    source_population: Adults starting metoprolol succinate extended-release tablets
+      for angina pectoris
+    context_ja: 米国徐放錠の狭心症開始量を1回分採用。製剤表示100 mgは酒石酸塩100 mg相当でコハク酸塩95 mg。徐放製剤に対する吸収モデルとFの妥当性は未確認。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -40,9 +60,9 @@ model:
   - The CL is an IV/systemic value summarized in source_2, while V is a one-compartment
     fixture derivation constrained by the source_1 Vd range. This is not a clinical
     model validation.
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life
+    / ln(2). Agreement with that half-life checks the calculation. The runner reads
+    the stored CL and V without refitting.
   - 'F-corrected profile: theta.F1 set to label bioavailability and theta.CL kept
     as the systemic clearance, so simulated exposure is F*Dose/CL_systemic. This is
     a parameterization consistent with the systemic basis; it is still a fixture template,
