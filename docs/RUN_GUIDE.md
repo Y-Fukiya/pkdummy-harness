@@ -75,6 +75,8 @@ summary.mdと各薬剤の検証レポートから説明してください。
 
 アシクロビル200 mgでは、全身クリアランスとFを使ったAUC比較（F × Dose / CL）はOK、出典の半減期との比較はWARNでした。見かけのクリアランスCL/Fを使う設定ではDose / (CL/F)を使います。いずれも計算上の整合性を検査します。
 
+12月2日の37剤の照合では、各エンジン74件の投与イベントと、投与後の共通時刻の予測濃度をPythonとRで比較しました。半減期を含むPK数値検査の24剤OK・7剤WARN・6剤FAILEDはPythonの判定です。OKの24剤のうち、半減期の比較が設定値の自己整合になるのは16剤で、残る8剤は採用した文献値との照合です。R単独のPK数値検査は全37剤で未実施（`NOT_RUN`）です。[37剤の検証結果と6剤の半減期](DOSE_REGIMEN_REVIEW.md)
+
 生成した採血データは `<薬剤名>/workflow/raw/clinical_samples.csv`、解析用CSVは `<薬剤名>/workflow/analysis_inputs/` を開きます。SDTM-likeとADPC-likeは解析工程を試すための合成データです。[詳しい出力仕様](USER_GUIDE.md)
 
 ## Rで1薬剤の濃度を生成する

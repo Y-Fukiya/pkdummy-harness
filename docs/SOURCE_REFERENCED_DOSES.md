@@ -10,11 +10,22 @@ permalink: /dose-sources/
 
 <a href="{{ '/parameters/DOSE_CITATIONS.csv' | relative_url }}">薬剤別の投与量・換算・引用をCSVで開く</a> · [新旧の比較と検証範囲](DOSE_REGIMEN_REVIEW.md) · [実行ガイド](RUN_GUIDE.md)
 
+このCSVのSHA-256は `dc271112e117616f9ebe58c5a4a48da4a39d5f86e23e4e31d090c3d3e9cf3199` です。<a href="{{ '/parameters/DOSE_CITATIONS.csv.sha256' | relative_url }}">照合用ファイル</a>も同じフォルダに保存すると、`shasum -a 256 -c DOSE_CITATIONS.csv.sha256` で確認できます。
+
 ## 読み方
 
 米国ラベルでは具体的な適応・投与段階を選び、ヒトPK研究では対象群と投与経路を選びました。配合剤では対象成分だけを入力しています。原典の反復レジメンから1回を取り出した薬剤では、後続投与や定常状態の曝露まで再現することはできません。
 
 体重当たり量の6件は、引用に付した基準体重から絶対量へ換算し、実行時の体重も同じ値に固定します。出典の対象集団と、モデルが生成する合成被験者は別項目です。合成被験者には原典の疾患、食事、臓器機能や製剤特性がすべて組み込まれているわけではありません。
+
+CSVの `evidence_kind` は用量の出典の種類です。`infusion_duration_basis` は点滴時間の根拠を示します。
+
+| infusion_duration_basis | 読み方 |
+| --- | --- |
+| `reported_duration` | 原典に記載された時間 |
+| `selected_label_minimum` | 添付文書が示す最短時間を採用 |
+| `derived_from_rate_limit` | 添付文書の速度上限から算出 |
+| `not_applicable` | 点滴時間を設定しない投与経路 |
 
 ## 薬剤別の引用
 
@@ -44,7 +55,7 @@ permalink: /dose-sources/
 
 ### albuterol · 0.4 mg/回
 
-ヒトPK試験の原著。原資料の量は **400 µg**。モデルの入力は静注（有限時間）、5分。
+ヒトPK試験の原著。原資料の量は **400 µg**。モデルの入力は静注（有限時間）、5分（原典に記載された時間）。
 
 > a loading dose of 400 μg salbutamol (as the sulphate salt)
 
@@ -80,7 +91,7 @@ permalink: /dose-sources/
 
 ### amikacin · 500 mg/回
 
-添付文書に掲載されたPK試験。原資料の量は **500 mg**。モデルの入力は静注（有限時間）、30分。
+添付文書に掲載されたPK試験。原資料の量は **500 mg**。モデルの入力は静注（有限時間）、30分（原典に記載された時間）。
 
 > Single doses of 500 mg (7.5 mg/kg) administered to normal adults
 
@@ -116,7 +127,7 @@ permalink: /dose-sources/
 
 ### buprenorphine · 0.3 mg/回
 
-米国添付文書の用法・用量。原資料の量は **0.3 mg**。モデルの入力は静注（有限時間）、2分。
+米国添付文書の用法・用量。原資料の量は **0.3 mg**。モデルの入力は静注（有限時間）、2分（添付文書が示す最短時間を採用）。
 
 > The initial starting dose is 1 mL buprenorphine hydrochloride (0.3 mg buprenorphine)
 
@@ -140,7 +151,7 @@ permalink: /dose-sources/
 
 ### cda1 · 70 mg/回
 
-ヒトPK試験の原著。原資料の量は **1 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、120分。
+ヒトPK試験の原著。原資料の量は **1 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、120分（原典に記載された時間）。
 
 > 2 hours for the 1 mg/kg and 5 mg/kg cohorts.
 
@@ -200,7 +211,7 @@ permalink: /dose-sources/
 
 ### erythromycin · 125 mg/回
 
-ヒトPK試験の原著。原資料の量は **125 mg**。モデルの入力は静注（有限時間）、30分。
+ヒトPK試験の原著。原資料の量は **125 mg**。モデルの入力は静注（有限時間）、30分（原典に記載された時間）。
 
 > 30-min i.v. infusion (125 mg) of ER.
 
@@ -236,11 +247,11 @@ permalink: /dose-sources/
 
 ### fluconazole · 200 mg/回
 
-米国添付文書の用法・用量。原資料の量は **200 mg**。モデルの入力は静注（有限時間）、60分。
+米国添付文書の用法・用量。原資料の量は **200 mg**。モデルの入力は静注（有限時間）、60分（添付文書の速度上限から算出）。
 
-> 200 mg on the first day, followed by 100 mg once daily.
+> 200 mg on the first day […] at a maximum rate of approximately 200 mg/hour
 
-初日200 mgの静注のみを計算。1時間はラベルの速度上限約200 mg/hから200 mg÷200 mg/hで選んだ入力時間。後続の100 mg反復投与を含まない。
+初日200 mgの静注を1回モデル化。ラベルが示す速度上限は約200 mg/h。モデルではこの速度を選び、200 mg ÷ 200 mg/h ＝ 1時間（60分）とした。より遅い速度では投与時間は長くなる。後続の100 mg反復投与は含まない。
 
 出典集団　Adults with oropharyngeal or esophageal candidiasis
 
@@ -260,15 +271,15 @@ permalink: /dose-sources/
 
 ### inulin · 5000 mg/回
 
-ヒトPK試験の原著。原資料の量は **5 g**。モデルの入力は静注（有限時間）、1分。
+ヒトPK試験の原著。原資料の量は **5 g**。モデルの入力は静注（有限時間）、1分（原典に記載された時間）。
 
-> after an overnight fast, 5 g of inulin
+> 5 g of inulin […] were infused at a constant rate over 1 min
 
 原著がinulinと記載するInutest 5 gを1分間の一定速度で静注。後年の別試験はInutestをシニストリン製剤と報告したが、旧試験ロットの物質同定や国内イヌリードとの同等性は確認していない。国内添文の初期・維持注入へは外挿しない。
 
 出典集団　Sixteen healthy male volunteers and eight men with decompensated cirrhosis and ascites
 
-[Determination of inulin clearance by bolus intravenous injection in healthy subjects and ascitic patients: equivalence of systemic and renal clearances as glomerular filtration markers](<https://pmc.ncbi.nlm.nih.gov/articles/PMC1873801/>) — Methods, Subjects and Protocol (first sentence)
+[Determination of inulin clearance by bolus intravenous injection in healthy subjects and ascitic patients: equivalence of systemic and renal clearances as glomerular filtration markers](<https://pmc.ncbi.nlm.nih.gov/articles/PMC1873801/>) — Methods, Protocol (first sentence, dose and infusion duration) and Subjects (population)
 
 ### itraconazole · 200 mg/回
 
@@ -310,9 +321,9 @@ permalink: /dose-sources/
 
 米国添付文書の用法・用量。原資料の量は **200 mg**。モデルの入力は経口。
 
-> Initiate mexiletine therapy with 200 mg every eight hours
+> 100 mg of mexiletine hydrochloride is equivalent to 83.31 mg of mexiletine base. […] Initiate mexiletine therapy with 200 mg every eight hours
 
-米国ラベルで速やかな抑制が不要な場合の開始量を1回分採用。食事または制酸薬とともに服用する。200 mgは塩酸塩量で、遊離塩基166.62 mg相当。計算には製剤表示量を使い、血中遊離塩基濃度との質量基準の対応は未確認。
+速やかな抑制が不要な場合の開始量から1回分を採用。食事または制酸薬とともに服用する。ラベル記載の塩酸塩100 mg当たり遊離塩基83.31 mgを2倍すると166.62 mg。分子量比では200 × 179.26 ÷ 215.72 ≈ 166.20 mg（遊離塩基の分子量はNIST Chemistry WebBook、CAS 31828-71-4）。モデルには製剤表示量の塩酸塩200 mgを入力する。血中遊離塩基濃度との質量基準の対応は未確認。
 
 出典集団　Patients with documented life-threatening ventricular arrhythmias who do not require rapid control
 
@@ -336,7 +347,7 @@ permalink: /dose-sources/
 
 > Following a 10 mg oral dose,
 
-高齢群の経口10 mgを採用。高齢群の静注は7 mg、若年群の経口投与は10 mgを1日1回7日間。高齢群とのバイオアベイラビリティ比較には既報の若年群の値を使用。
+「elderly_healthy」はPKの出典集団で、健康高齢者12例を指す。CL・Vss・終末半減期はこの群の7 mg静注時、Fは10 mg単回経口投与時の値。若年群の経口投与は10 mgを1日1回7日間で、Fの比較には既報の若年群の値を使用。シミュレーションの標準設定では合成成人に40～59歳の範囲で年齢を付与する。試験の高齢者の年齢分布は再現していない。
 
 出典集団　Healthy elderly volunteers (n=12) in the oral bioavailability arm; separate healthy young group (n=12)
 
@@ -344,11 +355,11 @@ permalink: /dose-sources/
 
 ### motavizumab_medi_524 · 21 mg/回
 
-ヒトPK試験の原著。原資料の量は **0.3 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、15分。
+ヒトPK試験の原著。原資料の量は **0.3 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、15分（原典に記載された時間）。
 
 > cohort 1, 0.3 mg/kg dose group
 
-健康成人の最低用量群における親抗体の単回点滴（15分）。21 mgは0.3 mg/kgを仮想体重70 kgで換算した値。
+motavizumab_yteと同じ無作為化比較試験（NCT00578682）の親抗体（MEDI-524）群。健康成人の最低用量群では0.3 mg/kgを15分かけて単回点滴した。モデルの21 mgは仮想体重70 kgでの換算値。
 
 出典集団　Healthy normotensive adult volunteers aged 18–45 years, weight ≤90 kg; phase I cohort 1
 
@@ -356,11 +367,11 @@ permalink: /dose-sources/
 
 ### motavizumab_yte · 21 mg/回
 
-ヒトPK試験の原著。原資料の量は **0.3 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、15分。
+ヒトPK試験の原著。原資料の量は **0.3 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、15分（原典に記載された時間）。
 
 > cohort 1, 0.3 mg/kg dose group
 
-親抗体と比較した同一試験のYTE改変抗体群。最低用量0.3 mg/kgの単回点滴（15分）を採用。21 mgは仮想体重70 kgでの換算値。
+motavizumab_medi_524と同じ無作為化比較試験（NCT00578682）のYTE改変抗体群。健康成人の最低用量群では0.3 mg/kgを15分かけて単回点滴した。モデルの21 mgは仮想体重70 kgでの換算値。
 
 出典集団　Healthy normotensive adult volunteers aged 18–45 years, weight ≤90 kg; phase I cohort 1
 
@@ -416,7 +427,7 @@ permalink: /dose-sources/
 
 ### tefibazumab · 700 mg/回
 
-ヒトPK試験の原著。原資料の量は **10 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、30分。
+ヒトPK試験の原著。原資料の量は **10 mg/kg × 70 kg**。モデルの入力は静注（有限時間）、30分（原典に記載された時間）。
 
 > single doses of 10 mg/kg intravenously over 30 min.
 
