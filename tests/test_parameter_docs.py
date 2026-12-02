@@ -19,6 +19,8 @@ def test_public_table_and_downloads_use_corrected_execution_parameters(tmp_path)
     assert [float(value.strip()) for value in apixaban.split("|")[3:7]] == [3.3, 21, 1.2, 0.5]
     english_page = (tmp_path / "en/PARAMETERS.md").read_text(encoding="utf-8")
     assert "permalink: /en/parameter-values/" in english_page
+    triazolam = next(row for row in english_page.splitlines() if row.startswith("| triazolam |"))
+    assert "| clinical_hold | 1.000 within screening limits |" in triazolam
     assert "lang_pair: /parameter-values/" in english_page
     assert "lang_pair: /en/parameter-values/" in table_rows
     japanese_values = [line.split("|")[1:10] for line in table_rows if line.startswith("| ")][2:]
