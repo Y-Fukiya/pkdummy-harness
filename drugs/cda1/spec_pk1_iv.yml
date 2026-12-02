@@ -30,10 +30,11 @@ regimen:
       Subject Population
     source_context: Healthy adult cohort received a single 1 mg/kg infusion over two hours.
     selection_reason: Use the 1 mg/kg cohort and its two-hour infusion.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 2.0
     reference_weight_kg: 70.0
+    infusion_duration_basis: reported_duration
     citation_version: 1
     source_title: Open-Label, Dose Escalation Phase I Study in Healthy Volunteers to Evaluate the Safety
       and Pharmacokinetics of a Human Monoclonal Antibody to Clostridium difficile Toxin A
