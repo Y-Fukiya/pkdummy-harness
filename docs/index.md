@@ -1,45 +1,41 @@
-# pkdummy-harness Docs
+---
+layout: default
+title: PKダミーデータの実行ガイドと薬剤台帳
+home: true
+description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・NCA・PopPKの解析工程を検査するためのガイド。
+---
 
-`pkdummy-harness` creates PK-like workflow fixtures for SDTM/ADaM/NCA/PopPK pipeline testing.
-
-Generated data are not for clinical inference, dose selection, or regulatory model qualification.
-
-## Start Here
-
-- [薬剤別パラメータ台帳（検索・詳細・出典）](parameters/)
-- [パラメータ値の表・CSV](PARAMETERS.md)
-
-- [シミュレーションに必要なパラメータ](SIMULATION_PARAMETERS.md)
-
-- [Quickstart](QUICKSTART.md)
-- [User Guide](USER_GUIDE.md)
-- [README](https://github.com/Y-Fukiya/pkdummy-harness#readme)
-- [Process Flow](PROCESS_FLOW.md)
-- [DM/EX/PC 50例デモ仕様](DEMO_DM_EX_PC_50_SPEC.md)
-- [反復経口投与・トラフ・定常状態NCA 50例デモ仕様](DEMO_REPEATED_ORAL_TROUGH_SS_50_SPEC.md)
-- [mrgsolve runner](MRGSOLVE_RUNNER.md)
-- [CDISC API補助利用](CDISC_API_SUPPLEMENT.md)
-- [PK dummy workflow draw.io](assets/pkdummy-workflow.drawio) / [PNG preview](assets/pkdummy-workflow.png)
-
-## Validation And Release
-
-- [Acceptance Test](ACCEPTANCE_TEST.md)
-- [Validation And Release Checklist](VALIDATION_AND_RELEASE_CHECKLIST.md)
-- [Release Notes Template](RELEASE_NOTES_TEMPLATE.md)
-- [v0.10.2 Release Notes](releases/v0.10.2.md)
-- [v0.10.3 Release Notes](releases/v0.10.3.md)
-- [v0.10.4 Release Notes](releases/v0.10.4.md)
-
-## External And Site-Specific Use
-
-- [Downstream E2E](DOWNSTREAM_E2E.md)
-- [External Tool Validation Guide](EXTERNAL_TOOL_VALIDATION_GUIDE.md)
-- [Site Adapter Guide](SITE_ADAPTER_GUIDE.md)
-- [Windows PowerShell Guide](WINDOWS_POWERSHELL.md)
-
-## Governance
-
-- [Schema Reference](SCHEMA.md)
-- [Harvest Notes](HARVEST.md)
-- [Codex Harness Notes](CODEX_HARNESS.md)
-- [Launcher Contract](LAUNCHER_CONTRACT.md)
+<div class="hero">
+  <div class="frame hero-inner">
+    <div>
+      <h1>PKダミーデータで<br>解析工程を試す</h1>
+      <p>合成した濃度推移から採血時点を取り出し、SDTM-like・ADPC-like・NCA・PopPK用の入力を作ります。ターミナルからも、AIエージェント経由でも、同じ処理を実行できます。</p>
+      <a class="action" href="{{ '/guide/' | relative_url }}">CLIでデモを動かす <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="run-card">
+      <div class="run-head">デモの実行例 <code>analytical_demo</code></div>
+      <dl><div><dt>入力設定</dt><dd><code>demo_set.yml</code></dd></div>
+      <div><dt>生成対象</dt><dd>5薬剤の合成データ</dd></div>
+      <div><dt>実行全体</dt><dd><strong class="warn">WARN</strong></dd></div></dl>
+      <a href="{{ '/guide/' | relative_url }}#results">薬剤ごとの判定を読む <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</div>
+<section class="frame paths">
+  <h2>目的から選ぶ</h2>
+  <div class="path-grid">
+    <a class="path" href="{{ '/guide/' | relative_url }}#ai"><strong>AIに実行を依頼する</strong><span>Codex・Claude Codeで使える依頼文と、受け取る実行記録。</span><b aria-hidden="true">→</b></a>
+    <a class="path" href="{{ '/guide/' | relative_url }}#r"><strong>Rで濃度を生成する</strong><span>mrgsolveで1薬剤を実行し、濃度CSVと設定記録を確認。</span><b aria-hidden="true">→</b></a>
+    <a class="path" href="{{ '/parameters/' | relative_url }}"><strong>薬剤別の根拠を調べる</strong><span>37薬剤の台帳から、採用値・単位・出典・保留理由を検索。</span><b aria-hidden="true">→</b></a>
+  </div>
+</section>
+<section class="frame resources">
+  <h2>仕組みと資料</h2>
+  <div class="link-list">
+    <a href="{{ '/dose-sources/' | relative_url }}">37薬剤の投与量・経路・原典を確認する <span aria-hidden="true">→</span></a>
+    <a href="{{ '/architecture/' | relative_url }}">CLI・AI・別配布Skillsの関係 <span aria-hidden="true">→</span></a>
+    <a href="{{ '/parameter-values/' | relative_url }}">パラメータの一覧表・CSV <span aria-hidden="true">→</span></a>
+    <a href="{{ '/reference/' | relative_url }}">手順書・検証記録・リリースノート <span aria-hidden="true">→</span></a>
+  </div>
+  <p class="scope">用途は解析プログラムの開発・動作確認です。臨床推論、患者の用量選択、規制提出用モデルの妥当性評価は対象外です。</p>
+</section>

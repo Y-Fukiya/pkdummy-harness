@@ -1,0 +1,100 @@
+---
+layout: page
+title: PKダミーデータの実行ガイド
+permalink: /guide/
+---
+
+# PKダミーデータの実行ガイド
+
+[CLIで動かす](#cli) · [薬剤を選ぶ](#select) · [AIに依頼する](#ai) · [実行結果を読む](#results) · [Rで濃度を生成する](#r)
+
+## 最初に用意するもの
+{: #setup}
+
+Python 3.10以上とGitを用意します。以下はmacOS・Linuxのターミナル用です。Windowsでは[PowerShellの手順](WINDOWS_POWERSHELL.md)を参照してください。
+
+```sh
+git clone https://github.com/Y-Fukiya/pkdummy-harness.git
+cd pkdummy-harness
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
+
+## CLIで5薬剤のデモを動かす
+{: #cli}
+
+[初回の環境準備](#setup)を済ませ、リポジトリのルートで次の2行を実行します。設定ファイルが対象薬剤、採血時点、出力先を指定します。このデモではPythonの解析式（`analytical_demo`）が濃度を計算します。
+
+```sh
+python3 -m tools.pk_fixture_cli doctor
+python3 -m tools.pk_fixture_cli run harness_examples/demo_set.yml
+```
+
+`doctor` は環境を点検します。任意のRパッケージが未導入でも、このPythonデモは実行できます。出力先は `outputs/demo_set_config/` です。実行済みの設定で再試行するときは、前回分を保存するか、設定のコピーで `out_dir` を変更してください。
+
+## 薬剤と投与条件を選ぶ
+{: #select}
+
+対象を絞る場合は、同梱CLIの `simulate` に薬剤名と仮想被験者数を渡します。次の例では薬剤ごとに3例の濃度CSVを生成します。
+
+```sh
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam,tizanidine \
+  --n-subjects 3 --out-dir outputs/source_dose_demo
+```
+
+投与量は各薬剤のspecの `regimen.arms.A.dose_mg` で確認できます。実行前に、どの製剤・経路・対象集団で使われた量か、原典の反復投与や併用のうちどこまでを計算するかを確認してください。[37薬剤の投与条件・出典](SOURCE_REFERENCED_DOSES.md)
+
+## AIに同じデモを依頼する
+{: #ai}
+
+ターミナルを使えるCodexまたはClaude Codeで、このリポジトリを開きます。別配布のSkillsのインストールは任意です。[初回の環境準備](#setup)を済ませたら、次の依頼文を使えます。
+
+```text
+AGENTS.mdを読み、make validateを実行してください。
+Pythonの統一CLIでdoctorを実行し、harness_examples/demo_set.ymlをrunしてください。
+薬剤別にWorkflow、Validation、Clinicalの列を示し、WARN・FAILEDの理由を
+summary.mdと各薬剤の検証レポートから説明してください。
+使ったコマンド、設定、出力先を示し、薬剤のPK値は変更しないでください。
+```
+
+`CLAUDE.md` も共通の作業ルールである `AGENTS.md` を参照します。AIが選択したコマンドと入力設定は人がターミナルでも再実行できます。[CLI・AI・Skillsの対応表](HARNESS_ARCHITECTURE.md)
+
+## 実行結果を読む
+{: #results}
+
+最初に `outputs/demo_set_config/summary.md` で対象薬剤の行を確認します。次に同じ出力先の `<薬剤名>/workflow/reports/simulation_validation.md` で、観測値・比較対象・警告理由を確認します。
+
+| 確認する場所 | 分かること |
+| --- | --- |
+| `HARNESS_STATUS.json` の `status` | 実行全体の状態と警告。デモ設定は `validation.allow_failed: true` なので、一部の数値検査が失敗しても後続処理が続きます。 |
+| `summary.md` の Workflow / Validation | 薬剤ごとの処理状態と、生成濃度から再計算した指標の検査結果。 |
+| 同じ表の Clinical / Clinical use / Dose purpose | 臨床モデルの評価状態、用途、投与設定の位置づけ。用量は計算用で、患者の用量選択には使えません。 |
+
+2026年12月2日に同梱の5薬剤設定を実行すると、終了コードは0で、全体は **WARN** でした。薬剤別の `Validation` はアルブテロールとアルプラゾラムが **OK**、アシクロビルが **WARN**、アブシキシマブとフェロジピンが **FAILED** でした。後者2剤では、1-コンパートメントモデルの終末半減期が出典値から外れました。全薬剤で採血データと解析用CSVを出力しています。
+
+アシクロビル200 mgでは、全身クリアランスとFを使ったAUC比較（F × Dose / CL）はOK、出典の半減期との比較はWARNでした。見かけのクリアランスCL/Fを使う設定ではDose / (CL/F)を使います。いずれも計算上の整合性を検査します。
+
+生成した採血データは `<薬剤名>/workflow/raw/clinical_samples.csv`、解析用CSVは `<薬剤名>/workflow/analysis_inputs/` を開きます。SDTM-likeとADPC-likeは解析工程を試すための合成データです。[詳しい出力仕様](USER_GUIDE.md)
+
+## Rで1薬剤の濃度を生成する
+{: #r}
+
+[リポジトリとPython環境](#setup)に加えて、R、Rパッケージの `yaml`・`mrgsolve`、C++コンパイラを用意します。初回はRコンソールで `install.packages(c("yaml", "mrgsolve"))` を実行します。次にターミナルで、アシクロビル200 mgを仮想被験者4例に1回経口投与する計算を行います。米国添付文書の初発性器ヘルペスに対する反復投与から、1回分を取り出した例です。[アシクロビルの投与根拠](SOURCE_REFERENCED_DOSES.md)
+
+```sh
+Rscript --vanilla tools/mrgsolve_runner.R \
+  --spec drugs/aciclovir/spec_pk1_oral.yml \
+  --out outputs/first_r/raw/sim_full.csv \
+  --n-subjects 4 --seed 20260217
+```
+
+同じフォルダの `sim_full.csv.manifest.yml` で `engine: mrgsolve`、症例数、seedを確認します。CSVでは `IPRED` が個人別予測濃度、`DV` が残差誤差を含む濃度です。生成成功と数値検査の結果は別々に記録します。
+
+```sh
+python3 -m tools.pk_fixture_cli workflow \
+  --sim-full outputs/first_r/raw/sim_full.csv --drug aciclovir \
+  --times 0,1,2,4,8,12,24 --out-dir outputs/first_r/workflow
+```
+
+この4例の実行では、RでCSVを生成し、後段のworkflowも終了コード0で採血データと解析用CSVを出力しました。数値検査は **WARN** です。AUCの幾何平均は1,347.13 ng·h/mL、F × Dose / CLの目標は1,019.37 ng·h/mLで、差は約32%でした。半減期の比較もWARNでした。比較値は `outputs/first_r/workflow/reports/simulation_validation.md` に記録されています。4例は操作確認用の設定です。反復投与はイベントの扱いが異なるため、[R runnerの反復投与手順](MRGSOLVE_RUNNER.md)を使います。個体間変動と残差誤差を順に加えて曲線を比べる例は、[同梱のR初回実習](MRGSOLVE_FIRST_RUN.ja.md)にあります。

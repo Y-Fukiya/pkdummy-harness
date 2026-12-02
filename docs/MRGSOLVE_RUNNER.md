@@ -8,9 +8,11 @@ fixture runnerです。単回投与の出力は既存の `run_workflow.py` が�
 これはモデル二重実装の比較・ワークフロースモークテスト用であり、申請用PopPK
 モデル、臨床推論、推定済みモデルの代替ではありません。
 
+リポジトリのルートでは `--drug triazolam` のように薬剤名でも選べます。`--no-iiv` は全員のCL・V・KAを典型値に固定し、`--no-residual` は観測行のDVをIPREDと一致させます。詳しくは[初めての4段階実習](MRGSOLVE_FIRST_RUN.ja.md)へ。
+
 ## 対応範囲
 
-- `oral` / `po`: `GUT -> CENT`、一次吸収、`KA`、`ALAG1`、`F1`
+- `oral` / `po` / `sublingual` / `sl`: `GUT -> CENT`、一次吸収、`KA`、`ALAG1`、`F1`
 - `iv` / `iv_bolus`: `CENT` ボーラス
 - `iv` + armの `infusion_h`、または `iv_infusion`: `CENT` 点滴
 - `iiv.eta`: YAML契約どおり対角OMEGAの分散として使用
@@ -69,8 +71,8 @@ Rscript tools/mrgsolve_runner.R \
   --seed 20260217
 ```
 
-`spec_pk1_iv.yml` の `regimen.arms.A.infusion_h: 1.0` を検出し、EX相当の投与行に
-`RATE = DOSE_MG / infusion_h` を出力します。
+`spec_pk1_iv.yml` の投与時間を検出し、投与行に
+`RATE = DOSE_MG / infusion_h` を出力します。アルブテロールの既定値は400 µgを5分かける初期負荷部分です。`AMT=0.4` mg、`RATE=4.8` mg/hとなります。全投与条件は[薬剤別投与条件](SOURCE_REFERENCED_DOSES.md)に記録しています。
 
 ## 反復投与
 
@@ -101,7 +103,7 @@ runnerをサブプロセスで呼び出してから同じDM/EX/PC、トラフ、
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50.yml
+  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 この経路では、mrgsolveの `EVID=1` 行を `raw/dosing_events.csv` に抽出し、EXとPopPKの

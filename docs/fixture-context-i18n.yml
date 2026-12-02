@@ -94,19 +94,18 @@ drugs:
         ja: 健康な志願者30例に100、200、300 mg/dayのいずれかを10日間投与したところ、濃度は用量比例を上回って上昇しました。この固定パラメータの線形計算用fixtureでは、その非線形性を再現できません。添付文書は、その原因がCYP2D6の飽和であるとは確定していません。
   montelukast:
     reasons:
-    - en: CL 30.8 mL/min, Vss 9.7 L and terminal half-life 6.7 h come from 12 healthy elderly
-        volunteers after 7 mg IV over 5 min in source_1. Oral F 0.61 comes from 10 mg in that
-        population. These inputs do not reconstruct a general healthy-young-adult model, and
-        the generated body-weight distribution does not reconstruct the elderly cohort.
-      ja: CL 30.8 mL/min、Vss 9.7 L、終末相半減期6.7 hは、source_1で健康な高齢志願者12例に7 mgを5 minかけて静脈内投与した後の値です。経口F
-        0.61は、同じ集団への10 mg投与に由来します。これらの入力値は一般的な健康若年成人モデルを再構成するものではなく、生成した体重分布も高齢者コホートを再構成するものではありません。
-    - en: The one-compartment model using the retained CL and V does not reproduce the reported
-        terminal half-life. KA, lag, IIV and residual errors are generic fixture assumptions.
+    - en: CL 30.8 mL/min, Vss 9.7 L and terminal half-life 6.7 h come from 12 healthy elderly volunteers after
+        7 mg IV over 5 min in source_1. Oral F 0.61 comes from 10 mg in that population. These inputs do not
+        reconstruct a general healthy-young-adult model, and the generated body-weight distribution does not
+        reconstruct the elderly cohort.
+      ja: CL 30.8 mL/min、Vss 9.7 L、終末相半減期6.7 hは、source_1で健康な高齢志願者12例に7 mgを5 minかけて静脈内投与した後の値です。経口F 0.61は、同じ集団への10
+        mg投与に由来します。これらの入力値は一般的な健康若年成人モデルを再構成するものではなく、生成した体重分布も高齢者コホートを再構成するものではありません。
+    - en: The one-compartment model using the retained CL and V does not reproduce the reported terminal half-life.
+        KA, lag, IIV and residual errors are generic fixture assumptions.
       ja: 保持したCLとVを用いた1-コンパートメントモデルは、報告された終末相半減期を再現しません。KA、ラグタイム、IIV、残差誤差は、計算用fixtureの汎用的な仮定です。
-    - en: The 100 mg oral arm is a computational stress test, not the source study's 10 mg
-        oral or 7 mg IV scenario. The model has not been qualified for this extrapolation
-        against independent concentration-time data.
-      ja: 100 mgの経口投与アームは計算用ストレス試験であり、出典の試験における10 mgの経口投与や7 mgの静脈内投与のシナリオではありません。この外挿に対するモデルの妥当性は、独立した濃度–時間データに照らして確認されていません。
+    - en: The selected oral dose is 10 mg, matching the source oral study dose. The elderly cohort, first-order
+        absorption and generic variability assumptions require independent concentration-time qualification.
+      ja: 経口投与量10 mgを原著の経口投与条件に合わせました。高齢者集団、一次吸収、共通の変動仮定を含むモデルの濃度推移は、独立した適格性確認が必要です。
     correction_notes:
     - en: F was corrected from 0.615, an average of elderly and young-subject estimates, to
         the elderly mean of 0.61 in source_1. With systemic CL and V, F1 was changed from
@@ -114,18 +113,17 @@ drugs:
       ja: 高齢者と若年者の推定値の平均である0.615から、source_1の高齢者の平均値0.61へFを訂正しました。全身CLとVを用いることに合わせ、F1を1.0から0.61へ変更しました。高齢者のCL、Vss、終末相半減期の値は保持しました。
   omeprazole:
     reasons:
-    - en: The selected CL of 37.44 L/h and V of 16.1 L combine a median systemic CL with a
-        mean IV Vss from source_4. These different summary statistics are not a jointly estimated
-        one-compartment parameter set.
+    - en: The selected CL of 37.44 L/h and V of 16.1 L combine a median systemic CL with a mean IV Vss from
+        source_4. These different summary statistics are not a jointly estimated one-compartment parameter
+        set.
       ja: 採用したCL 37.44 L/hとV 16.1 Lは、source_4の全身CLの中央値と静脈内投与時のVssの平均値を組み合わせています。これらは種類の異なる要約統計量であり、同時に推定された1-コンパートメントのパラメータの組ではありません。
-    - en: F1 of 0.35 and half-life of 0.75 h are midpoint fixture selections from separate
-        healthy-subject label ranges. They are not the study's median F of 39% or its IV half-life,
-        and the retained CL and V do not reproduce the selected half-life.
+    - en: F1 of 0.35 and half-life of 0.75 h are midpoint fixture selections from separate healthy-subject
+        label ranges. They are not the study's median F of 39% or its IV half-life, and the retained CL and
+        V do not reproduce the selected half-life.
       ja: F1 0.35と半減期0.75 hは、添付文書にある健康被験者の別々の範囲から、それぞれ中点を選んだ計算用fixtureの値です。これらは当該試験のFの中央値39%や静脈内投与時の半減期ではなく、保持したCLとVも採用した半減期を再現しません。
-    - en: The 100 mg computational regimen has not been qualified for extrapolation from the
-        20 mg oral buffered-solution study. KA, lag, IIV and residual errors remain generic
-        fixture assumptions.
-      ja: 100 mgの計算用投与レジメンについては、20 mgの経口緩衝液製剤の試験から外挿する妥当性が確認されていません。KA、ラグタイム、IIV、残差誤差は、引き続き計算用fixtureの汎用的な仮定です。
+    - en: The selected 20 mg oral dose follows the delayed-release label. The source_4 study used a buffered
+        solution. Formulation, KA, lag, IIV and residual errors remain model assumptions.
+      ja: 20 mg経口投与を遅延放出製剤の添付文書に基づいて選びました。source_4の試験は緩衝液を使っています。製剤、KA、ラグ時間、IIV、残差誤差はモデル上の仮定を含みます。
     correction_notes:
     - en: Systemic CL was corrected from 43.56 to 37.44 L/h using the source_4 median of 624
         mL/min and the conversion 624 * 60 / 1000.
@@ -139,15 +137,15 @@ drugs:
       ja: 肝代謝と代謝物の尿中回収を区別するよう、消失経路の記述を訂正しました。
   sildenafil:
     reasons:
-    - en: The reported Vss of 105 L is used as the one-compartment V. With systemic CL of
-        41 L/h, this approximation does not reproduce the reported terminal half-life range
-        of 3–5 h. The selected 4 h midpoint remains a check-only fixture reference.
-      ja: 報告されたVss 105 Lを1-コンパートメントのVとして使用しています。全身CL 41 L/hと組み合わせたこの近似では、報告された終末相半減期の範囲3–5
-        hを再現しません。採用した中点4 hは、引き続き計算用fixtureの検証専用の参照値です。
-    - en: KA, lag, IIV and residual errors are generic fixture assumptions. The retained 100
-        mg computational regimen has not been qualified against independent concentration-time
-        data.
-      ja: KA、ラグタイム、IIV、残差誤差は、計算用fixtureの汎用的な仮定です。保持した100 mgの計算用投与レジメンの妥当性は、独立した濃度–時間データに照らして確認されていません。
+    - en: The reported Vss of 105 L is used as the one-compartment V. With systemic CL of 41 L/h, this approximation
+        does not reproduce the reported terminal half-life range of 3–5 h. The selected 4 h midpoint remains
+        a check-only fixture reference.
+      ja: 報告されたVss 105 Lを1-コンパートメントのVとして使用しています。全身CL 41 L/hと組み合わせたこの近似では、報告された終末相半減期の範囲3–5 hを再現しません。採用した中点4
+        hは、引き続き計算用fixtureの検証専用の参照値です。
+    - en: The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1.
+        The 50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent
+        concentration-time qualification.
+      ja: systemic CLと分布容積は別の原著に由来します。50 mgは成人の添付文書に基づいて選びました。Vssの対応、KA、ラグ時間、IIV、残差誤差を含め、濃度推移の独立した適格性確認が必要です。
     correction_notes:
     - en: The earlier CL of 18.195113489698564 L/h, inferred from V and a midpoint half-life,
         was replaced with the reported systemic CL of 41 L/h in EMA source_7.
@@ -159,17 +157,15 @@ drugs:
       ja: 計算用fixtureで選んでいたF 0.44とF1 1を、報告された平均絶対経口バイオアベイラビリティ0.41へ変更しました。
   triazolam:
     reasons:
-    - en: The apparent one-compartment volume is derived from oral CL/F and the selected 3.5
-        h midpoint of the label half-life range, rather than independently observed. Agreement
-        of ln(2)*V/CL with this half-life is circular and does not independently validate
-        the model.
+    - en: The apparent one-compartment volume is derived from oral CL/F and the selected 3.5 h midpoint of
+        the label half-life range, rather than independently observed. Agreement of ln(2)*V/CL with this half-life
+        is circular and does not independently validate the model.
       ja: 見かけの1-コンパートメント容積は、独立して観測された値ではなく、経口CL/Fと、添付文書の半減期範囲から選んだ中点3.5 hを用いて導出しています。ln(2)*V/CLとこの半減期が一致しても、それは循環的な一致であり、モデルの妥当性を独立に検証するものではありません。
-    - en: The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men
-        (source_3), whereas the selected half-life comes from a separate label range (source_1).
-        These inputs are not a jointly estimated parameter set, and the 100 mg computational
-        fixture has not been qualified against independent concentration-time data.
-      ja: 採用した経口CL/Fは健康な若年男性54例を対象とした単一の0.5 mg投与試験（source_3）に由来する一方、採用した半減期は別の添付文書の範囲（source_1）に由来します。これらの入力値は同時に推定されたパラメータの組ではなく、100
-        mgの計算用fixtureの妥当性も、独立した濃度–時間データに照らして確認されていません。
+    - en: The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men (source_3), whereas
+        the selected half-life comes from a separate label range (source_1). These inputs are not a jointly
+        estimated parameter set. The selected 0.25 mg single dose follows the adult label. Independent concentration-time
+        qualification remains pending.
+      ja: CL/Fは健常若年男性54例の0.5 mg単回試験、半減期は別の添付文書の範囲に由来します。同時推定した組ではありません。投与量0.25 mgは成人の添付文書に基づいて選びました。濃度推移の独立した適格性確認は未実施です。
     correction_notes:
     - en: DailyMed source_4 section 12.3 distinguishes CYP3A-mediated metabolism and glucuronide
         formation from the subsequent urinary excretion of metabolites. Urinary recovery does
