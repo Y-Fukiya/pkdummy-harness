@@ -19,6 +19,27 @@ regimen:
     A:
       n: 100
       dose_mg: 0.03
+  dose_reference:
+    status: source_checked
+    route: sublingual
+    source_dose: 30
+    source_unit: ug
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147
+    source_locator: §1 Indications and Usage; §2.1 Important Administration Instructions; §2.2 Dosage Information,
+      first paragraph
+    source_context: Adults in a certified medically supervised setting receive a 30 ug sublingual tablet
+      as needed.
+    selection_reason: Use one sublingual tablet. GI oral absorption is a different route.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: DSUVIA (sufentanil) sublingual tablet, CII
+    source_quote: The recommended dosage of DSUVIA is 30 mcg sublingually as needed
+    source_population: Adults in a certified medically supervised healthcare setting with acute pain severe
+      enough to require an opioid and inadequate alternative treatments
+    context_ja: 医療従事者が舌下錠1錠30 µgを1回投与する条件。追加は1時間以上空ける。1時間は再投与間隔で、モデルの吸収時間を定める値ではない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -36,10 +57,9 @@ model:
     ALAG1: 0.5
   notes:
   - 'Sublingual route approximation: this fixture uses a first-order extravascular depot; it must not be interpreted as a validated GI oral or sublingual absorption model.'
-  - Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - 'Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09
