@@ -25,6 +25,8 @@ qualified_fixture limits use to a synthetic workflow with explicit sources and a
 
 ## Findings by drug
 
+<a id="drug-moclobemide"></a>
+
 ### moclobemide — qualified_fixture
 
 Initial IV CL, Vss and half-life, and initial oral F, matched the primary abstract. A single parameter set cannot generalize across repeat-dose-dependent kinetics.
@@ -39,6 +41,8 @@ Initial IV CL, Vss and half-life, and initial oral F, matched the primary abstra
 **Sources**
 - [retrieved](https://pubmed.ncbi.nlm.nih.gov/3665338/) — A challenge blocked ordinary PubMed HTML. NCBI efetch XML supplied the same PMID’s abstract. The full text was unavailable.
 - P2: spec.meta.sources omitted the adopted source_5 and retained an older PK summary. Align the metadata sources and summary with canonical provenance.
+
+<a id="drug-montelukast"></a>
 
 ### montelukast — qualified_fixture
 
@@ -56,6 +60,8 @@ Stored CL, Vss and half-life came from 7 mg IV in healthy older adults. F=.615 a
 - P2: The abstract does not establish the F provenance claim of “10 mg orally after 7 days.” Record repeat-dose PK in younger subjects and the older-adult F comparison as distinct study conditions.
 - P2: The one-compartment oral 100 mg scenario differs from the cited oral 10 mg/IV 7 mg study. Clinical validity at 100 mg remained unverified.
 
+<a id="drug-motavizumab_medi_524"></a>
+
 ### motavizumab_medi_524 — qualified_fixture
 
 Primary full text and Table 2 were retrieved. Midpoints across adult IV dose groups for the parent antibody motavizumab were selected. These do not give pediatric RSV prophylaxis parameters.
@@ -70,6 +76,8 @@ Primary full text and Table 2 were retrieved. Midpoints across adult IV dose gro
 **Sources**
 - [retrieved](https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/) — The web view required a challenge. The team retrieved 159038 bytes of PMC HTML with curl and checked Methods, Results and Table 2.
 - P2: The study compared investigational antibodies in 31 healthy adults, 15 receiving the parent. It provides no fixed 100 mg, pediatric or IM parameter set. Require metadata for the antibody, adult population, single IV route and dose group.
+
+<a id="drug-motavizumab_yte"></a>
 
 ### motavizumab_yte — hold
 
@@ -86,6 +94,8 @@ The original full text distinguishes the Fc variant from the parent. The documen
 - [retrieved](https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/) — Full PMC text retrieved with curl. Of 31 healthy adults, 16 received YTE and 15 received the parent at 0.3, 3, 15 or 30 mg/kg in a single IV dose.
 - P1: The exact CL midpoint 55.5 differs from the adopted 55. Repair calculation provenance and assess downstream CL, V and AUC.
 - P2: Half-life was used to derive V despite the statement that t_half did not calibrate CL/V. Distinguish calibration inputs from independent validation targets.
+
+<a id="drug-omeprazole"></a>
 
 ### omeprazole — hold
 
@@ -104,6 +114,8 @@ The primary abstract gives CL of 624 mL/min. The stored conversion of 43.56 L/h 
 - P1: The CL conversion disagrees with its raw input and formula, affecting theta and AUC. Trace and correct the origin of 43.56.
 - P1: Applying F of 30–40% to 100 mg ignores the label’s nonlinearity above 40 mg. Dose-matched inputs are required for clinical concentration or AUC predictions.
 
+<a id="drug-raltegravir"></a>
+
 ### raltegravir — hold
 
 Two-compartment PopPK Table 2 supported CL/F of 60.2. F=1 was a relative scale but was used to generate systemic values. V combined this CL/F with half-life from another study.
@@ -120,6 +132,8 @@ Two-compartment PopPK Table 2 supported CL/F of 60.2. F=1 was a relative scale b
 - [retrieved](https://pmc.ncbi.nlm.nih.gov/articles/PMC3165315/) — A challenge blocked the web view. Full PMC HTML retrieved with curl allowed direct review of Methods, Results and tables.
 - P1: Systemic values derived by interpreting relative F=1 as absolute F lacked support. Hold these values and record absolute F separately from model-relative F.
 - P2: Geometric mean half-life was labelled arithmetic_mean and the CL quotation referred to a different value. Correct the statistic, locator and quotation.
+
+<a id="drug-sildenafil"></a>
 
 ### sildenafil — hold
 
@@ -142,6 +156,8 @@ The evidence did not support treating V=105 L as V/F or storing 44% in place of 
 - P1: Stored .44 had no provenance as a replacement for the source mean F=.41. Preserve the distinction between mean and range midpoint.
 - P2: source_3 was labelled FDA clinical review and given an untraceable exact_quote. Correct the document type to label and provide the precise locator.
 
+<a id="drug-sufentanil"></a>
+
 ### sufentanil — qualified_fixture
 
 The fixture correctly identified 30 mcg sublingually. The DSUVIA label supported CL/F 108 L/h, half-life 13.4 h, F 53% and AUC0-inf .278 ng·h/mL.
@@ -157,6 +173,8 @@ The fixture correctly identified 30 mcg sublingually. The DSUVIA label supported
 - [retrieved](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147) — Full DailyMed label, revised December 2025, section 12.3.
 - P2: targets.auc uses the label value, while downstream notes describe a nonindependent dose/CL calculation. Reconcile the narrative with the source record.
 - P2: spec_pk1_oral and the template name refer to a generic extravascular model. The actual route is sublingual, and DSUVIA-specific KA/ALAG were unverified. Preserve the route in outputs and label the absorption assumptions.
+
+<a id="drug-tefibazumab"></a>
 
 ### tefibazumab — hold
 
@@ -174,6 +192,8 @@ The values match the primary summary for 8 patients with ESRD on hemodialysis, r
 - P1: The source enrolled patients receiving hemodialysis for ESRD. The target specified adult_healthy. Commentary on similarity to another healthy group does not prove identical conditions. Correct the population and obtain a complete healthy-adult parameter set if needed.
 - P2: The fixed 100 mg dose differs from the source’s 10 or 20 mg/kg infused over 30 minutes. It cannot represent generic antibody dosing. Record the investigational product, study population, dose and infusion duration.
 
+<a id="drug-tizanidine"></a>
+
 ### tizanidine — qualified_fixture
 
 The label supported Vss, F and half-life. The 46.5795 L/h CL combined IV Vss and an oral half-life. Its use as clinical clearance remained unverified.
@@ -189,6 +209,8 @@ The label supported Vss, F and half-life. The 46.5795 L/h CL combined IV Vss and
 - [retrieved](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=043d9e51-bfa2-4add-9058-5ece332f7e99) — Full DailyMed label updated May 5, 2025 and revised December 2020.
 - P2: Clearances derived from Vss and half-life reproduce that half-life by construction. Mark CL as fixture_derived and keep it separate from clinical estimation.
 - P2: A 100 mg dose exceeds the label’s tested 1–20 mg linearity range. Mark it as unverified and exclude clinical use.
+
+<a id="drug-triazolam"></a>
 
 ### triazolam — qualified_fixture
 
@@ -207,6 +229,8 @@ The primary study supported CL/F of 31.56 L/h and a separate primary abstract su
 - [retrieved](https://pubmed.ncbi.nlm.nih.gov/7593708/) — The additional primary abstract was retrieved via NCBI efetch XML.
 - P2: The 44% F had no source mapping, and systemic values multiplied by F from a different study. Review the additional primary source and limit cross-study systemic conversion.
 - P2: The fixture’s 100 mg is 200 times the clearance study’s 0.5 mg. Keep this as a synthetic test condition pending correction of the clinical dose context.
+
+<a id="drug-verapamil"></a>
 
 ### verapamil — qualified_fixture
 
