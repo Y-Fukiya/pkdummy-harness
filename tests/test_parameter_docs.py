@@ -17,6 +17,20 @@ def test_public_table_and_downloads_use_corrected_execution_parameters(tmp_path)
     table_rows = (tmp_path / "PARAMETERS.md").read_text(encoding="utf-8").splitlines()
     apixaban = next(line for line in table_rows if line.startswith("| apixaban |"))
     assert [float(value.strip()) for value in apixaban.split("|")[3:7]] == [3.3, 21, 1.2, 0.5]
+    english_page = (tmp_path / "en/PARAMETERS.md").read_text(encoding="utf-8")
+    assert "permalink: /en/parameter-values/" in english_page
+    assert "lang_pair: /parameter-values/" in english_page
+    assert "lang_pair: /en/parameter-values/" in table_rows
+    japanese_values = [line.split("|")[1:10] for line in table_rows if line.startswith("| ")][2:]
+    english_values = [line.split("|")[1:10] for line in english_page.splitlines() if line.startswith("| ")][2:]
+    assert len(english_values) == 37
+    assert english_values == japanese_values
+    japanese_inventory = (tmp_path / "parameters/PARAMETER_PROVENANCE.md").read_text(encoding="utf-8")
+    english_inventory = (tmp_path / "en/parameters/PARAMETER_PROVENANCE.md").read_text(encoding="utf-8")
+    assert "## Parameter-level checks" in english_inventory
+    assert [row for row in english_inventory.splitlines() if row.startswith("|")] == [
+        row for row in japanese_inventory.splitlines() if row.startswith("|")
+    ]
     assert "臨床モデルとしては未承認" in "\n".join(table_rows)
     assert (tmp_path / "parameters/PARAMETER_PROVENANCE.md").read_text(encoding="utf-8").startswith("---\nlayout: page\n")
     assert not (tmp_path / "parameters/PARAMETER_PROVENANCE.yml").exists()

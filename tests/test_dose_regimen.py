@@ -52,7 +52,19 @@ def test_published_csv_distinguishes_duration_evidence_and_matches_its_checksum(
     assert rows["mexiletine"]["infusion_duration_basis"] == "not_applicable"
     digest = hashlib.sha256(data.encode("utf-8")).hexdigest()
     assert outputs[directory / "DOSE_CITATIONS.csv.sha256"] == f"{digest}  DOSE_CITATIONS.csv\n"
-    assert digest in outputs[Path("docs/SOURCE_REFERENCED_DOSES.md")]
+    japanese = outputs[Path("docs/SOURCE_REFERENCED_DOSES.md")]
+    english = outputs[Path("docs/en/dose-sources.md")]
+    for page in (japanese, english):
+        assert digest in page
+        assert page.count("\n### ") == len(rows)
+        for drug, row in rows.items():
+            section = page.split(f"\n### {drug} · ", 1)[1].split("\n### ", 1)[0]
+            assert section.startswith(f"{float(row['dose_per_event_mg']):g} mg")
+            assert f"> {row['source_quote']}\n" in section
+            assert row["source_url"] in section
+            assert row["source_locator"] in section
+    assert "lang_pair: /en/dose-sources/" in japanese
+    assert "lang_pair: /dose-sources/" in english
 
 
 @pytest.mark.parametrize(
