@@ -1,5 +1,5 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
   id: buprenorphine_dose0.3mg_iv_single
   route: iv
@@ -9,7 +9,7 @@ scenario:
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
