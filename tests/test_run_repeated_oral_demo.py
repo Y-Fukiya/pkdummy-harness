@@ -3,12 +3,13 @@ from __future__ import annotations
 import csv
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 import yaml
 
-from tools.run_repeated_oral_demo import run_repeated_oral_demo
+from tools.run_repeated_oral_demo import _mrgsolve_output_to_repeated_fixture, run_repeated_oral_demo
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,25 @@ def has_mrgsolve() -> bool:
         check=False,
     )
     return completed.returncode == 0
+
+
+def test_mrgsolve_event_conversion_uses_each_events_start_and_rate(tmp_path):
+    sim_csv = tmp_path / "sim.csv"
+    sim_csv.write_text(
+        "ID,time,EVID,AMT,RATE,DV,IPRED,USUBJID\n"
+        "1,2,1,125,250,,,source-001\n"
+        "1,4,1,125,0,,,source-001\n",
+        encoding="utf-8",
+    )
+    dosing_csv = tmp_path / "doses.csv"
+    _mrgsolve_output_to_repeated_fixture(
+        sim_csv=sim_csv, dosing_csv=dosing_csv, spec={"regimen": {"route": "iv"}},
+        study_id="test", study_start=datetime.fromisoformat("2026-12-31T21:45:00"),
+    )
+    infusion, bolus = read_csv(dosing_csv)
+    assert float(infusion["EXINFH"]) == 0.5
+    assert (infusion["EXSTDTC"], infusion["EXENDTC"]) == ("2026-12-31T23:45:00", "2027-01-01T00:15:00")
+    assert bolus["EXSTDTC"] == bolus["EXENDTC"] == "2027-01-01T01:45:00"
 
 
 def test_run_repeated_oral_demo_creates_expected_workflow_shapes(tmp_path: Path) -> None:

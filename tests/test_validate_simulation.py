@@ -6,10 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tools.validate_simulation import (
     SimulationTolerances,
+    _target_observed,
     compute_subject_metrics,
     render_markdown,
     validate_simulation,
@@ -102,7 +104,8 @@ def test_validate_simulation_compares_targets_and_pk_yaml(tmp_path: Path) -> Non
     write_yaml(
         pk_yml,
         {
-            "pk_parsed": {"half_life_h": 1.0},
+            "route_inferred": "iv",
+            "pk_parsed": {"half_life_h": 1.0, "clearance_basis": "systemic"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": 100.0 * 1000.0 / expected_auc,
                 "V_abs_L_at_70kg": 1.0,
@@ -144,7 +147,8 @@ def test_validate_simulation_uses_input_concentration_unit_for_cl_implied_auc(tm
     write_yaml(
         pk_yml,
         {
-            "pk_parsed": {"half_life_h": 1.0},
+            "route_inferred": "iv",
+            "pk_parsed": {"half_life_h": 1.0, "clearance_basis": "systemic"},
             "derived": {
                 "CL_abs_L_per_h_at_70kg": 100.0 / expected_auc,
                 "V_abs_L_at_70kg": 1.0,
@@ -274,3 +278,43 @@ def test_validate_simulation_cli_writes_markdown_report(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stdout
     assert "Simulation validation: OK" in completed.stdout
     assert "AUC0-inf" in report_md.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("route,basis,auc_basis,stored_f,target_f,expected_factor", [
+    ("oral", "systemic", "f_dose_over_cl", 0.5, 0.5, 0.5),
+    ("oral", "systemic", "f_dose_over_cl", None, 0.5, 0.5),
+    ("iv", "systemic", "dose_over_cl", 0.5, None, 1.0),
+    ("sl", "apparent", "literature_reported", 0.5, None, 1.0),
+    ("po", "systemic", "literature_reported", 0.4, None, 0.4),
+    ("po", "apparent", "dose_over_cl", 0.5, None, 1.0),
+    ("po", None, "dose_over_cl", 0.5, None, None),
+    ("oral", "systemic", "f_dose_over_cl", None, None, None),
+    ("oral", "systemic", "f_dose_over_cl", 0.4, 0.5, None),
+    ("iv", "systemic", "f_dose_over_cl", 0.5, 0.5, None),
+])
+def test_cl_implied_auc_respects_clearance_basis_and_fraction(
+    tmp_path, route, basis, auc_basis, stored_f, target_f, expected_factor,
+):
+    sim = tmp_path / "sim.csv"
+    pk = tmp_path / "pk.yml"
+    targets = tmp_path / "targets.yml"
+    write_sim_csv(sim)
+    write_yaml(pk, {"pk_parsed": {"clearance_basis": basis, "bioavailability_frac": stored_f},
+                    "derived": {"CL_abs_L_per_h_at_70kg": 20}})
+    write_yaml(targets, {"scenario": {"route": route, "dose": {"value": 2, "unit": "mg"}},
+                         "targets": {"auc": {"basis": auc_basis, "value": 123,
+                                             "bioavailability_frac": target_f}}})
+    result = validate_simulation(sim, pk, targets)
+    # The reported target and the independent recalculation remain separate checks.
+    assert next(c.expected for c in result.comparisons if c.label == "targets.auc") == 123
+    calculated = [c.expected for c in result.comparisons if c.label.startswith("derived.CL_abs")]
+    if expected_factor is None:
+        assert calculated == []
+        assert any("implied AUC skipped" in w for w in result.warnings)
+    else:
+        assert calculated == [expected_factor * 2 / 20 * 1000]
+
+
+def test_reported_mean_auc_uses_arithmetic_mean():
+    summary = {"auc0_inf_mean": 5, "auc0_inf_geomean": 4}
+    assert _target_observed(summary, "auc", {"summary": "mean"}) == 5

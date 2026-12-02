@@ -18,7 +18,7 @@ def rows(path):
 
 def generated(tmp_path):
     clinical = tmp_path / "clinical.csv"
-    write_clinical_samples(clinical)
+    write_clinical_samples(clinical, dose_mg="5")
     sdtm = make_sdtm_like_domains(clinical_samples_csv=clinical, spec_yml=ROOT / "drugs/felodipine/spec_pk1_oral.yml", out_dir=tmp_path / "sdtm")
     return sdtm
 
@@ -27,7 +27,7 @@ def test_canonical_hold_and_dose_purpose_reach_ex_adpc_and_manifests(tmp_path):
     sdtm = generated(tmp_path)
     ex = rows(sdtm.files["EX"])
     assert ex[0].get("CLINICAL_ASSESSMENT") == "clinical_hold"
-    assert ex[0]["DOSE_PURPOSE"] == "computational_stress_test"
+    assert ex[0]["DOSE_PURPOSE"] == "source_referenced_simulation"
     analysis = make_analysis_inputs(sdtm_like_dir=sdtm.out_dir, out_dir=tmp_path / "analysis")
     for key in ("ADPC", "NCA_INPUT", "POPPK_INPUT"):
         assert all(row["CLINICAL_ASSESSMENT"] == "clinical_hold" and row["CLINICAL_USE"] == "not_approved" for row in rows(analysis.files[key]))

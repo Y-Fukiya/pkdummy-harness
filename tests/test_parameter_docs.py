@@ -32,10 +32,10 @@ def test_governance_downloads_expose_actual_doses_and_selection_rules(tmp_path):
         rows = {row["drug"]: row for row in csv.DictReader(handle)}
     assert len(rows) == 37
     assert {row["clinical_assessment"] for row in rows.values()} == {"not_assessed", "clinical_hold"}
-    assert all(row["dose_purpose"] == "computational_stress_test" and row["clinical_dose_verified"] == "False" for row in rows.values())
+    assert all(row["dose_purpose"] == "source_referenced_simulation" and row["clinical_dose_verified"] == "False" for row in rows.values())
     assert sum(row["hold_candidate"] == "True" for row in rows.values()) == 10
     assert rows["felodipine"]["clinical_assessment"] == "clinical_hold"
-    assert '"dose_mg": 100' in rows["ethinylestradiol"]["execution_arms"]
+    assert '"dose_mg": 0.02' in rows["ethinylestradiol"]["execution_arms"]
     with (tmp_path / "parameters/PARAMETER_SELECTIONS.csv").open(encoding="utf-8", newline="") as handle:
         selections = {(row["drug"], row["parameter"]): row for row in csv.DictReader(handle)}
     assert selections["alprazolam", "CL_abs_L_per_h_at_70kg"]["rule"] == "upper_bound"

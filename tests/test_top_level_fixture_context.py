@@ -61,7 +61,7 @@ def test_demo_top_level_preserves_mixed_drug_contexts(tmp_path: Path) -> None:
     status = json.loads(result.files["status_json"].read_text(encoding="utf-8"))
     assert status.get("fixture_contexts") == contexts
     summary = result.files["summary_md"].read_text(encoding="utf-8")
-    for value in ("Clinical", "Dose purpose", "clinical_hold", "not_assessed", "not_approved", "computational_stress_test"):
+    for value in ("Clinical", "Dose purpose", "clinical_hold", "not_assessed", "not_approved", "source_referenced_simulation"):
         assert value in summary
 
 
@@ -119,7 +119,7 @@ def test_repeated_summary_and_wrapper_preserve_child_context(tmp_path: Path) -> 
     row = read_csv(result.files["summary_csv"])[0]
     assert {key: row[key] for key in context_columns(child_context)} == context_columns(child_context)
     summary = result.files["summary_md"].read_text(encoding="utf-8")
-    for value in ("clinical_hold", "not_approved", "computational_stress_test"):
+    for value in ("clinical_hold", "not_approved", "source_referenced_simulation"):
         assert value in summary
 
 
