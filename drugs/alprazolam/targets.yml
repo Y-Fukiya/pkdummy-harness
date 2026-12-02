@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: alprazolam_dose100mg_po_single
+  id: alprazolam_dose1mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 1
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 15873.015873015873
+    value: 158.73015873015873
     unit: ng*h/mL
     summary: geometric_mean
     variability:

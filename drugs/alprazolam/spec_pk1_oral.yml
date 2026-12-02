@@ -18,7 +18,26 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 1
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 1
+    source_unit: mg
+    source_url: https://link.springer.com/article/10.1007/BF00431449
+    source_locator: Abstract, first and final sentences (Psychopharmacology 84, 452–456, 1984)
+    source_context: Six fasting men aged 20 to 32 received a 1 mg oral tablet and a 1 mg IV dose in a crossover
+      study.
+    selection_reason: Use the study oral tablet dose.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Pharmacokinetics and pharmacodynamics of alprazolam after oral and IV administration
+    source_quote: IV and oral alprazolam are very similar after a 1.0-mg dose.
+    source_population: Six fasting male subjects aged 20–32 years in a crossover study.
+    context_ja: ヒトPK原著。経口錠と静注を比較したクロスオーバー試験の経口期1 mgを採用。承認開始用量を示す引用ではない。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 75.0
   dt_h: 0.5
@@ -35,7 +54,7 @@ model:
     F1: 1.0
     ALAG1: 0.5
   notes:
-  - Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.
+  - 'Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.'
   - 'Demo theta policy: CL and V are the independent simulation parameters for this
     1-compartment fixture. t_half is checked downstream and is not used to recalibrate
     theta.'
