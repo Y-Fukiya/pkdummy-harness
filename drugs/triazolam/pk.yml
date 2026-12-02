@@ -149,11 +149,10 @@ simulation_validity:
     description was corrected to distinguish hepatic metabolism from urinary recovery
     of metabolites.
   reasons:
-  - The apparent one-compartment volume is derived from oral CL/F and the selected
-    3.5 h midpoint of the label half-life range, rather than independently observed.
-    Agreement of ln(2)*V/CL with this half-life is circular and does not independently
-    validate the model.
-  - The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men
-    (source_3), whereas the selected half-life comes from a separate label range (source_1).
-    These inputs are not a jointly estimated parameter set, and the 100 mg computational
-    fixture has not been qualified against independent concentration-time data.
+  - The apparent one-compartment volume is derived from oral CL/F and the selected 3.5 h midpoint of the
+    label half-life range, rather than independently observed. Agreement of ln(2)*V/CL with this half-life
+    is circular and does not independently validate the model.
+  - The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men (source_3), whereas
+    the selected half-life comes from a separate label range (source_1). These inputs are not a jointly
+    estimated parameter set. The selected 0.25 mg single dose follows the adult label. Independent concentration-time
+    qualification remains pending.

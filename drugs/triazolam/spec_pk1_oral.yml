@@ -18,7 +18,26 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 0.25
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 0.25
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf
+    source_locator: §2.1 Dosing Information; §2.2 Use in Geriatric Patients
+    source_context: The usual adult tablet dose is 0.25 mg before bedtime. Geriatric adults
+      start at 0.125 mg. In some adults, including those with low body weight, 0.125 mg may be sufficient.
+    selection_reason: Use one 0.25 mg adult administration.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Triazolam tablet
+    source_quote: The recommended dosage is 0.25 mg once daily before bedtime.
+    source_population: Non-geriatric adults receiving short-term treatment for insomnia
+    context_ja: 米国ラベルの通常成人の就寝前1回量。高齢者の開始量は0.125 mgで、低体重などでは成人でも0.125 mgで足りる場合がある。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -36,9 +55,8 @@ model:
     ALAG1: 0.5
   notes:
   - 'Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.'
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
   - DailyMed source_4 section12.3 distinguishes CYP3A-mediated metabolism and glucuronide
     formation from the subsequent urinary excretion of metabolites. Urinary recovery
     does not mean renal clearance of unchanged triazolam.
