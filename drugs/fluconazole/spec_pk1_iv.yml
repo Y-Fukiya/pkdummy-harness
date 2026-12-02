@@ -18,8 +18,28 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 200.0
+      dose_mg: 200
       infusion_h: 1.0
+  dose_reference:
+    status: source_checked
+    route: iv_infusion
+    source_dose: 200
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cd24a261-9c15-42b4-8040-89d2dbda174e
+    source_locator: DOSAGE AND ADMINISTRATION, Dosage and Administration in Adults, Multiple Dose, Oropharyngeal
+      candidiasis and Esophageal candidiasis; Administration
+    source_context: Adult IV regimens include 200 mg. The maximum stated infusion rate is approximately
+      200 mg/hour.
+    selection_reason: Use a 200 mg dose at the stated maximum rate, giving a one-hour input.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 1.0
+    citation_version: 1
+    source_title: Fluconazole in Sodium Chloride Injection, USP
+    source_quote: 200 mg on the first day, followed by 100 mg once daily.
+    source_population: Adults with oropharyngeal or esophageal candidiasis
+    context_ja: 初日200 mgの静注のみを計算。1時間はラベルの速度上限約200 mg/hから200 mg÷200 mg/hで選んだ入力時間。後続の100 mg反復投与を含まない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -33,9 +53,8 @@ model:
     CL: 0.966
     V: 41.80930228496216
   notes:
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09
