@@ -24,9 +24,28 @@ DURATION_BASIS = {
 }
 
 
+ENGLISH_KINDS = {
+    "US_label_regimen": "Dosing regimen in US prescribing information",
+    "label_PK_study": "PK study described in the product label",
+    "human_PK_study": "Published human PK study",
+    "product_component": "Amount of one component of a combination tablet",
+}
+ENGLISH_ROUTES = {
+    "oral": "oral dosing", "sublingual": "sublingual dosing",
+    "iv_bolus": "an IV bolus", "iv_infusion": "an IV infusion",
+}
+ENGLISH_DURATION_BASIS = {
+    "reported_duration": "Duration reported in the source",
+    "selected_label_minimum": "Minimum administration time specified in the label",
+    "derived_from_rate_limit": "Calculated from the label’s upper infusion-rate limit",
+}
+
+
 def projections(root: Path) -> dict[Path, str]:
     records = []
     sections = []
+    english_sections = []
+    english_notes = yaml.safe_load((root / "docs/_data/dose_notes_en.yml").read_text(encoding="utf-8"))
     for spec_path in sorted((root / "drugs").glob("*/spec_pk1_*.yml")):
         spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
         regimen = spec["regimen"]
@@ -68,9 +87,26 @@ def projections(root: Path) -> dict[Path, str]:
                 f"出典集団　{ref['source_population']}", "",
                 f"[{title}](<{ref['source_url']}>) — {ref['source_locator']}", "",
             ])
+            english_route = ENGLISH_ROUTES[ref["route"]]
+            if minutes:
+                english_route += f" over {minutes:g} minutes ({ENGLISH_DURATION_BASIS[basis].lower()})"
+            context = ref["source_context"]
+            if slug in english_notes:
+                context += " " + english_notes[slug]
+            english_sections.extend([
+                f"### {slug} · {amount:g} mg per administration", "",
+                f"{ENGLISH_KINDS[ref['evidence_kind']]}. The source gives **{conversion}**. The model uses {english_route}.", "",
+                f"> {ref['source_quote']}", "",
+                context, "",
+                f"**Source population** · {ref['source_population']}", "",
+                f"[{title}](<{ref['source_url']}>) — {ref['source_locator']}", "",
+            ])
     if not records:
         raise ValueError("No versioned dose citations found")
     drug_count = len({row["drug"] for row in records})
+    unknown = english_notes.keys() - {row["drug"] for row in records}
+    if unknown:
+        raise ValueError(f"English dose notes refer to unknown drugs: {sorted(unknown)}")
     weight_count = len({row["drug"] for row in records if row["reference_weight_kg"] is not None})
     csv_out = StringIO(newline="")
     writer = csv.DictWriter(csv_out, fieldnames=list(records[0]), lineterminator="\n")
@@ -79,7 +115,7 @@ def projections(root: Path) -> dict[Path, str]:
     csv_text = csv_out.getvalue()
     digest = hashlib.sha256(csv_text.encode("utf-8")).hexdigest()
     page = [
-        "---", "layout: page", f"title: {drug_count}薬剤の投与量と原典", "permalink: /dose-sources/", "---", "",
+        "---", "layout: page", f"title: {drug_count}薬剤の投与量と原典", "permalink: /dose-sources/", "lang: ja", "lang_pair: /en/dose-sources/", "---", "",
         f"# {drug_count}薬剤の投与量と原典", "",
         "各薬剤の見出しに、PythonとRが使う**1投与イベント当たりの量（mg）**を示しました。製品・適応・集団が同じ条件かを、短い原文引用と該当箇所から確認できます。", "",
         '<a href="{{ \'/parameters/DOSE_CITATIONS.csv\' | relative_url }}">薬剤別の投与量・換算・引用をCSVで開く</a> · [新旧の比較と検証範囲](DOSE_REGIMEN_REVIEW.md) · [実行ガイド](RUN_GUIDE.md)', "",
@@ -96,9 +132,39 @@ def projections(root: Path) -> dict[Path, str]:
         "## 薬剤別の引用", "",
         *sections,
     ]
+    english_page = [
+        "---", "layout: page", f"title: Dose sources for {drug_count} drugs", "permalink: /en/dose-sources/",
+        "lang: en", "lang_pair: /dose-sources/", "---", "",
+        f"# Dose sources for {drug_count} drugs", "",
+        "Each heading gives the **dose per administration in mg** used by both the Python and R simulations. "
+        "Use the quotation and section or table reference to check the product, indication and population.", "",
+        '<a href="{{ \'/parameters/DOSE_CITATIONS.csv\' | relative_url }}">Download the dose, conversion and source table (CSV)</a> · '
+        '<a href="{{ \'/en/dose-review/\' | relative_url }}">Dose changes and verification</a> · '
+        '<a href="{{ \'/en/guide/\' | relative_url }}">Run guide</a>', "",
+        f"The CSV has SHA-256 `{digest}`. Save the "
+        '<a href="{{ \'/parameters/DOSE_CITATIONS.csv.sha256\' | relative_url }}">checksum file</a> beside the CSV '
+        "and run `shasum -a 256 -c DOSE_CITATIONS.csv.sha256` to verify the download.", "",
+        "## Reading the entries", "",
+        "For US product labels, each entry identifies a particular indication and stage of treatment. "
+        "For human studies, it identifies the cohort and route. For a combination product, the input covers "
+        "the named component only. When a single dose is taken from a repeated regimen, later doses and "
+        "steady-state exposure are outside the simulation.", "",
+        f"For {weight_count} weight-based doses, the amount is converted using the specified reference weight. "
+        "The simulation fixes subject weight to the same value. The source cohort and the synthetic population "
+        "are recorded separately. Actual disease state, food conditions, organ function and formulation "
+        "properties may differ from the simulation.", "",
+        "The CSV column `evidence_kind` identifies the source of the dose. `infusion_duration_basis` "
+        "explains how the IV input time was selected. The shared CSV retains the Japanese context in "
+        "`context_ja`. English explanations appear beside each original quotation below.", "",
+        "| infusion_duration_basis | Interpretation |", "| --- | --- |",
+        *(f"| `{code}` | {label} |" for code, label in ENGLISH_DURATION_BASIS.items()),
+        "| `not_applicable` | This route has no infusion duration. |", "",
+        "## Drug-specific sources", "", *english_sections,
+    ]
     return {Path("docs/parameters/DOSE_CITATIONS.csv"): csv_text,
             Path("docs/parameters/DOSE_CITATIONS.csv.sha256"): f"{digest}  DOSE_CITATIONS.csv\n",
-            Path("docs/SOURCE_REFERENCED_DOSES.md"): "\n".join(page)}
+            Path("docs/SOURCE_REFERENCED_DOSES.md"): "\n".join(page),
+            Path("docs/en/dose-sources.md"): "\n".join(english_page)}
 
 
 def main() -> None:
@@ -113,6 +179,7 @@ def main() -> None:
             if not dest.is_file() or dest.read_bytes() != data:
                 raise SystemExit(f"{relative} differs from the registered dose citations")
         else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
 
 

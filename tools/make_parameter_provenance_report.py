@@ -596,38 +596,60 @@ def _markdown_escape(value: Any) -> str:
     return _text(value).replace("|", "\\|")
 
 
-def _write_markdown(path: Path, parameter_rows: list[dict[str, str]], source_rows: list[dict[str, str]], summary_rows: list[dict[str, str]]) -> None:
-    lines = [
-        "# PK fixture parameter provenance inventory",
-        "",
-        "この一覧は `drugs/*/pk.yml`、`targets.yml`、`spec_pk1_*.yml` を読み取り、値の由来を確認するための監査用出力です。ソースURLが存在することだけでは、URL内のどの記載が特定の値に対応するかを証明しません。`reference_status` を必ず確認してください。",
-        "",
-        "全投与設定は計算用ストレス試験です。CSVのclinical_assessmentは臨床モデル評価、hold_candidateは半減期の自動候補で、どちらも出典照合済み表示とは別です。execution_armsは実行specの投与量で、常用量の案内ではありません。",
-        "",
-        "## 読み方",
-        "",
-        "- `value_level_metadata`: `pk.yml.value_provenance` に解決済みsource_idがあり、source_review_status=checked。",
-        "- `value_level_metadata_needs_source_mapping`: value_provenanceはあるが、値単位のsource_idが未記録。",
-        "- `value_level_metadata_needs_source_review`: source_idはあるが、値単位のreviewが未完了。",
-        "- `source_mapping_status=checked`: その行のsource_idと値単位reviewが確認済み。これ以外は直接の科学的根拠として扱わない。",
-        "- `mapped_to_pk_derived`: specのCL/Vが `pk.yml.derived` と一致する。",
-        "- `derived_from_pk_yml_source_fields`: pk.yml内のparsed値から導出された値で、独立した直接報告値ではない。",
-        "- `source_url_present_not_parameter_mapped`: URLはあるが、特定パラメータとの直接対応は未記録。",
-        "- `fixture_policy_*`: デモ用specの仮定。外部文献値として扱わない。",
-        "",
-        "CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` にあります。`raw_*`/`normalized_*`/`pk_raw_excerpt`/`conversion_*` と検証状態を併読してください。URL本文の直接引用や査読をこの一覧だけで代替しないでください。数値の変更はこの出力では行わず、canonicalなYAMLを更新してから再生成してください。",
-        "",
-        "## 薬剤別サマリー",
-        "",
+def _write_markdown(path: Path, parameter_rows: list[dict[str, str]], source_rows: list[dict[str, str]],
+                    summary_rows: list[dict[str, str]], language: str = "ja") -> None:
+    english = language == "en"
+    if english:
+        lines = [
+            "# PK fixture parameter provenance inventory", "",
+            "This inventory traces each value to the drug’s PK record, targets and execution specification. Check the row’s `reference_status` to see which values have a documented link to the source.", "",
+            "`execution_arms` records the simulated administrations. Compare doses with the [original citations]({{ '/en/dose-sources/' | relative_url }}). `clinical_assessment` records the model assessment and `hold_candidate` flags the half-life screen.", "",
+            "## Reading the records", "",
+            "- `value_level_metadata`: the PK record contains a source identifier for this value and a completed source review.",
+            "- `value_level_metadata_needs_source_mapping`: provenance exists but the value has no assigned source identifier.",
+            "- `value_level_metadata_needs_source_review`: the source identifier is assigned and its review is pending.",
+            "- `source_mapping_status=checked`: the link between this value and the named source has been checked.",
+            "- `mapped_to_pk_derived`: the execution specification’s CL or V matches the derived value in the PK record.",
+            "- `derived_from_pk_yml_source_fields`: the value was calculated from parsed source fields.",
+            "- `source_url_present_not_parameter_mapped`: a source URL is recorded, but the evidence for this specific parameter still needs to be located.",
+            "- `fixture_policy_*`: the execution specification uses a simulation assumption.", "",
+            "Download the [parameter rows (CSV)]({{ '/parameters/PARAMETER_PROVENANCE.csv' | relative_url }}) or [source URLs (CSV)]({{ '/parameters/SOURCES.csv' | relative_url }}). Read the original values, normalized values, excerpts and conversion columns alongside the review status. The tables below use the same canonical records as the Japanese edition.", "",
+            "## Drug summary", "",
+        ]
+    else:
+        lines = [
+            "# PK fixture parameter provenance inventory",
+            "",
+            "この一覧は `drugs/*/pk.yml`、`targets.yml`、`spec_pk1_*.yml` を読み取り、値の由来を確認するための監査用出力です。ソースURLが存在することだけでは、URL内のどの記載が特定の値に対応するかを証明しません。`reference_status` を必ず確認してください。",
+            "",
+            "execution_armsはモデルで実行する投与条件です。各薬剤の投与量の出典と、CSVのclinical_assessment（臨床モデル評価）、hold_candidate（半減期の自動候補）をそれぞれ確認してください。",
+            "",
+            "## 読み方",
+            "",
+            "- `value_level_metadata`: `pk.yml.value_provenance` に解決済みsource_idがあり、source_review_status=checked。",
+            "- `value_level_metadata_needs_source_mapping`: value_provenanceはあるが、値単位のsource_idが未記録。",
+            "- `value_level_metadata_needs_source_review`: source_idはあるが、値単位のreviewが未完了。",
+            "- `source_mapping_status=checked`: その行のsource_idと値単位reviewが確認済み。これ以外は直接の科学的根拠として扱わない。",
+            "- `mapped_to_pk_derived`: specのCL/Vが `pk.yml.derived` と一致する。",
+            "- `derived_from_pk_yml_source_fields`: pk.yml内のparsed値から導出された値で、独立した直接報告値ではない。",
+            "- `source_url_present_not_parameter_mapped`: URLはあるが、特定パラメータとの直接対応は未記録。",
+            "- `fixture_policy_*`: デモ用specの仮定。外部文献値として扱わない。",
+            "",
+            "CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` にあります。`raw_*`/`normalized_*`/`pk_raw_excerpt`/`conversion_*` と検証状態を併読してください。URL本文の直接引用や査読をこの一覧だけで代替しないでください。数値の変更はこの出力では行わず、canonicalなYAMLを更新してから再生成してください。",
+            "",
+            "## 薬剤別サマリー",
+            "",
+        ]
+    lines.extend([
         "| Drug | Route | Spec | Source URLs | Parameter rows | Checked source-mapping rows | Status |",
         "| --- | --- | --- | ---: | ---: | ---: | --- |",
-    ]
+    ])
     for row in summary_rows:
         lines.append(
             f"| `{_markdown_escape(row['drug'])}` | {_markdown_escape(row['route'])} | `{_markdown_escape(row['spec_file'])}` | "
             f"{len([source for source in source_rows if source['drug'] == row['drug']])} | {row['fixture_value']} | {row['reference_value']} | {_markdown_escape(row['reference_status'])} |"
         )
-    lines.extend(["", "## 値単位の確認一覧", ""])
+    lines.extend(["", "## Parameter-level checks" if english else "## 値単位の確認一覧", ""])
     important = [
         row
         for row in parameter_rows
@@ -645,9 +667,9 @@ def _write_markdown(path: Path, parameter_rows: list[dict[str, str]], source_row
             f"{_markdown_escape(row['fixture_value'])} {_markdown_escape(row['fixture_unit'])} | {_markdown_escape(row['reference_value'])} {_markdown_escape(row['reference_unit'])} | "
             f"{_markdown_escape(row['value_basis']) or '-'} | {_markdown_escape(source)} | {_markdown_escape(review)} |"
         )
-    lines.extend(["", "## ソースURL", "", "| Drug | Source key | URL |", "| --- | --- | --- |"])
+    lines.extend(["", "## Source URLs" if english else "## ソースURL", "", "| Drug | Source key | URL |", "| --- | --- | --- |"])
     for row in source_rows:
-        url = row["source_url"] or "(URLなし)"
+        url = row["source_url"] or ("(no URL)" if english else "(URLなし)")
         lines.append(f"| `{_markdown_escape(row['drug'])}` | `{_markdown_escape(row['source_key'])}` | {_markdown_escape(url)} |")
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -663,7 +685,8 @@ def _timestamp() -> str | None:
     return None
 
 
-def build_report(root: Path, out_dir: Path, selected_drugs: set[str] | None = None) -> dict[str, Any]:
+def build_report(root: Path, out_dir: Path, selected_drugs: set[str] | None = None,
+                 *, english_markdown: Path | None = None) -> dict[str, Any]:
     parameter_rows, source_rows, summary_rows = _build_rows(root, selected_drugs)
     out_dir.mkdir(parents=True, exist_ok=True)
     _write_csv(out_dir / "PARAMETER_PROVENANCE.csv", parameter_rows, CSV_FIELDS)
@@ -673,6 +696,9 @@ def build_report(root: Path, out_dir: Path, selected_drugs: set[str] | None = No
         ["drug", "drug_id", "source_id", "source_key", "source_url", "source_record_index"],
     )
     _write_markdown(out_dir / "PARAMETER_PROVENANCE.md", parameter_rows, source_rows, summary_rows)
+    if english_markdown is not None:
+        english_markdown.parent.mkdir(parents=True, exist_ok=True)
+        _write_markdown(english_markdown, parameter_rows, source_rows, summary_rows, "en")
     status_counts: dict[str, int] = {}
     for row in parameter_rows:
         status = row["reference_status"] or "blank"
