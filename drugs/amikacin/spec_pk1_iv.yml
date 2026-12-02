@@ -29,9 +29,10 @@ regimen:
     source_locator: CLINICAL PHARMACOLOGY, Intravenous Administration, first paragraph
     source_context: Normal adults received a single 500 mg dose over 30 minutes.
     selection_reason: Use the fixed absolute dose and infusion duration reported in the label.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.5
+    infusion_duration_basis: reported_duration
     citation_version: 1
     source_title: Amikacin Sulfate Injection, USP
     source_quote: Single doses of 500 mg (7.5 mg/kg) administered to normal adults
