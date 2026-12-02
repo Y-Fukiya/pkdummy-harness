@@ -18,7 +18,27 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 400
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 400
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7fbea274-d6b5-4faa-bbf0-05fefab42114
+    source_locator: 12.3 Pharmacokinetics — Food Effect, first paragraph
+    source_context: The food-effect comparison tested a single 400 mg unboosted oral dose
+      with a light meal and under fasting conditions.
+    selection_reason: Use the unboosted 400 mg dose. Ritonavir coadministration is a different scenario.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: ATAZANAVIR SULFATE- atazanavir capsule
+    source_quote: a single 400 mg dose of atazanavir with a light meal
+    source_population: Participants in the single-dose food-effect comparison; the paragraph does not specify
+      HIV status or sample size.
+    context_ja: 米国添付文書の食事影響試験。軽食時と空腹時を比較した、リトナビルを併用しないアタザナビルとして400 mgの単回投与を採用。300 mg＋リトナビル100 mg群とは異なる。
+    evidence_kind: label_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
