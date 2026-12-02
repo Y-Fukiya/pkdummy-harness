@@ -93,7 +93,7 @@ assay:
 
 `iiv` と `residual` はmrgsolve等のPopPK runner向けのspec情報です。同梱の `tools/mrgsolve_runner.R` もこの契約を読み込みます。組み込みdemo generator単体では `model.theta` を主に消費し、薬剤固有のIIV/residual modelとしては消費しません。demo-only variabilityはCLI/config側の軽量オプションで別管理します。
 
-demo generatorの対応経路は `oral`, `po`, `sc`, `im`, `iv`, `iv_bolus`, `iv_infusion`, `intravenous` です。SC/IMは一次吸収式の軽量fixtureとして扱います。その他の未対応経路は吸収相の黙示的bolus化を避けるためエラーにします。
+demo generatorの対応経路は `oral`, `po`, `sublingual`, `sl`, `sc`, `subcutaneous`, `im`, `intramuscular`, `iv`, `iv_bolus`, `iv_infusion`, `intravenous` です。SC/IMは一次吸収式の軽量fixtureとして扱います。その他の未対応経路は吸収相の黙示的bolus化を避けるためエラーにします。
 
 `sample_clinical_timepoints.py` の `method` は `linear`, `log-linear`, `exact`, `nearest` を受け付けます。`log-linear` は陽性濃度列のみlog-linear補間し、濃度以外の数値列は線形補間します。`sampling.predose_mdv1: true` またはCLI `--predose-mdv1` を使うと、名目0時間の観測をPopPK側で `MDV=1` として扱えます。
 
@@ -147,7 +147,7 @@ AUCがpassしても臨床妥当性の証拠にはなりません。文献AUCで�
 ## workflow `MANIFEST.yml`
 
 `run_workflow.py` が出す run-level `MANIFEST.yml` は、入力・出力・件数に加えて、
-ターゲットの由来と1-compartment上の制約を機械可読に残します。
+ターゲットの由来と1-compartment上の制約を機械可読に残します。次の例は以前の版の説明用の値です。現在のアシクロビルの値は[パラメータ一覧](PARAMETERS.md)を参照してください。
 
 ```yaml
 target_metadata:

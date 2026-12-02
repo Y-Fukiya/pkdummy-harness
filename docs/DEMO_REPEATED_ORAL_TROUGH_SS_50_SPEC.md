@@ -1,3 +1,10 @@
+---
+layout: page
+title: 反復経口投与・トラフ・定常状態NCA 50例デモ
+lang: ja
+lang_pair: /en/demo-repeated-oral-trough-ss-50-spec/
+---
+
 # 反復経口投与・トラフ・定常状態NCA 50例デモ仕様
 
 - ステータス: Implemented v0.1
@@ -17,6 +24,8 @@
 - DM / EX / PCからADPC-like、NCA、PopPK入力への変換
 
 臨床的な用量選択、定常状態到達の医学的証明、申請用SDTM/ADaM、モデル妥当性の証明には使用しない。
+
+2026年12月3日、同梱の解析式版で反復投与の検査は **OK** でした。DM 50行、EX 650行、PC 750行、PopPK入力1,400行を確認しました。単回投与例とは検査項目が異なります。[単回投与50例の結果](DEMO_DM_EX_PC_50_SPEC.md)
 
 ## 2. v0.1の決定事項
 
@@ -97,10 +106,10 @@ validation:
 - `interval_h > 0`、`dose_count >= 2`、`1 <= analysis_dose_number <= dose_count` を必須とする。
 - 第n回投与時刻は `(n - 1) × interval_h` とする。第13回投与時刻は144 hである。
 - `t_end_h` は `analysis_dose_time_h + nca.interval_h[1]` 以上とする。本仕様では156 hである。
-- トラフ時刻と最終区間時刻は重複を統合し、昇順・重複なし・非負とする。
+- トラフと最終区間の各リストには非負の時刻を指定する。各リスト内の重複は入力エラーになる。両リストを絶対時刻で照合し、共通する144 hと156 hはそれぞれ1回の採血としてまとめ、全採血時点を昇順に並べる。
 - `method: exact` のため、全採血時刻が0.5 h grid上に存在することを必須とする。
 - 部分NCA区間は連続して最終区間全体を被覆し、境界時刻4 hと12 hが採血スケジュールに存在することを必須とする。
-- spec由来の投与量、CL、V、KAは正値、F1は非負、ALAG1は非負であることを確認する。
+- spec由来の投与量、CL、V、KAは正値、F1は0以上1以下、ALAG1は非負であることを確認する。
 - `engine: analytical_demo` はPythonの再現可能な解析式fixture、`engine: mrgsolve` は
   `tools/mrgsolve_runner.R` によるODE積分fixtureである。mrgsolveではcanonical specの
   `iiv.eta`（対角OMEGA分散）と `residual.prop/add` を使い、`variability.iiv_cv`/
@@ -207,7 +216,7 @@ flowchart LR
 | `RFSTDTC` | `2026-01-01` |
 | `RFENDTC` | `2026-01-07` |
 | `ARM`, `ACTARM` | `A` |
-| `AGE`, `AGEU`, `SEX` | 単回投与デモと同じ決定的fixture規則 |
+| `AGE`, `AGEU`, `SEX` | 40–59歳、単位は `YEARS`。被験者001はPythonで41歳、Rで40歳。奇数IDは `M`、偶数IDは `F`。 |
 
 ### 7.2 EX
 
@@ -307,7 +316,7 @@ NCAは観測値`DV`を使用する。baseline 0 hは最終区間外なので含�
 
 ### 10.2 積分と出力指標
 
-上昇区間はlinear、下降し、かつ区間両端が正値のときはlog-linearで台形積分する。ゼロまたは欠測を含む区間はlog変換せず、入力QCの上でlinearへfallbackする。0、4、12 hは実採血点なので、部分区間境界で補間しない。
+上昇区間はlinear、下降し、かつ区間両端が正値のときはlog-linearで台形積分する。端点にゼロを含む区間には線形台形法を使う。必須の時点・濃度の欠測は入力エラーとなる。0、4、12 hは実採血点なので、部分区間境界で補間しない。
 
 | 出力列 | 定義 |
 | --- | --- |
@@ -332,7 +341,7 @@ NCAは観測値`DV`を使用する。baseline 0 hは最終区間外なので含�
 
 観測`DV`によるNCA結果は残差と疎な採血の影響を受けるため、canonical targetへの合否判定には使わない。別にdense `IPRED`の144–156 hを積分し、線形モデルの1投与あたり `F1 × Dose / CL` 由来AUCと比較する。`MODEL_QC.csv` に被験者別のIIV factorを反映したtarget、相対差、fixture QC結果を残す。単位換算はcanonical specの`model.units`を使う。
 
-現行の経口specではCL/Vが見かけ値（CL/F, V/F）である可能性を保持し、F1=1のfixture basisをそのまま使う。systemic CL/Vへの変換や追加のF補正は行わない。これは単位・重ね合わせ・積分器のfixture-level整合性確認であり、独立文献AUC検証ではない。
+このデモのアピキサバンでは、原典照合済みの全身クリアランス（3.3 L/h）、Vssを近似として採用したV（21 L）、F1（0.5）を使う。比較値にはF1を一度適用する。このQCは単位・重ね合わせ・積分器の整合性を確認する。[薬剤別設定と根拠](https://github.com/Y-Fukiya/pkdummy-harness/tree/main/drugs/apixaban)
 
 反復投与dense profileに対して、既存の単回投与用 `AUC0-inf` / terminal half-life validatorをそのまま実行しない。
 

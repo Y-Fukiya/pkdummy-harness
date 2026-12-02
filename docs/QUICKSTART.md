@@ -173,14 +173,17 @@ Rscript tools/report_pk_fixture.R \
 
 単回投与では `ADPC.csv` から線形上昇／log-linear下降の台形則、`Cmax/Tmax`、terminal `lambda-z`（保守的な減少尾部がある場合のみ）を計算します。反復投与では、既存の `NCA_SS_SUMMARY.csv`、`TROUGH_SUMMARY.csv`、`NCA_SS_INPUT.csv` を読み、定常状態NCA、トラフ、定常状態区間の濃度プロットを作ります。
 
+単回投与には上の5薬剤デモで生成したアルブテロールを使います。別のアピキサバン単回50例の設定は、厳格モードで半減期の検査がFAILEDとなり、下流入力の生成前に停止します。反復投与の例は専用の設定で入力を作ります。
+
 ```bash
 # 単回投与
 Rscript tools/make_adnca.R \
-  --analysis-dir outputs/demo_dm_ex_pc_50/apixaban/workflow/analysis_inputs \
-  --out-dir outputs/demo_dm_ex_pc_50/apixaban/workflow/adnca \
-  --title "Apixaban single-dose ADNCA fixture"
+  --analysis-dir outputs/demo_set_config/albuterol/workflow/analysis_inputs \
+  --out-dir outputs/demo_set_config/albuterol/workflow/adnca \
+  --title "Albuterol single-dose ADNCA fixture"
 
 # 反復経口投与（--mode auto は summary CSV を検出して repeated を選択）
+python3 -m tools.pk_fixture_cli run harness_examples/demo_repeated_oral_trough_ss_50.yml
 Rscript tools/make_adnca.R \
   --analysis-dir outputs/demo_repeated_oral_trough_ss_50/apixaban/workflow/analysis_inputs \
   --out-dir outputs/demo_repeated_oral_trough_ss_50/apixaban/workflow/adnca \

@@ -6,6 +6,8 @@ permalink: /reference/
 
 # 資料一覧
 
+ブラウザで薬剤を調べる、手元でシミュレーションを動かす、生成したCSVを外部ツールに渡すなど、目的別に入口を選べます。[機能ガイド](features.md)
+
 ## 実行とデータの流れ
 
 - [実行ガイド（CLI・AI・R）](RUN_GUIDE.md)
@@ -17,7 +19,7 @@ permalink: /reference/
 
 ## 薬剤情報と根拠
 
-- [37薬剤の投与条件・原典・換算方法](SOURCE_REFERENCED_DOSES.md)
+- [37薬剤の投与条件・原典・換算方法](SOURCE_REFERENCED_DOSES.md)・[投与イベントの照合と半減期の判定結果](DOSE_REGIMEN_REVIEW.md)
 - <a href="{{ '/parameters/' | relative_url }}">薬剤別パラメータ台帳</a>
 - [パラメータの一覧表・CSV](PARAMETERS.md)・[シミュレーションに必要なパラメータ](SIMULATION_PARAMETERS.md)
 - [スキーマ](SCHEMA.md)・[DailyMed・PubMedからの収集手順](HARVEST.md)
@@ -33,8 +35,8 @@ permalink: /reference/
 <details><summary>すべての文書をタイトル順で見る</summary>
 <ul>
 {% assign documents = site.pages | sort: 'title' %}
-{% for doc in documents %}{% if doc.title and doc.path contains '.md' and doc.url != page.url %}
+{% for doc in documents %}{% if doc.title and doc.path contains '.md' and doc.url != page.url %}{% unless doc.path contains 'en/' %}
   <li><a href="{{ doc.url | relative_url }}">{{ doc.title | escape }}</a></li>
-{% endif %}{% endfor %}
+{% endunless %}{% endif %}{% endfor %}
 </ul>
 </details>

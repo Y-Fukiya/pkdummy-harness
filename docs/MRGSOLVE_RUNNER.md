@@ -1,3 +1,11 @@
+---
+layout: page
+title: mrgsolve runner
+permalink: /MRGSOLVE_RUNNER.html
+lang: ja
+lang_pair: /en/mrgsolve-runner/
+---
+
 # mrgsolve runner
 
 `tools/mrgsolve_runner.R` は、`drugs/<slug>/spec_pk1_*.yml` を読み込み、

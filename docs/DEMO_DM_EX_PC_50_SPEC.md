@@ -1,8 +1,21 @@
+---
+layout: page
+title: DM・EX・PCを作る単回投与50例デモ
+lang: ja
+lang_pair: /en/demo-dm-ex-pc-50-spec/
+---
+
 # DM / EX / PC 50例 PKデモデータ仕様
 
 - ステータス: Implemented v0.1
 - 作成日: 2026-07-27
 - 対象: `pkdummy-harness` の workflow fixture
+
+## 現行設定での実行結果
+
+同梱の `harness_examples/demo_dm_ex_pc_50.yml` は `validation.allow_failed: false` です。2026年12月3日の実行では、50例の終末半減期の検査値は4.555 h、参照値は12 h（相対差約62%）で、Workflow・Validationともに **FAILED** となりました。濃度と検証レポートを出力したところで終了し、DM・EX・PCや解析用CSVの生成には進みません。
+
+CSVの構造検査が目的の場合は設定をコピーし、別の `out_dir` と `validation.allow_failed: true` を指定できます。同じ入力で試すとDM 50行、EX 50行、PC 400行、PopPK入力450行が生成され、Workflowは **WARN**、Validationは **FAILED** でした。以下の件数はこの後段まで実行した場合の仕様です。[37剤の検証結果](DOSE_REGIMEN_REVIEW.md)
 
 ## 1. 目的
 
@@ -195,9 +208,9 @@ specに根拠のあるLLOQがないため、`PCLLOQ` は空欄とし、BLQ判定
    - API取得物は `CDISC_API_MANIFEST.yml` にURL、リクエスト条件、行数、症例数、SHA-256を記録する。
    - API取得物はPK workflowへ自動結合せず、PC濃度はpkdummy生成物を正とする。
 
-## 9. 受け入れ条件
+## 9. 当初の受け入れ条件
 
-- 実行は異常終了せず、workflow statusとvalidation statusがともに `OK` となる。
+- 当初の設計目標はworkflow statusとvalidation statusがともに `OK` であること。現行設定の結果は上記「現行設定での実行結果」を参照。
 - DM=50行、EX=50行、PC=400行である。
 - DMの `USUBJID` は50件ユニークである。EXとPCのすべての `USUBJID` がDMに存在する。
 - 各例にEXが1行、PCが8行ある。
