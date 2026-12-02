@@ -8,7 +8,7 @@ population:
     wt_kg:
       dist: lognormal
       median: 70.0
-      cv: 0.25
+      cv: 0.0
       min: 40
       max: 120
 regimen:
@@ -18,7 +18,28 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 0.35
+  dose_reference:
+    status: source_checked
+    route: iv_bolus
+    source_dose: 5
+    source_unit: ug/kg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bb56df52-5abf-47dc-ab8d-902cfe19ccb2
+    source_locator: CLINICAL PHARMACOLOGY, paragraph beginning “For longer procedures”; DOSAGE AND ADMINISTRATION,
+      DOSAGE GUIDELINES, MONITORED ANESTHESIA CARE (MAC) row
+    source_context: Conscious, sedated adults under monitored anesthesia care.
+    selection_reason: Use the stated 5 ug/kg analgesic dose for a single IV input.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    reference_weight_kg: 70.0
+    citation_version: 1
+    source_title: ALFENTA (alfentanil hydrochloride injection)
+    source_quote: At doses of 5 mcg/kg, ALFENTA provides analgesia for the conscious but sedated patient.
+    source_population: Sedated, responsive, spontaneously breathing patients receiving monitored anesthesia
+      care
+    context_ja: 意識下鎮静の5 µg/kgを70 kgで換算し0.35 mg。瞬時静注はモデルの仮定。高用量の全身麻酔導入欄にある3分を、このMAC用量の入力時間には適用しない。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
