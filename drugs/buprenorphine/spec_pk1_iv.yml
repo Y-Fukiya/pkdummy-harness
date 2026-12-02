@@ -31,9 +31,10 @@ regimen:
     source_context: Adults and patients over twelve may receive 0.3 mg by slow IV injection over at least
       two minutes.
     selection_reason: Use the labeled initial dose with a two-minute IV input.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.03333333333333333
+    infusion_duration_basis: selected_label_minimum
     citation_version: 1
     source_title: Buprenorphine Hydrochloride Injection
     source_quote: The initial starting dose is 1 mL buprenorphine hydrochloride (0.3 mg buprenorphine)
