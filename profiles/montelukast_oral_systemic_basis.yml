@@ -28,12 +28,15 @@ regimen:
     source_url: https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291099-081X%28199712%2918%3A9%3C769%3A%3AAID-BDD60%3E3.0.CO%3B2-K
     source_locator: Abstract, elderly oral bioavailability following the 10 mg dose
       (PMID 9429741)
-    source_context: The simulation selects the single 10 mg oral dose in 12 healthy
-      elderly volunteers. The young group received 10 mg once daily for seven days.
-      The comparison for absolute bioavailability used a previously measured value
-      in healthy young subjects.
+    source_context: The 10 mg single oral dose and the PK inputs refer to 12 healthy
+      elderly volunteers (elderly_healthy). Systemic CL, Vss and terminal half-life
+      come from their 7 mg IV phase, and F from the 10 mg oral phase. The separate
+      young group received 10 mg once daily for seven days. The paper used a previously
+      reported young group for the bioavailability comparison. In the default simulation,
+      synthetic adults carry ages in the 40–59 year range. The model does not reproduce
+      the elderly cohort’s age distribution.
     selection_reason: Use the study oral dose.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.0
     citation_version: 1
@@ -42,7 +45,8 @@ regimen:
     source_quote: Following a 10 mg oral dose,
     source_population: Healthy elderly volunteers (n=12) in the oral bioavailability
       arm; separate healthy young group (n=12)
-    context_ja: 高齢群の経口10 mgを採用。高齢群の静注は7 mg、若年群の経口投与は10 mgを1日1回7日間。高齢群とのバイオアベイラビリティ比較には既報の若年群の値を使用。
+    context_ja: 「elderly_healthy」はPKの出典集団で、健康高齢者12例を指す。CL・Vss・終末半減期はこの群の7 mg静注時、Fは10
+      mg単回経口投与時の値。若年群の経口投与は10 mgを1日1回7日間で、Fの比較には既報の若年群の値を使用。シミュレーションの標準設定では合成成人に40～59歳の範囲で年齢を付与する。試験の高齢者の年齢分布は再現していない。
     evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
