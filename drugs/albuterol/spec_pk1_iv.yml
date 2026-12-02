@@ -30,9 +30,10 @@ regimen:
     source_context: Eight of ten healthy volunteers received the 400 µg loading infusion over 5 minutes;
       the model omits subsequent maintenance.
     selection_reason: Select the study loading infusion for the single-input teaching simulation.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: loading_component_only
     infusion_h: 0.08333333333333333
+    infusion_duration_basis: reported_duration
     citation_version: 1
     source_title: Pharmacokinetics of intravenous and oral salbutamol and its sulphate conjugate
     source_quote: a loading dose of 400 μg salbutamol (as the sulphate salt)

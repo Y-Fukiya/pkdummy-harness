@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import copy
 import csv
+import hashlib
+from io import StringIO
 from pathlib import Path
 
 import pytest
 import yaml
 
 from tools.dose_regimen import validate_dose_reference
+from tools.export_dose_citations import projections
 from tools.export_fixture_context import resolve_fixture_context
 from tools.run_demo_set import _arms, make_demo_sim_full, run_demo_set
 from tools.template_gen import generate_drug_folder, make_targets_yml
@@ -35,6 +38,21 @@ def test_every_drug_has_an_arithmetically_matching_source_dose():
         assert validate_dose_reference(spec, require_citation=True) == [], path
         targets = yaml.safe_load((path.parent / "targets.yml").read_text(encoding="utf-8"))
         assert targets["scenario"]["purpose"] == "source_referenced_simulation"
+
+
+def test_published_csv_distinguishes_duration_evidence_and_matches_its_checksum():
+    outputs = projections(ROOT)
+    directory = Path("docs/parameters")
+    data = outputs[directory / "DOSE_CITATIONS.csv"]
+    rows = {row["drug"]: row for row in csv.DictReader(StringIO(data))}
+    assert rows["inulin"]["infusion_duration_basis"] == "reported_duration"
+    assert rows["fluconazole"]["evidence_kind"] == "US_label_regimen"
+    assert rows["fluconazole"]["infusion_duration_basis"] == "derived_from_rate_limit"
+    assert rows["buprenorphine"]["infusion_duration_basis"] == "selected_label_minimum"
+    assert rows["mexiletine"]["infusion_duration_basis"] == "not_applicable"
+    digest = hashlib.sha256(data.encode("utf-8")).hexdigest()
+    assert outputs[directory / "DOSE_CITATIONS.csv.sha256"] == f"{digest}  DOSE_CITATIONS.csv\n"
+    assert digest in outputs[Path("docs/SOURCE_REFERENCED_DOSES.md")]
 
 
 @pytest.mark.parametrize(

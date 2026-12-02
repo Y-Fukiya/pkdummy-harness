@@ -28,17 +28,19 @@ regimen:
     source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cd24a261-9c15-42b4-8040-89d2dbda174e
     source_locator: DOSAGE AND ADMINISTRATION, Dosage and Administration in Adults, Multiple Dose, Oropharyngeal
       candidiasis and Esophageal candidiasis; Administration
-    source_context: Adult IV regimens include 200 mg. The maximum stated infusion rate is approximately
-      200 mg/hour.
+    source_context: The label gives a 200 mg first-day dose and an approximate maximum infusion rate of 200 mg/hour. The
+      simulation uses this rate to derive 60 minutes (200 mg / 200 mg/hour). A slower infusion would take
+      longer. Later 100 mg doses are omitted.
     selection_reason: Use a 200 mg dose at the stated maximum rate, giving a one-hour input.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 1.0
+    infusion_duration_basis: derived_from_rate_limit
     citation_version: 1
     source_title: Fluconazole in Sodium Chloride Injection, USP
-    source_quote: 200 mg on the first day, followed by 100 mg once daily.
+    source_quote: 200 mg on the first day […] at a maximum rate of approximately 200 mg/hour
     source_population: Adults with oropharyngeal or esophageal candidiasis
-    context_ja: 初日200 mgの静注のみを計算。1時間はラベルの速度上限約200 mg/hから200 mg÷200 mg/hで選んだ入力時間。後続の100 mg反復投与を含まない。
+    context_ja: 初日200 mgの静注を1回モデル化。ラベルが示す速度上限は約200 mg/h。モデルではこの速度を選び、200 mg ÷ 200 mg/h ＝ 1時間（60分）とした。より遅い速度では投与時間は長くなる。後続の100 mg反復投与は含まない。
     evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
