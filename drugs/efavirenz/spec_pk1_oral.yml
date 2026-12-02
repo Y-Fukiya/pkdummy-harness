@@ -18,7 +18,26 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 100
+      dose_mg: 600
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 600
+    source_unit: mg
+    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=13ca3456-e5bf-4bb1-af95-b1378658a358
+    source_locator: 2.2 Adults, first paragraph; 1 Indications and Usage
+    source_context: Adults receive 600 mg once daily on an empty stomach as part of combination antiretroviral
+      treatment.
+    selection_reason: Use one 600 mg dose. Enzyme induction and concomitant drugs remain model limitations.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: EFAVIRENZ tablet
+    source_quote: The recommended dosage of efavirenz is 600 mg orally, once daily
+    source_population: Adults with HIV-1 receiving combination antiretroviral therapy.
+    context_ja: 米国添付文書の抗HIV薬併用療法におけるエファビレンツ1回600 mg、1日1回。空腹時、できれば就寝時に服用する。
+    evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -38,9 +57,8 @@ model:
   - Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to
     your chosen bioavailability AND adjust CL/V accordingly if your sources report
     systemic CL/V.
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09
