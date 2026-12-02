@@ -18,7 +18,26 @@ regimen:
   arms:
     A:
       n: 100
-      dose_mg: 400.0
+      dose_mg: 400
+  dose_reference:
+    status: source_checked
+    route: oral
+    source_dose: 400
+    source_unit: mg
+    source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3165315/
+    source_locator: Materials and Methods, Study design (PMCID PMC3165315)
+    source_context: Healthy men received a single 400 mg oral dose.
+    selection_reason: Use the single-dose study regimen.
+    checked_date: '2026-12-02'
+    simulation_scope: single_administration
+    infusion_h: 0.0
+    citation_version: 1
+    source_title: Pharmacokinetic Modeling of Plasma and Intracellular Concentrations of Raltegravir in
+      Healthy Volunteers
+    source_quote: Volunteers were given 400 mg of RAL while fasting.
+    source_population: Six healthy male volunteers
+    context_ja: 健康男性6例に空腹時、午前8時に水とともに経口400 mgを単回投与したPK試験。HIV治療の反復投与を評価する例ではない。
+    evidence_kind: human_PK_study
 sampling:
   t_end_h: 72.0
   dt_h: 0.5
@@ -38,9 +57,8 @@ model:
   - Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to
     your chosen bioavailability AND adjust CL/V accordingly if your sources report
     systemic CL/V.
-  - 'Demo theta policy: CL and V are the independent simulation parameters for this
-    1-compartment fixture. t_half is checked downstream and is not used to recalibrate
-    theta.'
+  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).
+    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.
 iiv:
   eta:
     CL: 0.09
