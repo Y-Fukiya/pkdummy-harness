@@ -38,8 +38,9 @@ targets:
       acknowledged: false
       reason: null
 notes:
-- The simulation uses the labeled hydrochloride mass of 200 mg. Comparability with concentrations
-  expressed as free base (166.62 mg equivalent dose) has not been established.
+- The input is 200 mg of mexiletine hydrochloride. The label equivalent is 166.62 mg base
+  (2 × 83.31 mg). The molecular-weight equivalent is 166.20 mg (200 × 179.26 / 215.72).
+  Comparability with measured free-base concentrations remains unverified.
 - AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic
   CL for IV).
 - Variability fields are placeholders unless you replace them with drug-specific PopPK

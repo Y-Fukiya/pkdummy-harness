@@ -27,17 +27,21 @@ regimen:
     source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea
     source_locator: Dosage and Administration, initiation when rapid control is not essential; Description
       (salt basis)
-    source_context: Adult therapy may start at 200 mg every eight hours with food or antacid.
+    source_context: The fixture uses the labeled 200 mg hydrochloride dose with food or antacid. The label gives 83.31 mg of
+      base per 100 mg of salt (166.62 mg for this dose). The molecular-weight calculation gives 166.20 mg (200
+      × 179.26 / 215.72, free-base weight from NIST Chemistry WebBook, CAS 31828-71-4). The model uses the salt
+      mass. Comparability with measured free-base concentrations remains unverified.
     selection_reason: Use one 200 mg administration.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.0
     citation_version: 1
     source_title: Mexiletine hydrochloride capsule
-    source_quote: Initiate mexiletine therapy with 200 mg every eight hours
+    source_quote: 100 mg of mexiletine hydrochloride is equivalent to 83.31 mg of mexiletine base. […]
+      Initiate mexiletine therapy with 200 mg every eight hours
     source_population: Patients with documented life-threatening ventricular arrhythmias who do not require
       rapid control
-    context_ja: 米国ラベルで速やかな抑制が不要な場合の開始量を1回分採用。食事または制酸薬とともに服用する。200 mgは塩酸塩量で、遊離塩基166.62 mg相当。計算には製剤表示量を使い、血中遊離塩基濃度との質量基準の対応は未確認。
+    context_ja: 速やかな抑制が不要な場合の開始量から1回分を採用。食事または制酸薬とともに服用する。ラベル記載の塩酸塩100 mg当たり遊離塩基83.31 mgを2倍すると166.62 mg。分子量比では200 × 179.26 ÷ 215.72 ≈ 166.20 mg（遊離塩基の分子量はNIST Chemistry WebBook、CAS 31828-71-4）。モデルには製剤表示量の塩酸塩200 mgを入力する。血中遊離塩基濃度との質量基準の対応は未確認。
     evidence_kind: US_label_regimen
 sampling:
   t_end_h: 72.0
