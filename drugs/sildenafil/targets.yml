@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: sildenafil_dose100mg_po_single
+  id: sildenafil_dose50mg_po_single
   route: po
   regimen: single
   dose:
-    value: 100.0
+    value: 50
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 1000.0
+    value: 500.0
     unit: ng*h/mL
     summary: fixture_consistency_check
     variability:
@@ -49,8 +49,8 @@ notes:
   inferred from V and a midpoint half-life and is superseded, not treated as a reported CL/F.
 - F1=0.41 is the reported mean absolute oral bioavailability. The terminal half-life4 h is only the midpoint
   of the reported3–5 h range; CL/Vss does not reproduce this terminal phase in a one-compartment model.
-- The retained100 mg oral dose is within the cited recommended-dose range, but Vss mapping, KA, lag, IIV
-  and residual errors remain fixture approximations and do not establish clinical model validity.
+- The 50 mg oral dose is the usual US label dose for adults with erectile dysfunction.
+  Vss mapping, absorption, lag and variability remain fixture assumptions.
 provenance_review:
   status: acknowledged_fixture_limitation
   reviewer_note: The reported half-life remains check-only. CL and Vss are not recalibrated to force the
