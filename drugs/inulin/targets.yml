@@ -1,19 +1,19 @@
 scenario:
-  purpose: computational_stress_test
+  purpose: source_referenced_simulation
   clinical_dose_verified: false
-  id: inulin_dose100mg_iv_single
+  id: inulin_dose5000mg_iv_single
   route: iv
   regimen: single
   dose:
-    value: 100.0
+    value: 5000
     unit: mg
   population:
     species: human
-    group: adult_healthy
+    group: synthetic_adults
 targets:
   auc:
     type: AUC0-inf
-    value: 17825.311942959
+    value: 891265.5971479501
     unit: ng*h/mL
     summary: geometric_mean
     variability:
