@@ -57,6 +57,16 @@ SDTM → ADaM → NCA/PopPK のパイプライン検証には「形」が現実�
 
 ---
 
+## 薬剤を選んで濃度データを作る
+
+```bash
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam,tizanidine --n-subjects 3 --out-dir outputs/source_dose_demo
+```
+
+37薬剤のspecに、原典で確認した1回分の投与条件を記録しています。米国添付文書の用量、添付文書中のPK試験、ヒト試験の投与量、配合剤中の成分量を区別しています。治験薬の試験用量や体重70 kgでの換算値は、採用した集団・条件とともに確認できます。[薬剤別の投与条件・原典](docs/SOURCE_REFERENCED_DOSES.md)
+
+Rで薬剤を選び、個人差と残差誤差を順に加える手順は[水槽の図と4段階のmrgsolve実習](docs/MRGSOLVE_FIRST_RUN.ja.md)で試せます。
+
 ## まず実行してみる（最短）
 
 このツールは **git チェックアウト前提**で使います（PyPI 配布なし）。クローンして
@@ -135,6 +145,8 @@ outputs/<run>/workflow/
   analysis_inputs/{ADPC,NCA_INPUT,POPPK_INPUT}.csv
   adapters/*.csv
 ```
+
+以下のCSV抜粋は以前の100 mgで固定した比較用データです。現在の単回設定はアシクロビル200 mg経口、CDA1は70 kgで70 mgを2時間点滴です。
 
 ### サンプル: 小分子（時間スケール）
 

@@ -6,6 +6,7 @@ all: harness-check
 
 validate:
 	$(PYTHON) tools/validate_library.py .
+	$(PYTHON) tools/export_dose_citations.py --check
 	$(PYTHON) tools/check_value_provenance.py .
 	$(PYTHON) tools/codex_harness_check.py .
 

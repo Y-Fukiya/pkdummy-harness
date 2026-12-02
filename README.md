@@ -27,6 +27,16 @@ It only improves auditability for deterministic workflow fixtures.
 
 ---
 
+## Source-referenced dose selection
+
+```bash
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam,tizanidine --n-subjects 3 --out-dir outputs/source_dose_demo
+```
+
+Each of the 37 drug specs records a dose, route and input duration for one administration. The reference identifies a US labeled regimen, a PK study described in a label, a human PK study, or a component strength in a combination product. For investigational agents, the study population and dose group identify the conditions used. Weight-based examples record the reference weight used for the conversion. The run manifest carries the regimen reference and model assessment. See [dose changes and sources](docs/SOURCE_REFERENCED_DOSES.md).
+
+Run the same specs from R by drug name with the [illustrated mrgsolve tutorial (Japanese)](docs/MRGSOLVE_FIRST_RUN.ja.md).
+
 ## Why this exists
 
 Validating an SDTM → ADaM → NCA/PopPK pipeline needs realistic-*shaped* inputs,
@@ -144,6 +154,8 @@ outputs/<run>/workflow/
   analysis_inputs/{ADPC,NCA_INPUT,POPPK_INPUT}.csv
   adapters/*.csv
 ```
+
+The following CSV excerpts are pinned historical 100 mg examples. The current single-dose specs use 200 mg orally for aciclovir and 70 mg over two hours for CDA1 at 70 kg.
 
 ### Sample: small molecule (hours scale)
 
