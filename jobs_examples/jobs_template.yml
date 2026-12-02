@@ -8,7 +8,7 @@ jobs:
 
   - name: abciximab
     route: iv
-    dose_mg: 5
+    # Use the registered single-bolus dose and reference weight.
     weight_ref_kg_for_abs: 70
     dailymed: true
     pubmed: false
