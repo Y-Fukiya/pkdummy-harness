@@ -29,9 +29,10 @@ regimen:
     source_locator: Methods, Study procedures, second paragraph; Table 2, Healthy controls column
     source_context: Healthy control participants received a 125 mg IV infusion over thirty minutes.
     selection_reason: Use the reported dose and thirty-minute input.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.5
+    infusion_duration_basis: reported_duration
     citation_version: 1
     source_title: Hepatic Clearance, but Not Gut Availability, of Erythromycin Is Altered in Patients With
       End-Stage Renal Disease
