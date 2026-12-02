@@ -26,17 +26,18 @@ regimen:
     source_dose: 5
     source_unit: g
     source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC1873801/
-    source_locator: Methods, Subjects and Protocol (first sentence)
+    source_locator: Methods, Protocol (first sentence, dose and infusion duration) and Subjects (population)
     source_context: After an overnight fast, participants received 5 g by a constant-rate IV input over
       one minute.
     selection_reason: Use the study dose and one-minute infusion.
-    checked_date: '2026-12-02'
+    checked_date: '2026-12-03'
     simulation_scope: single_administration
     infusion_h: 0.016666666666666666
+    infusion_duration_basis: reported_duration
     citation_version: 1
     source_title: 'Determination of inulin clearance by bolus intravenous injection in healthy subjects
       and ascitic patients: equivalence of systemic and renal clearances as glomerular filtration markers'
-    source_quote: after an overnight fast, 5 g of inulin
+    source_quote: 5 g of inulin […] were infused at a constant rate over 1 min
     source_population: Sixteen healthy male volunteers and eight men with decompensated cirrhosis and ascites
     context_ja: 原著がinulinと記載するInutest 5 gを1分間の一定速度で静注。後年の別試験はInutestをシニストリン製剤と報告したが、旧試験ロットの物質同定や国内イヌリードとの同等性は確認していない。国内添文の初期・維持注入へは外挿しない。
     evidence_kind: human_PK_study
