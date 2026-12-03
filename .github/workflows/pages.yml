@@ -55,6 +55,8 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: |
+          # The Jekyll container writes its output as root.
+          sudo chown -R "$(id -u):$(id -g)" _site
           npm install --prefix "$RUNNER_TEMP/mermaid-cli" --no-audit --no-fund @mermaid-js/mermaid-cli@11.12.0
           python tools/render_pages_diagrams.py _site docs --cli "$RUNNER_TEMP/mermaid-cli/node_modules/.bin/mmdc" --chrome "$(command -v google-chrome)"
       - name: Check rendered documentation links and section anchors
