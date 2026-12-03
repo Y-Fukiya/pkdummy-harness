@@ -8,6 +8,8 @@ lang_pair: /QUICKSTART.html
 
 # Quickstart: PK-like Dummy Data Harness
 
+For a first run, [generate CSVs for one drug and three subjects]({{ '/en/guide/' | relative_url }}#cli). This walkthrough uses five drugs to explore warnings and failures.
+
 Run a multi-drug demo and inspect the SDTM-like, ADPC-like, NCA and PopPK outputs.
 
 The harness produces synthetic PK datasets for developing and testing SDTM → ADaM → NCA / PopPK workflows. Clinical inference and dose design are outside its scope.

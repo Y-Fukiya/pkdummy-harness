@@ -342,3 +342,16 @@ def test_make_demo_sim_full_rejects_partial_iv_infusion_schedule(tmp_path: Path)
     )
     with pytest.raises(ValueError, match="positive infusion_h on every arm"):
         make_demo_sim_full(spec_yml=spec, out_csv=tmp_path / "sim.csv")
+
+
+def test_rerun_refuses_used_directory_before_updating_any_result(tmp_path):
+    output = tmp_path / "run"
+    options = {"drugs": ["apixaban"], "drugs_dir": ROOT / "drugs", "out_dir": output}
+    run_demo_set(**options, n_subjects_override=3)
+    previous = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+    # A directory created by an older release has no reservation marker.
+    (output / ".pkdummy-run").unlink()
+    del previous[Path(".pkdummy-run")]
+    with pytest.raises(ValueError, match="new or empty output directory"):
+        run_demo_set(**options, n_subjects_override=1, allow_validation_failed=False)
+    assert previous == {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}

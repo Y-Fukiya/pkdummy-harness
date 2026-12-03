@@ -1,5 +1,7 @@
 # Minimal Albuterol IV Example
 
+This fixed CSV example uses **0.5 mg** to test file structure and conversions. The current simulation spec uses **0.4 mg** per administration. To generate concentrations with the current regimen, follow the [run guide](../../docs/RUN_GUIDE.md#cli). See the [drug-specific dose ledger](../../docs/SOURCE_REFERENCED_DOSES.md).
+
 This is a tiny versioned IV fixture for checking the shape of downstream PK workflow outputs.
 
 It is intentionally small:

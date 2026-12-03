@@ -142,14 +142,19 @@ def _run_demo_set_mode(config: dict[str, Any], *, config_path: Path) -> HarnessR
     drugs = config.get("drugs")
     if not isinstance(drugs, list) or not drugs:
         raise ValueError("demo_set mode requires a non-empty drugs list.")
+    sampling = config.get("sampling") or {}
+    validation = config.get("validation") or {}
     result = run_demo_set(
         drugs=[str(drug) for drug in drugs],
         drugs_dir=_as_path(config.get("drugs_dir", "drugs"), label="drugs_dir"),
         out_dir=out_dir,
         sample_times_h=_times(config),
-        sampling_method=str((config.get("sampling") or {}).get("method", "linear")),
-        predose_mdv1=bool((config.get("sampling") or {}).get("predose_mdv1", False)),
-        allow_validation_failed=bool((config.get("validation") or {}).get("allow_failed", True)),
+        schedule_csv=sampling.get("schedule_csv"),
+        sampling_method=str(sampling.get("method", "linear")),
+        predose_mdv1=bool(sampling.get("predose_mdv1", False)),
+        warn_rel=float(validation.get("warn_rel", 0.25)),
+        fail_rel=float(validation.get("fail_rel", 0.50)),
+        allow_validation_failed=validation.get("allow_failed", True),
         variability=simulation.get("variability"),
         n_subjects_override=(
             int(simulation["n_subjects"]) if simulation.get("n_subjects") is not None else None

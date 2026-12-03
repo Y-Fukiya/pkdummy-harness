@@ -32,6 +32,7 @@ except ModuleNotFoundError:
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.run_directory import reserve_run_directory
 from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_sdtm_like_domains import make_sdtm_like_domains
 from tools.sample_clinical_timepoints import (
@@ -244,7 +245,7 @@ def run_workflow(
     else:
         raise ValueError("Provide either --drug or all of --pk, --targets, and --spec.")
 
-    out_path.mkdir(parents=True, exist_ok=True)
+    reserve_run_directory(out_path)
     reports_dir = out_path / "reports"
     raw_dir = out_path / "raw"
     sdtm_dir = out_path / "sdtm_like"
@@ -308,6 +309,8 @@ def run_workflow(
                 counts=result.counts,
                 warnings=result.warnings,
                 settings={
+                    "times_h": times_h,
+                    "schedule_csv": str(schedule_csv) if schedule_csv else None,
                     "validation_mode": "single_deterministic",
                     "warn_rel": warn_rel,
                     "fail_rel": fail_rel,

@@ -218,6 +218,7 @@ def test_run_workflow_reproducible_mode_stabilizes_manifest_and_trace(
     )
     manifest_first = (out_dir / "MANIFEST.yml").read_text(encoding="utf-8")
     trace_first = (out_dir / "trace.log").read_text(encoding="utf-8")
+    out_dir.rename(tmp_path / "first-run")
 
     run_workflow(
         sim_full_csv=sim_csv,

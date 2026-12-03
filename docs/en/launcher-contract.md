@@ -10,6 +10,8 @@ permalink: /en/launcher-contract/
 
 A CLI, Shiny or desktop front end can use the same YAML to start the harness. A launcher selects the inputs, invokes the command and reads the output files.
 
+Use a new or empty output directory for each run. An occupied destination returns an error before any files are written. Launchers must check the exit code before reading results from that path. For single-dose `demo_set` and `post_simulation`, select either `sampling.times_h` or `sampling.schedule_csv`. The CSV requires `NOMTIME_H` and optionally accepts `TPT` and `TPTNUM`. Both modes apply `validation.warn_rel` and `validation.fail_rel` to the numerical checks.
+
 ## Run
 
 ```bash

@@ -57,6 +57,7 @@ def _help_text() -> str:
             "",
             "Examples:",
             "  python -m tools.pk_fixture_cli doctor",
+            "  python -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk",
             "  python -m tools.pk_fixture_cli run harness_examples/demo_set.yml",
             "  python -m tools.pk_fixture_cli workflow --sim-full outputs/<run>/raw/sim_full.csv --drug aciclovir --times 0,1,2 --out-dir outputs/<run>/workflow",
             "",

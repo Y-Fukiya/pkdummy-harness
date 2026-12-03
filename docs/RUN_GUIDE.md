@@ -21,8 +21,19 @@ python3 -m venv .venv
 python3 -m pip install -r requirements.txt
 ```
 
-## CLIで5薬剤のデモを動かす
+## 1剤で最初の解析用CSVを作る
 {: #cli}
+
+[環境の準備](#setup)が済んだら、トリアゾラム3例をPythonで生成します。
+
+```sh
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
+```
+
+`outputs/first_pk/triazolam/workflow/analysis_inputs/` の `ADPC.csv` と `NCA_INPUT.csv` は各24行（3例×8採血時点）、`POPPK_INPUT.csv` は投与3行を加えた27行です。数値検査は `outputs/first_pk/summary.md` で確認できます。この例では Workflow と Validation は OK、Clinical は `clinical_hold` です。もう一度実行するときは新しい出力先を指定してください。
+
+## 5剤で警告と失敗の読み方を試す
+{: #five-drugs}
 
 [初回の環境準備](#setup)を済ませ、リポジトリのルートで次の2行を実行します。設定ファイルが対象薬剤、採血時点、出力先を指定します。このデモではPythonの解析式（`analytical_demo`）が濃度を計算します。
 
@@ -31,7 +42,7 @@ python3 -m tools.pk_fixture_cli doctor
 python3 -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 ```
 
-`doctor` は環境を点検します。任意のRパッケージが未導入でも、このPythonデモは実行できます。出力先は `outputs/demo_set_config/` です。実行済みの設定で再試行するときは、前回分を保存するか、設定のコピーで `out_dir` を変更してください。
+`doctor` は環境を点検します。任意のRパッケージが未導入でも、このPythonデモは実行できます。出力先は `outputs/demo_set_config/` です。再実行には、設定をコピーして新しい `out_dir` を指定してください。
 
 ## 薬剤と投与条件を選ぶ
 {: #select}

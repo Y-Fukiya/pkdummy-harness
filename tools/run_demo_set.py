@@ -24,6 +24,7 @@ import yaml
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.run_directory import reserve_run_directory
 from tools.run_workflow import WorkflowResult, run_workflow
 from tools.sample_clinical_timepoints import parse_times
 from tools.export_fixture_context import CONTEXT_FIELDS, context_columns, load_manifest_fixture_context
@@ -399,6 +400,9 @@ def run_demo_set(
     out_dir: Path | str,
     drugs_dir: Path | str = "drugs",
     sample_times_h: list[float] | None = None,
+    schedule_csv: Path | str | None = None,
+    warn_rel: float = 0.25,
+    fail_rel: float = 0.50,
     sampling_method: str = "linear",
     predose_mdv1: bool = False,
     allow_validation_failed: bool = True,
@@ -409,7 +413,12 @@ def run_demo_set(
         raise ValueError("At least one drug slug is required.")
     out_path = Path(out_dir)
     drugs_path = Path(drugs_dir)
-    times = sample_times_h or DEFAULT_SAMPLE_TIMES_H
+    if schedule_csv is not None and sample_times_h is not None:
+        raise ValueError("Choose either sample_times_h or schedule_csv.")
+    if len(set(drugs)) != len(drugs):
+        raise ValueError("Drug slugs must be unique.")
+    times = None if schedule_csv is not None else (sample_times_h or DEFAULT_SAMPLE_TIMES_H)
+    reserve_run_directory(out_path)
     workflows: dict[str, WorkflowResult] = {}
     fixture_contexts: dict[str, dict[str, Any]] = {}
     summary_rows: list[dict[str, Any]] = []
@@ -431,6 +440,9 @@ def run_demo_set(
             drug=slug,
             drugs_dir=drugs_path,
             times_h=times,
+            schedule_csv=schedule_csv,
+            warn_rel=warn_rel,
+            fail_rel=fail_rel,
             method=sampling_method,
             predose_mdv1=predose_mdv1,
             allow_validation_failed=allow_validation_failed,
@@ -510,6 +522,9 @@ def run_demo_set(
             "settings": {
                 "drugs_dir": str(drugs_path),
                 "sample_times_h": times,
+                "schedule_csv": str(schedule_csv) if schedule_csv is not None else None,
+                "warn_rel": warn_rel,
+                "fail_rel": fail_rel,
                 "sampling_method": sampling_method,
                 "predose_mdv1": predose_mdv1,
                 "n_subjects_override": n_subjects_override,

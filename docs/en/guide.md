@@ -36,8 +36,19 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Run the five-drug CLI demo
+## Generate your first analysis CSVs for one drug
 {: #cli}
+
+After [setup](#setup), generate three synthetic triazolam subjects with Python.
+
+```sh
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
+```
+
+Open `outputs/first_pk/triazolam/workflow/analysis_inputs/`. Both `ADPC.csv` and `NCA_INPUT.csv` have 24 rows (three subjects at eight sampling times). `POPPK_INPUT.csv` adds three dose rows for a total of 27. In `outputs/first_pk/summary.md`, Workflow and Validation are OK and Clinical is `clinical_hold`. Choose a fresh output directory for each run.
+
+## Explore warnings and failures in the five-drug demo
+{: #five-drugs}
 
 After [setup](#setup), run the two commands below. The YAML configuration selects the drugs, sampling times and output directory. This demo uses the Python analytical solution (`analytical_demo`) to calculate concentrations.
 
@@ -46,7 +57,7 @@ python3 -m tools.pk_fixture_cli doctor
 python3 -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 ```
 
-`doctor` reports the available tools. R packages are optional for the Python demo. Look in `outputs/demo_set_config/` for the results. Before repeating the run, save the previous output or set a new `out_dir` in a copy of the configuration.
+`doctor` reports the available tools. R packages are optional for the Python demo. Look in `outputs/demo_set_config/` for the results. To repeat the run, set a fresh `out_dir` in a copy of the configuration.
 
 ## Choose drugs and inspect their regimens
 {: #select}

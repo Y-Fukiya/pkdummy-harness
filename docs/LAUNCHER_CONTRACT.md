@@ -2,6 +2,8 @@
 
 この文書は、Shiny Cloud、Tauri、CLIなどの薄いUIからハーネスを呼ぶための契約です。
 
+各実行には新規または空の出力先を指定します。使用済みの場合は書き込み前にエラーで終了します。ランチャーは終了コードを確認し、開始できなかった実行の結果として既存ファイルを読み込まないでください。単回投与の `demo_set` と `post_simulation` は `sampling.times_h` と `sampling.schedule_csv` のいずれかを使用します。CSVの列は `NOMTIME_H`、任意で `TPT`・`TPTNUM` です。両モードで `validation.warn_rel` と `validation.fail_rel` が数値判定に適用されます。
+
 ## Principle
 
 UIはハーネスの中身を再実装しません。UIは設定ファイルを選び、`python -m tools.pk_fixture_cli run` または `run_harness.py` を実行し、生成されたmanifest/status/CSVを表示します。

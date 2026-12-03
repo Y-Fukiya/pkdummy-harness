@@ -1,5 +1,7 @@
 # Minimal CDA1 (monoclonal antibody) IV Example
 
+This fixed CSV example uses **100 mg** to test file structure and conversions. The current simulation spec uses **70 mg** per administration. To generate concentrations with the current regimen, follow the [run guide](../../docs/RUN_GUIDE.md#cli). See the [drug-specific dose ledger](../../docs/SOURCE_REFERENCED_DOSES.md).
+
 A tiny versioned IV fixture for a **long-half-life monoclonal antibody** (CDA1,
 an anti-*C. difficile* toxin A mAb; fixture terminal t1/2 ~ 24 days). It exists
 to show the *shape* of downstream PK workflow outputs for a biologic, which

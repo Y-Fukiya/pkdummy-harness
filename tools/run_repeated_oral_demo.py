@@ -31,6 +31,7 @@ except ModuleNotFoundError:
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.run_directory import reserve_run_directory
 from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_repeated_nca import make_repeated_nca
 from tools.make_sdtm_like_domains import _arm_dose, _spec_drug_name, _spec_route, make_sdtm_like_domains
@@ -799,6 +800,7 @@ def run_repeated_oral_demo(
     study_id = _study_id(config, spec)
     study_start = _study_start(config)
     output = Path(out_dir)
+    reserve_run_directory(output)
     drug_out = output / slug
     raw_dir = drug_out / "raw"
     workflow_dir = drug_out / "workflow"

@@ -1,5 +1,7 @@
 # Quickstart: PK-like Dummy Data Harness
 
+初回は[1剤・3例のCSV生成](RUN_GUIDE.md#cli)から始められます。以下は5剤で警告と失敗を確認する演習です。
+
 このQuickstartは、初めてこのリポジトリを触る人が **複数薬剤デモを実行し、SDTM-like -> ADPC/NCA/PopPK入力まで確認する** ための最短手順です。
 
 このハーネスは臨床推論や投与設計のためのものではありません。目的は、SDTM -> ADaM -> NCA / PopPK workflowを開発・検証するための実データ風dummy fixtureを作ることです。

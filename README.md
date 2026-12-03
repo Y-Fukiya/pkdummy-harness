@@ -30,8 +30,10 @@ It only improves auditability for deterministic workflow fixtures.
 ## Source-referenced dose selection
 
 ```bash
-python3 -m tools.pk_fixture_cli simulate --drugs triazolam,tizanidine --n-subjects 3 --out-dir outputs/source_dose_demo
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
 ```
+
+Open `outputs/first_pk/triazolam/workflow/analysis_inputs/ADPC.csv` (24 data rows). Use a new output directory when repeating the run.
 
 Each of the 37 drug specs records a dose, route and input duration for one administration. The reference identifies a US labeled regimen, a PK study described in a label, a human PK study, or a component strength in a combination product. For investigational agents, the study population and dose group identify the conditions used. Weight-based examples record the reference weight used for the conversion. The run manifest carries the regimen reference and model assessment. See [dose changes and sources](docs/SOURCE_REFERENCED_DOSES.md).
 
@@ -130,7 +132,7 @@ event contract and are not interpreted by the single-dose validator:
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
+  harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 `run_workflow.py` also accepts `--schedule-csv` for existing sampling times and

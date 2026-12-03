@@ -273,3 +273,24 @@ def test_run_harness_rejects_invalid_config_before_dispatch(tmp_path: Path) -> N
 
     with pytest.raises(ValueError, match="drugs must be a non-empty list"):
         run_harness(config)
+
+
+def test_demo_set_rejects_ambiguous_schedule_and_invalid_thresholds():
+    config = {
+        "version": "0.1", "mode": "demo_set", "out_dir": "out", "drugs": ["aciclovir"],
+        "sampling": {"times_h": [1, 2], "schedule_csv": "schedule.csv"},
+        "validation": {"warn_rel": 0.5, "fail_rel": 0.1, "allow_failed": "false"},
+    }
+    issues = validate_harness_config(config)
+    assert any("either sampling.times_h" in issue for issue in issues)
+    assert any("less than or equal" in issue for issue in issues)
+    assert any("must be a boolean" in issue for issue in issues)
+
+
+def test_repeated_mode_rejects_single_dose_sampling_and_thresholds():
+    config = yaml.safe_load((ROOT / "harness_examples/demo_repeated_oral_trough_ss_50.yml").read_text(encoding="utf-8"))
+    config["sampling"]["schedule_csv"] = "schedule.csv"
+    config["validation"]["warn_rel"] = 0.05
+    issues = validate_harness_config(config)
+    assert any("sampling.schedule_csv" in issue for issue in issues)
+    assert any("validation.warn_rel" in issue for issue in issues)

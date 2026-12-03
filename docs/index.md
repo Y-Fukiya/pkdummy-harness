@@ -16,10 +16,10 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
     </div>
     <div class="run-card">
       <div class="run-head">デモの実行例 <code>analytical_demo</code></div>
-      <dl><div><dt>入力設定</dt><dd><code>demo_set.yml</code></dd></div>
-      <div><dt>生成対象</dt><dd>5薬剤の合成データ</dd></div>
-      <div><dt>実行全体</dt><dd><strong class="warn">WARN</strong></dd></div></dl>
-      <a href="{{ '/guide/' | relative_url }}#results">薬剤ごとの判定を読む <span aria-hidden="true">→</span></a>
+      <dl><div><dt>薬剤</dt><dd>トリアゾラム・3例</dd></div>
+      <div><dt>採血</dt><dd>1例8時点</dd></div>
+      <div><dt>解析用CSV</dt><dd>ADPC 24行・PopPK入力 27行</dd></div></dl>
+      <a href="{{ '/guide/' | relative_url }}#cli">生成したCSVを確認する <span aria-hidden="true">→</span></a>
     </div>
   </div>
 </div>

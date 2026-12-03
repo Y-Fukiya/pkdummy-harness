@@ -286,3 +286,42 @@ def test_run_harness_cli(tmp_path: Path) -> None:
     assert (out_dir / "HARNESS_MANIFEST.yml").exists()
     assert (out_dir / "HARNESS_STATUS.json").exists()
     assert "status_json:" in completed.stdout
+
+
+def test_demo_set_uses_schedule_and_thresholds(tmp_path: Path) -> None:
+    drugs_dir = tmp_path / "drugs"
+    write_demo_drug(drugs_dir, "iv_demo")
+    pk_path = drugs_dir / "iv_demo" / "pk.yml"
+    pk = yaml.safe_load(pk_path.read_text(encoding="utf-8"))
+    # The synthetic AUC differs from the dose/CL check by 20%.
+    pk["derived"]["CL_abs_L_per_h_at_70kg"] *= 1.20
+    write_yaml(pk_path, pk)
+    schedule = tmp_path / "times.csv"
+    schedule.write_text("NOMTIME_H,TPT,TPTNUM\n2,Visit A,10\n6,Visit B,20\n", encoding="utf-8")
+    output = tmp_path / "scheduled"
+    config = {
+        "version": "0.1", "mode": "demo_set", "drugs": ["iv_demo"],
+        "drugs_dir": str(drugs_dir), "out_dir": str(output),
+        "simulation": {"n_subjects": 1}, "sampling": {"schedule_csv": str(schedule)},
+        "validation": {"warn_rel": 0.05, "fail_rel": 0.10, "allow_failed": True},
+    }
+    path = tmp_path / "config.yml"
+    write_yaml(path, config)
+    run_harness(path)
+    workflow = output / "iv_demo" / "workflow"
+    samples = read_csv(workflow / "raw" / "clinical_samples.csv")
+    assert [(r["NOMTIME_H"], r["TPT"], r["TPTNUM"]) for r in samples] == [
+        ("2", "Visit A", "10"), ("6", "Visit B", "20")
+    ]
+    manifest = yaml.safe_load((workflow / "MANIFEST.yml").read_text(encoding="utf-8"))
+    assert manifest["validation"]["status"] == "FAILED"
+    assert manifest["settings"]["warn_rel"] == 0.05
+    assert manifest["settings"]["fail_rel"] == 0.10
+
+    config["out_dir"] = str(tmp_path / "stopped")
+    config["validation"]["allow_failed"] = False
+    write_yaml(path, config)
+    assert run_harness(path).status == "FAILED"
+    stopped = tmp_path / "stopped" / "iv_demo" / "workflow"
+    assert not (stopped / "analysis_inputs").exists()
+    assert yaml.safe_load((stopped / "MANIFEST.yml").read_text(encoding="utf-8"))["settings"]["schedule_csv"] == str(schedule)

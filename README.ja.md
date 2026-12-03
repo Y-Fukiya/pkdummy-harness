@@ -60,8 +60,10 @@ SDTM → ADaM → NCA/PopPK のパイプライン検証には「形」が現実�
 ## 薬剤を選んで濃度データを作る
 
 ```bash
-python3 -m tools.pk_fixture_cli simulate --drugs triazolam,tizanidine --n-subjects 3 --out-dir outputs/source_dose_demo
+python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
 ```
+
+生成した `outputs/first_pk/triazolam/workflow/analysis_inputs/ADPC.csv` は24行（3例×8時点）です。再実行には新しい出力先を指定します。
 
 37薬剤のspecに、原典で確認した1回分の投与条件を記録しています。米国添付文書の用量、添付文書中のPK試験、ヒト試験の投与量、配合剤中の成分量を区別しています。治験薬の試験用量や体重70 kgでの換算値は、採用した集団・条件とともに確認できます。[薬剤別の投与条件・原典](docs/SOURCE_REFERENCED_DOSES.md)
 
@@ -121,7 +123,7 @@ python3 tools/run_workflow.py \
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
+  harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 `run_workflow.py` は既存採血時点用の `--schedule-csv`、既存 DM/LB/VS/PC skeleton 用の

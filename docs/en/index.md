@@ -17,10 +17,10 @@ lang_pair: /
     </div>
     <div class="run-card">
       <div class="run-head">Example run <code>analytical_demo</code></div>
-      <dl><div><dt>Configuration</dt><dd><code>demo_set.yml</code></dd></div>
-      <div><dt>Output</dt><dd>Synthetic data for five drugs</dd></div>
-      <div><dt>Overall status</dt><dd><strong class="warn">WARN</strong></dd></div></dl>
-      <a href="{{ '/en/guide/' | relative_url }}#results">Read the individual results <span aria-hidden="true">→</span></a>
+      <dl><div><dt>Drug</dt><dd>Triazolam, three subjects</dd></div>
+      <div><dt>Sampling</dt><dd>Eight times per subject</dd></div>
+      <div><dt>Analysis CSVs</dt><dd>24 ADPC rows and 27 PopPK input rows</dd></div></dl>
+      <a href="{{ '/en/guide/' | relative_url }}#cli">Inspect the generated CSVs <span aria-hidden="true">→</span></a>
     </div>
   </div>
 </div>

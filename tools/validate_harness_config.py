@@ -34,6 +34,12 @@ def _validate_sampling(config: dict[str, Any], issues: list[str]) -> None:
         return
     has_times = sampling.get("times_h") is not None
     has_schedule = sampling.get("schedule_csv") is not None
+    if has_times and has_schedule:
+        issues.append("Choose either sampling.times_h or sampling.schedule_csv.")
+    if has_schedule and not _is_non_empty_string(sampling["schedule_csv"]):
+        issues.append("sampling.schedule_csv must be a non-empty path")
+    if config.get("mode") == "demo_set" and "jitter_min" in sampling:
+        issues.append("sampling.jitter_min is supported only in post_simulation mode")
     if not has_times and not has_schedule:
         issues.append("sampling.times_h or sampling.schedule_csv is required")
     if has_times:
@@ -65,9 +71,20 @@ def _validate_validation(config: dict[str, Any], issues: list[str]) -> None:
         return
     if "max_loops" in validation:
         issues.append("validation.max_loops is no longer supported; validation is a single deterministic check")
-    for key in ("warn_rel", "fail_rel"):
-        if key in validation and not _is_non_negative_number(validation[key]):
+    if "allow_failed" in validation and not isinstance(validation["allow_failed"], bool):
+        issues.append("validation.allow_failed must be a boolean")
+    if config.get("mode") == "repeated_oral_demo":
+        for key in ("warn_rel", "fail_rel"):
+            if key in validation:
+                issues.append(f"validation.{key} is a single-dose threshold and is unsupported in repeated_oral_demo")
+        return
+    warn = validation.get("warn_rel", 0.25)
+    fail = validation.get("fail_rel", 0.50)
+    for key, value in (("warn_rel", warn), ("fail_rel", fail)):
+        if isinstance(value, bool) or not _is_non_negative_number(value):
             issues.append(f"validation.{key} must be a non-negative number")
+    if _is_non_negative_number(warn) and _is_non_negative_number(fail) and float(warn) > float(fail):
+        issues.append("validation.warn_rel must be less than or equal to validation.fail_rel")
 
 
 def _validate_variability(simulation: dict[str, Any], issues: list[str]) -> None:
@@ -215,6 +232,9 @@ def _validate_repeated_oral_demo(config: dict[str, Any], issues: list[str]) -> N
     if not isinstance(sampling, dict):
         issues.append("sampling must be a mapping")
     else:
+        for key in ("schedule_csv", "times_h", "jitter_min", "predose_mdv1"):
+            if key in sampling:
+                issues.append(f"sampling.{key} is unsupported in repeated_oral_demo; use trough_times_h and ss_times_after_dose_h")
         trough = _validate_numeric_list(sampling.get("trough_times_h"), "sampling.trough_times_h", issues)
         ss = _validate_numeric_list(sampling.get("ss_times_after_dose_h"), "sampling.ss_times_after_dose_h", issues)
         if trough and any(value < 0 for value in trough):
