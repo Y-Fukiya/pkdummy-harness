@@ -439,6 +439,11 @@ def test_fixture_half_life_comparison_and_declared_summary_are_separate(tmp_path
     values = {c.label: c.observed for c in declared.comparisons}
     assert values["targets.t_half"] == pytest.approx(2)
     assert values["pk_parsed.half_life_h"] == pytest.approx(1)
+    report_text = render_markdown(declared, sim, pk, targets)
+    summary_table = report_text.split("## Comparisons")[0]
+    assert "| Terminal half-life arithmetic mean | 2 h |" in summary_table
+    assert "| Terminal half-life median | 1 h |" in summary_table
+    assert "a typical simulated subject" in report_text
 
     write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": "arithmetic_mean", "comparison_statistic": "harmonic_mean"}}})
     configured = validate_simulation(sim, pk, targets)
