@@ -78,3 +78,8 @@ footer { border-top: 1px solid var(--line); background: white; }
 
 nav .language { color: var(--link); text-decoration: underline; text-underline-offset: .24em; }
 @media (max-width: 46rem) { .bar nav { gap: 0 1rem; } }
+
+.workflow-chart { margin: 1.25rem 0; }
+.workflow-chart > div { overflow-x: auto; padding: .65rem; border: 1px solid var(--line); border-radius: .35rem; background: white; }
+.workflow-chart img { display: block; margin-inline: auto; height: auto; }
+.workflow-chart figcaption { margin-top: .35rem; font-size: .9rem; }
