@@ -11,7 +11,7 @@ permalink: /en/cdisc-api-supplement/
 `tools/fetch_cdisc_reference.py` downloads reference DM/EX CSVs so you can inspect their column structure. [Dataset Generator API](https://cdiscdataset.com/api-docs)
 
 ```bash
-python tools/fetch_cdisc_reference.py \
+python3 -m tools.pk_fixture_cli cdisc-reference \
   --out-dir outputs/cdisc_reference/cardio_50 \
   --domains DM,EX \
   --num-subjects 50 \

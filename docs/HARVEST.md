@@ -1,19 +1,16 @@
-# Harvest (DailyMed / PubMed) → CL/V extraction → template generation
+---
+layout: page
+title: DailyMed・PubMedからPKパラメータ候補を収集する
+lang: ja
+lang_pair: /en/harvest/
+permalink: /HARVEST.html
+---
 
-このリポジトリ(v0.6)では、v0.3の形式（`pk.yml / spec / targets`）を維持したまま、
+# DailyMed・PubMedからPKパラメータ候補を収集する
 
-- **DailyMed (SPL)** からラベルを取得
-- **PubMed / PMC**（オープンアクセスがあれば全文XML）からテキスト取得
-- テキストから **CL / V / t1/2 / F** を正規表現で抽出
-- `drugs/<drug>/` 以下へ **テンプレを自動生成**
+現在の `INDEX.csv` には37剤が登録され、リポジトリの `EXCLUDED.csv` はヘッダーのみ（除外0件）です。登録薬の値・単位・出典は[薬剤別パラメータ台帳]({{ '/parameters/' | relative_url }})、データ生成の手順は[実行ガイド]({{ '/guide/' | relative_url }})から確認できます。
 
-を行うスクリプトを追加しました。
-
-v0.8 ではさらに、取りこぼしの原因を**機械可読な理由コード**として `EXCLUDED.csv` に出力し、
-理由別の救済（table行 `PKROW:` の直接解析／t1/2からの導出）を自動で試します。
-
-> 重要：論文は**抄録にCL/Vが無い**ことが多く、PMCに全文が無い（=著作権で取得できない）場合は抽出できません。  
-> その場合は `jobs.yml` に「確実なソース（PDF/URL）」を追加するか、手で値を入れてください。
+新しい出典を調べるときは、対象薬のジョブを作成します。収集ツールはDailyMedのSPLやPubMedの抄録・利用可能なPMC本文からCL、V、半減期、Fの候補を抽出し、薬剤別のテンプレートを生成します。更新を採用する前に、各値を原典の該当箇所と照合してください。
 
 ## 1) 依存関係
 
@@ -72,7 +69,7 @@ PubMed側をPMID指定したい場合：
 
 ## 3) 実行
 
-リポジトリ直下で：
+次のコマンドは `--repo` に指定した作業コピーの薬剤ファイルと除外台帳を更新します。対象薬のジョブを `jobs.yml` に保存し、作業コピーの直下で実行してください。
 
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
@@ -111,7 +108,7 @@ python tools/rebuild_index.py
 - CL/Vの単位はできる範囲で `L/h` or `L/h/kg`, `L` or `L/kg` へ変換します
   - 変換した場合は `pk.yml:derived.notes` に記録されます
 - **oralのCL/VはCL/F, V/Fとして載っていることが多い**ため、テンプレ生成では `theta.F1=1.0` をデフォルトにしています
-  - もしソースが「systemic CL/V」と明確なら、`theta.F1` と `CL/V` を自分で整合させてください
+  - CL/Vのbasisは元の試験デザイン・算出法・出典の定義で確認してください。経口製剤のラベルに静注由来のsystemic CL/Vが記載されることもあります。根拠が不明なら未確認として残します。
   - v0.6 では `param_basis` により **CL と CL/F（V と V/F）の優先順位**を指定できます
     - `auto` (デフォルト): `route: oral` → apparent（CL/F, V/F）を優先 / `route: iv` → systemic（CL, V）を優先
     - `apparent`: 常に CL/F, V/F を優先（両方あるとき）
@@ -120,19 +117,21 @@ python tools/rebuild_index.py
 
 ## 5) うまくいかない時の定石
 
-- `reports/harvest_report.json` で `missing: ["clearance"]` 等になっている → ソースにCL/Vが書かれていません
+- `reports/harvest_report.json` で `missing: ["clearance"]` 等になっている場合は、原典に記載があるか、抽出が失敗したかを確認する
   - v0.8 では `reason_codes` と `EXCLUDED.csv:reason_json` に「なぜ拾えなかったか」が残ります
   - DailyMedの別SETIDを試す（brand/genericで差がある）
   - PubMed/PMCの別論文（PMCIDがあるもの）を指定する
-  - それでも無理なら手入力（その方が早いケースが多い）
+  - 手入力する場合も元の数値・単位・根拠を記録する
 
 
-## 5) いちばん速い実行フロー（"除外22"だけ回す）
+## 6) v0.1で除外された22件の再調査
 
-v0.1相当の「15 selected / 22 excluded」を **all_pk_parameters_combined.csv から再現**し、
-除外22薬剤だけを harvest にかける最短手順です。
+v0.1の入力CSVでは、当時の抽出条件で15件を採用し、22件を除外しました。保存済みの22件のジョブのうち、19件は現在の37剤に含まれています。以下の手順は当時の候補を再調査するときに使います。
 
-### 5.1 jobs.yml を作る（除外22）
+元CSVの変換と除外結果の集計には pandas が必要です（`python -m pip install -e ".[harvest,jobs]"`）。元の `all_pk_parameters_combined.csv` はリポジトリに同梱していません。手元に元CSVがある場合は次のコマンドでジョブを再生成できます。元CSVがない場合は同梱の `jobs/jobs_excluded22_v01.yml` を次の収集コマンドの `--jobs` に指定してください。
+
+### 6.1 元CSVから当時のジョブを作る
+
 ```bash
 python tools/make_jobs_from_csv_v01.py --in all_pk_parameters_combined.csv --out jobs_excluded22.yml
 ```
@@ -142,7 +141,8 @@ python tools/make_jobs_from_csv_v01.py --in all_pk_parameters_combined.csv --out
 S-Mephenytoin、dAb2、BAY794620 の3件は登録量がありません。既定では `UNRESOLVED_REGIMEN` として記録し、後続の薬剤を処理します。1件でも未解決なら終了コードは2です。
 未登録の薬剤を生成する際はジョブに根拠を確認した `dose_mg` を指定します。明示的な `--default-dose-mg` は用量未指定の全ジョブへの一括指定です。
 
-### 5.2 harvest → EXCLUDED集計 → 次の改善ポイント抽出
+### 6.2 当時の候補を再収集して結果を集計する
+
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
   --jobs jobs_excluded22.yml --repo .
@@ -156,7 +156,10 @@ python tools/summarize_excluded.py --excluded EXCLUDED.csv --out-md reports/excl
 - `reports/excluded_summary.md` に **理由コード集計** と **次のパーサ強化候補** がまとまります
 
 
-### 5.3 ワンショットで回す
+### 6.3 元CSVから一括実行する
+
+収集が終了コード2で止まった場合は `reports/harvest_report.json` と `EXCLUDED.csv` に理由が残ります。一括コマンドは、その時点で後続のインデックス再作成・集計を終了します。
+
 ```bash
 python tools/run_excluded22_flow.py --csv all_pk_parameters_combined.csv --repo .
 ```

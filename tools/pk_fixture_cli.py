@@ -19,39 +19,53 @@ class CommandSpec:
     summary: str
 
 
-COMMANDS: dict[str, CommandSpec] = {
-    "doctor": CommandSpec("tools.doctor", "Check local Python/R/Quarto/simPop readiness."),
-    "simulate": CommandSpec("tools.run_demo_set", "Select drugs and generate concentration and analysis CSVs from their recorded regimens."),
-    "run": CommandSpec("tools.run_harness", "Run a harness YAML config."),
-    "workflow": CommandSpec("tools.run_workflow", "Run post-simulation validate/sample/SDTM-like/analysis workflow."),
-    "validate-simulation": CommandSpec("tools.validate_simulation", "Recalculate AUC/Cmax/Tmax/t1/2 from sim_full.csv."),
-    "validate-config": CommandSpec("tools.validate_harness_config", "Validate a run_harness YAML config."),
-    "sample-timepoints": CommandSpec("tools.sample_clinical_timepoints", "Sample dense simulation output at nominal clinical times."),
-    "make-sdtm": CommandSpec("tools.make_sdtm_like_domains", "Generate limited SDTM-like DM/VS/LB/EX/PC CSVs."),
-    "make-analysis": CommandSpec("tools.make_analysis_inputs", "Generate ADPC/NCA/PopPK smoke-test input CSVs."),
-    "downstream-smoke": CommandSpec("tools.run_downstream_smoke", "Run downstream NCA/PopPK parser smoke checks."),
-    "site-adapter": CommandSpec("tools.make_site_adapters", "Generate site-specific adapter CSVs from a YAML mapping."),
-    "external-validation": CommandSpec("tools.run_external_tool_validation", "Probe or run optional Phoenix/NONMEM/nlmixr2 profiles."),
-    "manifest-viewer": CommandSpec("tools.render_manifest_viewer", "Render a MANIFEST.yml to a static HTML viewer."),
-    "examples-check": CommandSpec("tools.check_examples", "Regenerate versioned examples in a temp dir and compare."),
-    "audit-library": CommandSpec("tools.audit_library_priorities", "Read-only internal-first library priority audit."),
-    "cdisc-reference": CommandSpec("tools.fetch_cdisc_reference", "Fetch optional CDISC DM/EX reference fixtures."),
+COMMAND_GROUPS: dict[str, dict[str, CommandSpec]] = {
+    "Choose a workflow": {
+        "simulate": CommandSpec("tools.run_demo_set", "Select drugs and generate concentration and analysis CSVs from their recorded regimens."),
+        "run": CommandSpec("tools.run_harness", "Run a harness YAML config."),
+        "workflow": CommandSpec("tools.run_workflow", "Run post-simulation validate/sample/SDTM-like/analysis workflow."),
+    },
+    "Environment": {
+        "doctor": CommandSpec("tools.doctor", "Check local Python/R/Quarto/simPop readiness."),
+    },
+    "Individual workflow steps": {
+        "validate-config": CommandSpec("tools.validate_harness_config", "Validate a run_harness YAML config."),
+        "validate-simulation": CommandSpec("tools.validate_simulation", "Recalculate AUC/Cmax/Tmax/t1/2 from sim_full.csv."),
+        "sample-timepoints": CommandSpec("tools.sample_clinical_timepoints", "Sample dense simulation output at nominal clinical times."),
+        "make-sdtm": CommandSpec("tools.make_sdtm_like_domains", "Generate limited SDTM-like DM/VS/LB/EX/PC CSVs."),
+        "make-analysis": CommandSpec("tools.make_analysis_inputs", "Generate ADPC/NCA/PopPK smoke-test input CSVs."),
+    },
+    "Optional integrations and reference data": {
+        "downstream-smoke": CommandSpec("tools.run_downstream_smoke", "Run downstream NCA/PopPK parser smoke checks."),
+        "site-adapter": CommandSpec("tools.make_site_adapters", "Generate site-specific adapter CSVs from a YAML mapping."),
+        "external-validation": CommandSpec("tools.run_external_tool_validation", "Probe or run optional Phoenix/NONMEM/nlmixr2 profiles."),
+        "cdisc-reference": CommandSpec("tools.fetch_cdisc_reference", "Fetch external DM/EX samples for column comparison."),
+    },
+    "Inspection and maintenance": {
+        "manifest-viewer": CommandSpec("tools.render_manifest_viewer", "Render a MANIFEST.yml to a static HTML viewer."),
+        "examples-check": CommandSpec("tools.check_examples", "Regenerate versioned examples in a temp dir and compare."),
+        "audit-library": CommandSpec("tools.audit_library_priorities", "Read-only internal-first library priority audit."),
+    },
 }
+COMMANDS = {name: spec for group in COMMAND_GROUPS.values() for name, spec in group.items()}
 
 
-def _help_text() -> str:
-    width = max(len(name) for name in COMMANDS)
+def _help_text(*, show_all: bool = False) -> str:
     lines = [
         "pk_fixture_cli: CLI entrypoint for pkdummy-harness",
         "",
         "Usage:",
         "  python -m tools.pk_fixture_cli <command> [args...]",
         "  (run from the repository root)",
-        "",
-        "Commands:",
     ]
-    for name, spec in COMMANDS.items():
-        lines.append(f"  {name:<{width}}  {spec.summary}")
+    titles = COMMAND_GROUPS if show_all else ("Choose a workflow", "Environment")
+    for title in titles:
+        commands = COMMAND_GROUPS[title]
+        width = max(map(len, commands))
+        lines.extend(["", f"{title}:"])
+        lines.extend(f"  {name:<{width}}  {spec.summary}" for name, spec in commands.items())
+    if not show_all:
+        lines.extend(["", "All commands by purpose: python -m tools.pk_fixture_cli --help-all"])
     lines.extend(
         [
             "",
@@ -59,7 +73,7 @@ def _help_text() -> str:
             "  python -m tools.pk_fixture_cli doctor",
             "  python -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk",
             "  python -m tools.pk_fixture_cli run harness_examples/demo_set.yml",
-            "  python -m tools.pk_fixture_cli workflow --sim-full outputs/<run>/raw/sim_full.csv --drug aciclovir --times 0,1,2 --out-dir outputs/<run>/workflow",
+            "  python -m tools.pk_fixture_cli workflow --sim-full outputs/first_pk/triazolam/raw/sim_full.csv --drug triazolam --times 0,1,2 --out-dir outputs/resampled_pk",
             "",
             "Boundary:",
             "  Generated data are workflow fixtures, not clinical inference or dose-selection evidence.",
@@ -78,6 +92,9 @@ def _load_main(module_name: str) -> Callable[[list[str] | None], int]:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["--help-all"]:
+        print(_help_text(show_all=True))
+        return 0
     if not args or args[0] in {"-h", "--help", "help"}:
         print(_help_text())
         return 0

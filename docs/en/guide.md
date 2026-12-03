@@ -11,6 +11,8 @@ lang_pair: /guide/
 
 [Run the CLI demo](#cli) · [Choose drugs](#select) · [Ask an AI agent](#ai) · [Read the results](#results) · [Generate concentrations in R](#r)
 
+Use [`simulate`](#cli) to choose drugs and subjects, [`run`](#five-drugs) to reproduce a saved YAML configuration, or [`workflow`](#r) to turn an existing single-dose `sim_full.csv` into sampled records and analysis inputs. Run `doctor` to check your environment. For individual processing steps and optional integrations, run `python3 -m tools.pk_fixture_cli --help-all`.
+
 ## Set up your working directory
 {: #setup}
 

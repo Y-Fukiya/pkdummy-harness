@@ -3,7 +3,7 @@
 `tools/fetch_cdisc_reference.py` は、[CDISC Dataset Generator API](https://cdiscdataset.com/api-docs) からDM/EXのCSVを取得し、列構造を確認するための任意アダプタです。
 
 ```bash
-python tools/fetch_cdisc_reference.py \
+python3 -m tools.pk_fixture_cli cdisc-reference \
   --out-dir outputs/cdisc_reference/cardio_50 \
   --domains DM,EX \
   --num-subjects 50 \

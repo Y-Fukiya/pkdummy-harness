@@ -24,7 +24,7 @@ flowchart LR
 
 `run_harness.py` は設定ファイルから既存ツールを呼び出す共通入口です。Shiny Cloud、Tauri、CLIのどれからでも同じconfigを使えるようにするための薄いdispatcherです。
 
-`tools/pk_fixture_cli.py` は正式なstandalone CLI入口です。リポジトリのルートから `python3 -m tools.pk_fixture_cli ...` として実行します（checkout前提のため専用のconsole scriptは提供していません）。
+`tools/pk_fixture_cli.py` は正式なstandalone CLI入口です。リポジトリのルートから `python3 -m tools.pk_fixture_cli ...` として実行します（checkout前提のため専用のconsole scriptは提供していません）。 主要な使い方は `--help`、個別処理・外部連携を含む全コマンドは `--help-all` で確認できます。
 
 UI/launcherから呼ぶ場合の契約は [LAUNCHER_CONTRACT.md](LAUNCHER_CONTRACT.md) を参照してください。
 

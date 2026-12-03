@@ -45,9 +45,9 @@ jobs:
         run: npm ci
       - name: Remove obsolete generated atlas assets
         run: rm -rf docs/parameters/atlas-assets
-      - name: Build parameter atlas from canonical inputs
+      - name: Build parameter atlas and verify both language entry points
         working-directory: site
-        run: npm run build:pages
+        run: npm test
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true

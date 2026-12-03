@@ -8,7 +8,9 @@ permalink: /en/harvest/
 
 # Harvest PK sources and generate candidate templates
 
-The harvester reads DailyMed SPL and PubMed/PMC text and extracts candidate clearance, volume, half-life and bioavailability values. It can write a drug summary, executable specification and targets using the existing schema. An abstract may omit CL and V. Record a specific source or curate the missing value when the required text is unavailable.
+The current `INDEX.csv` registers 37 drugs. The repository’s `EXCLUDED.csv` contains a header and zero excluded records. Use the [drug atlas]({{ '/en/parameters/' | relative_url }}) to look up a registered drug’s values, units and sources. To generate sample data, follow the [run guide]({{ '/en/guide/' | relative_url }}).
+
+To investigate a new source, create a job for the drug. The harvester reads DailyMed SPL and PubMed/PMC text and extracts candidate clearance, volume, half-life and bioavailability values. It can write a drug summary, executable specification and targets using the existing schema. An abstract may omit CL and V. Record a specific source or curate the missing value when the required text is unavailable.
 
 ## Dependencies and jobs
 
@@ -49,6 +51,8 @@ You may select an article with `pubmed.pmid` or specify a search query:
 
 ## Run and review exclusions
 
+Save the jobs as `jobs.yml` and run the command from a working copy. The harvester writes drug files and updates the exclusion ledger in the directory specified by `--repo`.
+
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
   --jobs jobs.yml --repo .
@@ -66,13 +70,15 @@ If a field is missing, inspect the reason codes, try the correct formulation/SET
 
 ## Replay the historical 22 exclusions
 
-The v0.1 comparison had 15 selected and 22 excluded records. To rebuild its job list:
+The v0.1 selection rules accepted 15 records from its input CSV and excluded 22. Of those 22 historical jobs, 19 drugs now appear in the 37-drug index. Use this replay to investigate the old candidates.
+
+The CSV job and summary scripts require pandas (`python -m pip install -e ".[harvest,jobs]"`). The original `all_pk_parameters_combined.csv` is not bundled. If you have it, regenerate the historical jobs with the command below. Otherwise pass the supplied `jobs/jobs_excluded22_v01.yml` to the harvest command’s `--jobs` option.
 
 ```bash
 python tools/make_jobs_from_csv_v01.py --in all_pk_parameters_combined.csv --out jobs_excluded22.yml
 ```
 
-`jobs/jobs_excluded22_v01.yml` is also supplied. Nineteen entries have registered regimens. S-Mephenytoin, dAb2 and BAY794620 require an explicit dose. By default the job records `UNRESOLVED_REGIMEN`, continues and exits with code 2 if any remain. A `--default-dose-mg` override applies to every unspecified dose in the batch.
+The 19 registered entries use their current source-referenced regimens. S-Mephenytoin, dAb2 and BAY794620 require an explicit dose. By default the job records `UNRESOLVED_REGIMEN`, continues and exits with code 2 if any remain. A `--default-dose-mg` override applies to every unspecified dose in the batch.
 
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
@@ -83,7 +89,7 @@ python tools/rebuild_index.py
 python tools/summarize_excluded.py --excluded EXCLUDED.csv --out-md reports/excluded_summary.md
 ```
 
-Alternatively use the combined command:
+With the original CSV, you can run the combined command. If the harvester exits with code 2, inspect `reports/harvest_report.json` and `EXCLUDED.csv`. The combined command stops before rebuilding the index or summarizing exclusions.
 
 ```bash
 python tools/run_excluded22_flow.py --csv all_pk_parameters_combined.csv --repo .

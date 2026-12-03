@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -25,17 +26,35 @@ def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_pk_fixture_cli_help_lists_core_commands() -> None:
-    completed = run_cli("--help")
+def listed_commands(output: str) -> list[str]:
+    return re.findall(r"^  ([a-z][a-z-]*) {2,}", output, re.MULTILINE)
 
+
+def test_pk_fixture_cli_help_lists_core_commands() -> None:
+    for args in [(), ("--help",), ("-h",), ("help",)]:
+        completed = run_cli(*args)
+        assert completed.returncode == 0, completed.stdout
+        assert listed_commands(completed.stdout) == ["simulate", "run", "workflow", "doctor"]
+        assert "--help-all" in completed.stdout
+
+
+def test_full_help_lists_every_dispatchable_command_once() -> None:
+    from tools.pk_fixture_cli import COMMANDS
+
+    completed = run_cli("--help-all")
     assert completed.returncode == 0, completed.stdout
-    assert "python -m tools.pk_fixture_cli" in completed.stdout
-    assert "doctor" in completed.stdout
-    assert "run" in completed.stdout
-    assert "workflow" in completed.stdout
-    assert "validate-simulation" in completed.stdout
-    assert "audit-library" in completed.stdout
-    assert "cdisc-reference" in completed.stdout
+    assert sorted(listed_commands(completed.stdout)) == sorted(COMMANDS)
+    optional_section = completed.stdout.split("Optional integrations and reference data:", 1)[1].split("\n\n", 1)[0]
+    assert "cdisc-reference" in listed_commands(optional_section)
+
+
+def test_optional_command_remains_callable_and_unknown_command_fails() -> None:
+    completed = run_cli("cdisc-reference", "--help")
+    assert completed.returncode == 0, completed.stdout
+    assert "--domains" in completed.stdout
+    unknown = run_cli("unknown-command")
+    assert unknown.returncode == 2
+    assert "--help-all" in unknown.stdout
 
 
 def test_pk_fixture_cli_dispatches_doctor_json() -> None:

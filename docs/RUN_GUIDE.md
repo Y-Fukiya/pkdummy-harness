@@ -8,6 +8,8 @@ permalink: /guide/
 
 [CLIで動かす](#cli) · [薬剤を選ぶ](#select) · [AIに依頼する](#ai) · [実行結果を読む](#results) · [Rで濃度を生成する](#r)
 
+薬剤と例数を自分で選ぶときは [`simulate`](#cli)、保存したYAMLの条件を再現するときは [`run`](#five-drugs)、手元の単回投与の `sim_full.csv` から採血・解析用CSVを作るときは [`workflow`](#r) を使います。`doctor` で実行環境を、`python3 -m tools.pk_fixture_cli --help-all` で個別処理や外部連携のコマンドを確認できます。
+
 ## 最初に用意するもの
 {: #setup}
 

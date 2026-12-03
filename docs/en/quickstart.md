@@ -32,7 +32,7 @@ flowchart LR
 
 `run_harness.py` reads a configuration and dispatches the underlying tools. Different launchers can use the same configuration.
 
-The standalone CLI is `tools/pk_fixture_cli.py`. Run `python3 -m tools.pk_fixture_cli ...` from the repository root after cloning it.
+The standalone CLI is `tools/pk_fixture_cli.py`. Run `python3 -m tools.pk_fixture_cli ...` from the repository root after cloning it. Use `--help` for the main workflows and `--help-all` for every command, including optional integrations.
 
 See the [launcher input and output contract]({{ '/en/launcher-contract/' | relative_url }}) when integrating a UI.
 

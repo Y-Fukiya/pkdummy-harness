@@ -26,15 +26,15 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
 <section class="frame paths">
   <h2>目的から選ぶ</h2>
   <div class="path-grid">
+    <a class="path" href="{{ '/parameters/' | relative_url }}"><strong>薬剤のPK設定の根拠を調べる</strong><span>薬剤アトラスで、37薬剤のCL・Vの出典と単位、シミュレーションに使った用量を確認できます。</span><b aria-hidden="true">→</b></a>
+    <a class="path" href="{{ '/samples/' | relative_url }}"><strong>濃度推移と採血データを見る</strong><span>Shinyliveで各薬剤50例の単回投与シミュレーションを開き、濃度推移や被験者別の採血結果を確認できます。</span><b aria-hidden="true">→</b></a>
     <a class="path" href="{{ '/guide/' | relative_url }}#ai"><strong>AIに実行を依頼する</strong><span>Codex・Claude Codeで使える依頼文と、受け取る実行記録。</span><b aria-hidden="true">→</b></a>
     <a class="path" href="{{ '/guide/' | relative_url }}#r"><strong>Rで濃度を生成する</strong><span>mrgsolveで1薬剤を実行し、濃度CSVと設定記録を確認。</span><b aria-hidden="true">→</b></a>
-    <a class="path" href="{{ '/parameters/' | relative_url }}"><strong>薬剤別の根拠を調べる</strong><span>37薬剤の台帳から、採用値・単位・出典・保留理由を検索。</span><b aria-hidden="true">→</b></a>
   </div>
 </section>
 <section class="frame resources">
   <h2>仕組みと資料</h2>
   <div class="link-list">
-    <a href="{{ '/samples/' | relative_url }}">37薬剤の合成濃度推移と採血データを見る（各50例） <span aria-hidden="true">→</span></a>
     <a href="{{ '/PROCESS_FLOW.html' | relative_url }}">ワークフローを図で見る <span aria-hidden="true">→</span></a>
     <a href="{{ '/features/' | relative_url }}">機能を比較して使い方を選ぶ <span aria-hidden="true">→</span></a>
     <a href="{{ '/dose-sources/' | relative_url }}">37薬剤の投与量・経路・原典を確認する <span aria-hidden="true">→</span></a>

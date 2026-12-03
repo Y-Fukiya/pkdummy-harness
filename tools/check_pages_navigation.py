@@ -92,11 +92,14 @@ def check(root: Path, base_path: str) -> list[str]:
                 if not switch or urlsplit(urljoin(base, switch)).path != expected:
                     errors.append(f"{source}: missing {other_lang} language switch to {expected}")
 
-        if route in {"", "en/"}:
+        if route in {"", "en/", "features/", "en/features/"}:
             destinations = {urlsplit(urljoin(base, href)).path for href in page.anchors}
-            for name in ("features/", "dose-review/", "parameters/"):
-                if base + name not in destinations:
-                    errors.append(f"{source}: missing homepage link to {base + name}")
+            required = [prefix + "samples/"]
+            if route in {"", "en/"}:
+                required.extend(base + name for name in ("features/", "dose-review/", "parameters/"))
+            for target_path in required:
+                if target_path not in destinations:
+                    errors.append(f"{source}: missing link to {target_path}")
 
         for href in page.links:
             target = urlsplit(urljoin(base, href))

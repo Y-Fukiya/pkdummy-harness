@@ -8,7 +8,9 @@ npm ci
 npm run build:pages
 ```
 
-Node.jsは `site/package.json` の指定に従ってください。出力先は `docs/parameters/index.html` と `docs/parameters/atlas-assets/` です。既存のパラメータCSVと出典一覧は維持されます。生成済みHTML/CSS/JSをコミットすると、既存のDocs Pagesワークフローで公開されます。
+Node.jsのバージョンは `site/package.json` に記載しています。`npm run dev` を起動し、端末に表示されたサーバーの `/pkdummy-harness/parameters/`（日本語）か `/pkdummy-harness/en/parameters/`（英語）を開いてください。ビルド後の出力は `npm start` で同じパスから確認できます。
+
+Pagesの公開時は `npm test` がアトラスをビルドし、日英のHTMLからJavaScriptとCSSを読み込める構成か検査します。出力先は `docs/parameters/index.html`、`docs/en/parameters/index.html`、`docs/parameters/atlas-assets/` です。
 
 表示データは `site/app/drugs.json` のスナップショットです。薬剤YAMLを更新した場合はリポジトリルートで `python3 tools/build_docs_site.py` を実行し、出典・basis・レビュー状態を確認してから再ビルドしてください。ソースの科学的値はビルド時に推測・補完しません。
 

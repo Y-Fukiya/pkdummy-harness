@@ -16,7 +16,9 @@ npm ci
 npm run build:pages
 ```
 
-Use the Node version in `site/package.json`. The Pages build publishes the atlas HTML and bundled JS/CSS alongside the CSV downloads. Following edits to drug YAML, run `python3 tools/build_docs_site.py` at the repository root to regenerate `site/app/drugs.json`. Review inputs, provenance, parameter basis and assessment before building. Missing scientific inputs remain missing.
+Use the Node version in `site/package.json`. Run `npm run dev`, then open `/pkdummy-harness/parameters/` (Japanese) or `/pkdummy-harness/en/parameters/` (English) on the server shown in your terminal. After a build, `npm start` previews the output at the same paths.
+
+Pages runs `npm test` to build the atlas and verify that both HTML entry points reference the bundled JavaScript and CSS. Following edits to drug YAML, run `python3 tools/build_docs_site.py` at the repository root to regenerate `site/app/drugs.json`. Review inputs, provenance, parameter basis and assessment before building. Missing scientific inputs remain missing.
 
 The project keeps the Japanese translations of hold reasons, corrections and limitations in `docs/fixture-context-i18n.yml`. Each English source string must match the drug YAML exactly. The build checks coverage, order, limitation codes and blank text. Update the translation when changing its source. The underlying scientific fields remain independently auditable.
 

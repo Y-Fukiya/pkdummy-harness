@@ -34,7 +34,7 @@ h1, h2, h3 { line-height: 1.38; text-wrap: pretty; }
 .run-card a { color: #c6eddc; font-size: .9rem; display: inline-flex; align-items: center; min-height: 44px; gap: .45rem; }
 .paths { padding-block: 2rem 2.3rem; }
 .paths h2, .resources h2 { margin: 0 0 .9rem; font-size: 1.42rem; }
-.path-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.path-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .path { display: flex; flex-direction: column; align-items: start; background: white; border: 1px solid var(--line); border-top: 3px solid #33887c; border-radius: .32rem; padding: 1.2rem; text-decoration: none; }
 .path:hover { background: #eef7f2; text-decoration: none; border-color: #43897f; }
 .path:hover strong { text-decoration: underline; }

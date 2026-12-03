@@ -59,8 +59,6 @@ acceptance-check: harness-check
 
 release-check: acceptance-check
 	@echo "release-check includes make acceptance-check"
-	$(PYTHON) -m tools.pk_fixture_cli --help
-	$(PYTHON) -m tools.pk_fixture_cli doctor --json
 
 harness-check: clean validate parameter-contract-check test regen-check derived-drift-check calibrated-profiles-check cli-check examples-check downstream-check site-adapter-check external-validation-probe
 	$(MAKE) clean
