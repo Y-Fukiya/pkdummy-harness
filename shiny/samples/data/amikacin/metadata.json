@@ -1,0 +1,1079 @@
+{
+  "slug": "amikacin",
+  "name": "Amikacin",
+  "pk": {
+    "id": "osp::amikacin",
+    "name": "Amikacin",
+    "route_inferred": "iv",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "slightly over 2 hours",
+      "clearance": "about 100 mL/min",
+      "volume_of_distribution": "24 liters (28% of the body weight)",
+      "bioavailability": "N/A (IV only)",
+      "elimination_route": "腎排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 2.0,
+      "half_life_h_range": [
+        2.0,
+        2.0
+      ],
+      "clearance": {
+        "value": 6.0,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 24.0,
+        "unit": "L"
+      },
+      "bioavailability_frac": 1.0,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic"
+    },
+    "derived": {
+      "ke_1_per_h": 0.25,
+      "CL_abs_L_per_h_at_70kg": 6.0,
+      "V_abs_L_at_70kg": 24.0,
+      "CL_apparent_L_per_h_at_70kg": 6.0,
+      "V_apparent_L_at_70kg": 24.0,
+      "CL_systemic_L_per_h_at_70kg": 6.0,
+      "V_systemic_L_at_70kg": 24.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "mean_serum_clearance_rate",
+        "value_basis": "label_reported",
+        "raw_value": 100.0,
+        "raw_unit": "mL/min",
+        "normalized_value": 6.0,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "100 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports mean serum clearance rate of about 100 mL/min in normal adult volunteers. Clearance is used as a deterministic fixture model parameter and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed label, Clinical Pharmacology, General",
+        "exact_quote": "mean serum clearance rate is about 100 mL/min",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "100 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "apparent_volume_of_distribution",
+        "value_basis": "label_reported",
+        "raw_value": 24.0,
+        "raw_unit": "L",
+        "normalized_value": 24.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.volume.value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports apparent volume of distribution of 24 L in normal adult volunteers. Volume is retained as the one-compartment fixture volume and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed label, Clinical Pharmacology, General",
+        "exact_quote": "mean total apparent volume of distribution of 24 liters",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.volume.value"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "serum_half_life_normal_adult_volunteers",
+        "value_basis": "derived_from_reported",
+        "raw_value": "slightly over 2",
+        "raw_unit": "h",
+        "normalized_value": 2.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "reported \"slightly over 2 hours\" retained as 2.0 h fixture value",
+          "assumptions": {
+            "fixture_rounding": "slightly_over_two_hours_to_2.0_h"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports serum half-life in normal adult volunteers as slightly over 2 h. Canonical t_half_h retains the fixture-rounded value and remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "legacy_fixture_value",
+          "rationale": "reported \"slightly over 2 hours\" retained as 2.0 h fixture value Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_amikacin",
+      "title": "Amikacin (IV template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "iv",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 500,
+          "infusion_h": 0.5
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_infusion",
+        "source_dose": 500,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad",
+        "source_locator": "CLINICAL PHARMACOLOGY, Intravenous Administration, first paragraph",
+        "source_context": "Normal adults received a single 500 mg dose over 30 minutes.",
+        "selection_reason": "Use the fixed absolute dose and infusion duration reported in the label.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.5,
+        "infusion_duration_basis": "reported_duration",
+        "citation_version": 1,
+        "source_title": "Amikacin Sulfate Injection, USP",
+        "source_quote": "Single doses of 500 mg (7.5 mg/kg) administered to normal adults",
+        "source_population": "Normal adults in the intravenous pharmacokinetic study reported in the US label",
+        "context_ja": "ラベルの健康成人PK試験そのものの固定量500 mgを30分で静注。原典の併記値7.5 mg/kgを仮想70 kgへ再換算した例ではない。",
+        "evidence_kind": "label_PK_study"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_iv_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 6.0,
+        "V": 24.0
+      },
+      "notes": [
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad"
+      ],
+      "pk_summary_raw": {
+        "half_life": "slightly over 2 hours",
+        "clearance": "about 100 mL/min",
+        "volume": "24 liters (28% of the body weight)",
+        "bioavailability": "N/A (IV only)",
+        "elimination": "腎排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "598c1c46ae122be5000f51b085511540677b184b3d05df48455f653f380836f3",
+      "text": "id: osp::amikacin\nname: Amikacin\nroute_inferred: iv\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad\npk_raw:\n  half_life: slightly over 2 hours\n  clearance: about 100 mL/min\n  volume_of_distribution: 24 liters (28% of the body weight)\n  bioavailability: N/A (IV only)\n  elimination_route: 腎排泄\npk_parsed:\n  half_life_h: 2.0\n  half_life_h_range:\n  - 2.0\n  - 2.0\n  clearance:\n    value: 6.0\n    unit: L/h\n  volume:\n    value: 24.0\n    unit: L\n  bioavailability_frac: 1.0\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\nderived:\n  ke_1_per_h: 0.25\n  CL_abs_L_per_h_at_70kg: 6.0\n  V_abs_L_at_70kg: 24.0\n  CL_apparent_L_per_h_at_70kg: 6.0\n  V_apparent_L_at_70kg: 24.0\n  CL_systemic_L_per_h_at_70kg: 6.0\n  V_systemic_L_at_70kg: 24.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: mean_serum_clearance_rate\n    value_basis: label_reported\n    raw_value: 100.0\n    raw_unit: mL/min\n    normalized_value: 6.0\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 100 mL/min * 60 min/h / 1000 mL/L\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports mean serum clearance rate of about 100\n      mL/min in normal adult volunteers. Clearance is used as a deterministic fixture\n      model parameter and is not recalibrated to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed label, Clinical Pharmacology, General\n    exact_quote: mean serum clearance rate is about 100 mL/min\n    selection:\n      rule: recorded_point_value\n      rationale: 100 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: apparent_volume_of_distribution\n    value_basis: label_reported\n    raw_value: 24.0\n    raw_unit: L\n    normalized_value: 24.0\n    normalized_unit: L\n    conversion:\n      method: direct\n      formula: pk_parsed.volume.value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports apparent volume of distribution of 24\n      L in normal adult volunteers. Volume is retained as the one-compartment fixture\n      volume and is not recalibrated to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed label, Clinical Pharmacology, General\n    exact_quote: mean total apparent volume of distribution of 24 liters\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.volume.value\n  t_half_h:\n    source_id: source_1\n    source_field: serum_half_life_normal_adult_volunteers\n    value_basis: derived_from_reported\n    raw_value: slightly over 2\n    raw_unit: h\n    normalized_value: 2.0\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: reported \"slightly over 2 hours\" retained as 2.0 h fixture value\n      assumptions:\n        fixture_rounding: slightly_over_two_hours_to_2.0_h\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports serum half-life in normal adult volunteers\n      as slightly over 2 h. Canonical t_half_h retains the fixture-rounded value and\n      remains a check target only. CL and V are not jointly calibrated to match terminal\n      half-life in this deterministic one-compartment fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: legacy_fixture_value\n      rationale: reported \"slightly over 2 hours\" retained as 2.0 h fixture value\n        Retained as an explicit legacy fixture choice, not a jointly fitted or clinically\n        qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "90ced2089954f71b61f8dca361e2033772b1db6cc83cc0bbcfbd417b642bac3d",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: amikacin_dose500mg_iv_single\n  route: iv\n  regimen: single\n  dose:\n    value: 500\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 83333.33333333334\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 2.0\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic\n  CL for IV).\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h\n  beyond the library warning threshold. t_half WARN/FAILED in demo validation may\n  be expected and this drug can be used as a stress-test fixture.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: t_half is retained as a check target only. CL/V are used for one-compartment\n    fixture generation and are not jointly calibrated to match literature terminal\n    half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_iv.yml": {
+      "sha256": "2ba98aa701adb056ba7ddd58cf44aa4e28c737b5ac2db9eeea6c3a113925d7e9",
+      "text": "version: 0.1\nstudy:\n  id: OSP_amikacin\n  title: Amikacin (IV template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: iv\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 500\n      infusion_h: 0.5\n  dose_reference:\n    status: source_checked\n    route: iv_infusion\n    source_dose: 500\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad\n    source_locator: CLINICAL PHARMACOLOGY, Intravenous Administration, first paragraph\n    source_context: Normal adults received a single 500 mg dose over 30 minutes.\n    selection_reason: Use the fixed absolute dose and infusion duration reported in the label.\n    checked_date: '2026-12-03'\n    simulation_scope: single_administration\n    infusion_h: 0.5\n    infusion_duration_basis: reported_duration\n    citation_version: 1\n    source_title: Amikacin Sulfate Injection, USP\n    source_quote: Single doses of 500 mg (7.5 mg/kg) administered to normal adults\n    source_population: Normal adults in the intravenous pharmacokinetic study reported in the US label\n    context_ja: ラベルの健康成人PK試験そのものの固定量500 mgを30分で静注。原典の併記値7.5 mg/kgを仮想70 kgへ再換算した例ではない。\n    evidence_kind: label_PK_study\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_iv_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 6.0\n    V: 24.0\n  notes:\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch\n    for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad\n  pk_summary_raw:\n    half_life: slightly over 2 hours\n    clearance: about 100 mL/min\n    volume: 24 liters (28% of the body weight)\n    bioavailability: N/A (IV only)\n    elimination: 腎排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 2.0,
+        "implied_h": 2.772588722239781,
+        "ratio": 1.3862943611198906,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/amikacin/spec_pk1_iv.yml",
+        "pk_path": "drugs/amikacin/pk.yml",
+        "targets_path": "drugs/amikacin/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_infusion",
+        "source_dose": 500,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0b56f6df-a05d-4520-8bf0-d7cefe20f6ad",
+        "source_locator": "CLINICAL PHARMACOLOGY, Intravenous Administration, first paragraph",
+        "source_context": "Normal adults received a single 500 mg dose over 30 minutes.",
+        "selection_reason": "Use the fixed absolute dose and infusion duration reported in the label.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.5,
+        "infusion_duration_basis": "reported_duration",
+        "citation_version": 1,
+        "source_title": "Amikacin Sulfate Injection, USP",
+        "source_quote": "Single doses of 500 mg (7.5 mg/kg) administered to normal adults",
+        "source_population": "Normal adults in the intravenous pharmacokinetic study reported in the US label",
+        "context_ja": "ラベルの健康成人PK試験そのものの固定量500 mgを30分で静注。原典の併記値7.5 mg/kgを仮想70 kgへ再換算した例ではない。",
+        "evidence_kind": "label_PK_study"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:04+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "iv_infusion",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 6.0,
+        "V": 24.0
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "FAILED",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 86881.61401186047,
+      "auc0_inf_geomean": 82757.02463187276,
+      "auc0_inf_median": 84306.50628901034,
+      "cmax_mean": 19107.132359032516,
+      "cmax_geomean": 18739.520654050342,
+      "cmax_median": 18705.2537116622,
+      "tmax_h_mean": 0.5,
+      "tmax_h_median": 0.5,
+      "half_life_h_mean": 3.0315084188833636,
+      "half_life_h_median": 3.0420503437460686,
+      "half_life_h_geomean": 2.645593492897915,
+      "half_life_h_harmonic": 2.0080805032229008,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / CL"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 82757.02463187276,
+        "expected": 83333.33333333334,
+        "rel_error": 0.006915704417527012,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 3.0315084188833636,
+        "expected": 2.0,
+        "rel_error": 0.5157542094416818,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 3.0315084188833636,
+        "expected": 2.0,
+        "rel_error": 0.5157542094416818,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 3.0315084188833636,
+        "expected": 2.772588722239781,
+        "rel_error": 0.09338554058404282,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 82757.02463187276,
+        "expected": 83333.33333333333,
+        "rel_error": 0.006915704417526839,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [
+      "targets.t_half: observed=3.03151 h, expected=2 h, rel_error=0.516",
+      "pk_parsed.half_life_h: observed=3.03151 h, expected=2 h, rel_error=0.516"
+    ],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 142162.46997170933,
+        "auc0_inf": 142279.08448374324,
+        "cmax": 13749.3453262999,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.09904911990964393,
+        "half_life_h": 6.998014532509308
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 84212.99144755579,
+        "auc0_inf": 84212.99145083944,
+        "cmax": 25865.2762636904,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.3448549832911265,
+        "half_life_h": 2.009967128631546
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 58870.715547837295,
+        "auc0_inf": 58870.71554798866,
+        "cmax": 20043.1118717781,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.3591533737463166,
+        "half_life_h": 1.9299475690002592
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 112278.10830308436,
+        "auc0_inf": 112278.38118270435,
+        "cmax": 19345.6397400676,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.18017838901287453,
+        "half_life_h": 3.8470050951028143
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 83774.99270653065,
+        "auc0_inf": 83775.01588705277,
+        "cmax": 16735.6194864793,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.21046431431736323,
+        "half_life_h": 3.293419042597099
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 68507.93625231521,
+        "auc0_inf": 68507.9363664175,
+        "cmax": 18002.7898411563,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2816531495562682,
+        "half_life_h": 2.460995666662941
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 93896.16167529898,
+        "auc0_inf": 93900.61884145463,
+        "cmax": 12587.4985735761,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.13875509529696833,
+        "half_life_h": 4.995471907366344
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 106133.40929208715,
+        "auc0_inf": 106133.52267675295,
+        "cmax": 19394.8647044532,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.1916352212977901,
+        "half_life_h": 3.617013489826249
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 83159.62586166989,
+        "auc0_inf": 83159.6343235186,
+        "cmax": 17652.7434100657,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.22441029088850062,
+        "half_life_h": 3.088749530226931
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 92,
+        "auc0_last": 34607.873622729654,
+        "auc0_inf": 34607.87362273489,
+        "cmax": 18722.0886030094,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.1736620057118827,
+        "half_life_h": 0.5905850041891048
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 84399.98694640222,
+        "auc0_inf": 84400.02112718123,
+        "cmax": 16456.5960450181,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.20515494608044893,
+        "half_life_h": 3.378652056909885
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 74884.23746492213,
+        "auc0_inf": 74884.23759118177,
+        "cmax": 19667.0957119944,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.28152753822744714,
+        "half_life_h": 2.4620937082181604
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 96348.03956135227,
+        "auc0_inf": 96348.04454904118,
+        "cmax": 21261.7815459144,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.23380927582313404,
+        "half_life_h": 2.9645837536585984
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 102631.094331419,
+        "auc0_inf": 102659.44808250788,
+        "cmax": 11396.2234672181,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.11420974014038854,
+        "half_life_h": 6.069072390042365
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 119,
+        "auc0_last": 42971.697176299174,
+        "auc0_inf": 42971.697176300535,
+        "cmax": 18688.418820315,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.6294387028338733,
+        "half_life_h": 0.4253901538943708
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 78133.5089114785,
+        "auc0_inf": 78133.50891644123,
+        "cmax": 23577.5697977688,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.3321403564867591,
+        "half_life_h": 2.0869104492202166
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 88793.462708776,
+        "auc0_inf": 88793.47115358192,
+        "cmax": 18923.3795335073,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2253548365025857,
+        "half_life_h": 3.0758034365594464
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 71078.5959441675,
+        "auc0_inf": 71078.59601189135,
+        "cmax": 19161.8335846681,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2886125161277757,
+        "half_life_h": 2.4016532264770953
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 54355.14946702112,
+        "auc0_inf": 54355.149588991175,
+        "cmax": 14086.6807752231,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.27773120657085215,
+        "half_life_h": 2.495748278049972
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 85730.42102624149,
+        "auc0_inf": 85730.51148116685,
+        "cmax": 15679.925576952,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.19180866628998006,
+        "half_life_h": 3.6137427675558307
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 87524.78094734019,
+        "auc0_inf": 87524.8087233798,
+        "cmax": 17334.1203520715,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.20855383478109957,
+        "half_life_h": 3.3235887572505214
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 88975.20876286672,
+        "auc0_inf": 88975.20903718482,
+        "cmax": 22716.2922549274,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2731562690035414,
+        "half_life_h": 2.5375481334860335
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 117,
+        "auc0_last": 54389.54794735349,
+        "auc0_inf": 54389.54794735414,
+        "cmax": 23747.5414739447,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.4271264542883806,
+        "half_life_h": 0.2855834640734333
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 81694.14367588251,
+        "auc0_inf": 81694.21119440232,
+        "cmax": 15194.1370854603,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.19521264510681569,
+        "half_life_h": 3.5507288996605304
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 127131.72322027736,
+        "auc0_inf": 127131.75486931075,
+        "cmax": 25565.4512511388,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.21193776159543187,
+        "half_life_h": 3.2705223238277585
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 52452.75789161102,
+        "auc0_inf": 52452.75789167753,
+        "cmax": 18285.4339886214,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.37509318893573607,
+        "half_life_h": 1.8479332630022796
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 68809.5076756022,
+        "auc0_inf": 68809.50834037698,
+        "cmax": 16607.9052635328,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2573811931282872,
+        "half_life_h": 2.693076258351394
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 94700.22169661218,
+        "auc0_inf": 94700.31636507451,
+        "cmax": 17385.205507979,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.19256095569494125,
+        "half_life_h": 3.5996247425051333
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 103443.52518972765,
+        "auc0_inf": 103443.71410608616,
+        "cmax": 18199.5718007053,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.18416204044697482,
+        "half_life_h": 3.763789643498878
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 95441.66140513579,
+        "auc0_inf": 95441.73340308819,
+        "cmax": 17861.1319623304,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.19648500581660056,
+        "half_life_h": 3.527735756116322
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 81258.36851173606,
+        "auc0_inf": 81258.3689480265,
+        "cmax": 20197.0570947111,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.26538212663840177,
+        "half_life_h": 2.6118834351809896
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 72492.35945160435,
+        "auc0_inf": 72492.35945244737,
+        "cmax": 23304.7504834272,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.3503089327089839,
+        "half_life_h": 1.9786740098225566
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 64014.41600713557,
+        "auc0_inf": 64014.416008124936,
+        "cmax": 20352.8210541865,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.3522712754172659,
+        "half_life_h": 1.967651718803673
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 60731.700036712355,
+        "auc0_inf": 60731.700036778384,
+        "cmax": 21285.8385273226,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.375893169404538,
+        "half_life_h": 1.8440004686916167
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 99127.61828072535,
+        "auc0_inf": 99127.62483028043,
+        "cmax": 21574.9655842948,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.23041179868280715,
+        "half_life_h": 3.008297250932691
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 139867.7001402662,
+        "auc0_inf": 139900.79992735508,
+        "cmax": 15815.2283628464,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.11636659262026616,
+        "half_life_h": 5.956582253996738
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 80388.21442427738,
+        "auc0_inf": 80388.27678847428,
+        "cmax": 15015.5605564088,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.1960947497490526,
+        "half_life_h": 3.534756445274456
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 120289.99002401099,
+        "auc0_inf": 120289.99025186079,
+        "cmax": 31420.1667870674,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2802820332149647,
+        "half_life_h": 2.4730346523079847
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 168963.17487938917,
+        "auc0_inf": 169020.5292407099,
+        "cmax": 18304.5381731513,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.11134014832302164,
+        "half_life_h": 6.225491801474673
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 110720.66601241918,
+        "auc0_inf": 110720.68663645102,
+        "cmax": 22667.4711945483,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.21597987195131818,
+        "half_life_h": 3.209313786037342
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 97611.99596950668,
+        "auc0_inf": 97612.02531911127,
+        "cmax": 19398.0227040954,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.20930604635893157,
+        "half_life_h": 3.3116443247477503
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 60643.87502133025,
+        "auc0_inf": 60643.8757142759,
+        "cmax": 14512.7453116398,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.25490909408888385,
+        "half_life_h": 2.719193613069971
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 129089.20579452108,
+        "auc0_inf": 129089.23453024375,
+        "cmax": 26140.0294021241,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2134962386010626,
+        "half_life_h": 3.2466482084265413
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 53597.45196587973,
+        "auc0_inf": 53597.45201061261,
+        "cmax": 14534.4281062257,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.29064883261008134,
+        "half_life_h": 2.384826989791608
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 95,
+        "auc0_last": 44329.347885604184,
+        "auc0_inf": 44329.34788561029,
+        "cmax": 23321.4298487063,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.1985920402654067,
+        "half_life_h": 0.5783011711027718
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 102612.82482055733,
+        "auc0_inf": 102612.83516197588,
+        "cmax": 21794.4638377395,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.22454460276480592,
+        "half_life_h": 3.086901987512772
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 100219.16313205591,
+        "auc0_inf": 100220.30759964377,
+        "cmax": 15282.2005605179,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.15861251580939895,
+        "half_life_h": 4.370066113779347
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 75486.54161026709,
+        "auc0_inf": 75486.54210935251,
+        "cmax": 18570.0546368043,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2625917771371835,
+        "half_life_h": 2.639637798703158
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 77991.64665943822,
+        "auc0_inf": 77991.650464194,
+        "cmax": 17268.3695286408,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.23463207795709629,
+        "half_life_h": 2.954187622575166
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 102908.63025544505,
+        "auc0_inf": 102908.65573806709,
+        "cmax": 20701.2025773006,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.21201201620580612,
+        "half_life_h": 3.269376863465548
+      }
+    }
+  },
+  "raw_sha256": "1154b2c6604c02e3fc5c4f5abed8f03b9b015754b68dbfea882b3655c01c7946",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

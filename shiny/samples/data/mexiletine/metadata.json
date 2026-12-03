@@ -1,0 +1,1109 @@
+{
+  "slug": "mexiletine",
+  "name": "Mexiletine",
+  "pk": {
+    "id": "osp::mexiletine",
+    "name": "Mexiletine",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/10589372/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "10-12 hours",
+      "clearance": null,
+      "volume_of_distribution": "5-9 L/kg",
+      "bioavailability": "90%",
+      "elimination_route": "肝代謝+腎排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 11.0,
+      "half_life_h_range": [
+        10.0,
+        12.0
+      ],
+      "clearance": {
+        "value": 30.87655622494302,
+        "unit": "L/h",
+        "derived_from": "volume and half_life_h assuming ke=ln(2)/t1/2"
+      },
+      "volume": {
+        "value": 7.0,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 0.9,
+      "bioavailability_frac_range": [
+        0.9,
+        0.9
+      ],
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "apparent",
+      "volume_basis": "apparent",
+      "clearance_basis_source": "fixture_assumption",
+      "clearance_basis_note": "The US label reports a distribution-volume range without specifying the route and method used to estimate it. The fixture assumes V/F and derives CL/F from that volume and half-life. The label does not establish this basis."
+    },
+    "derived": {
+      "ke_1_per_h": 0.06301338005090412,
+      "CL_abs_L_per_h_at_70kg": 30.87655622494302,
+      "V_abs_L_at_70kg": 490.0,
+      "CL_apparent_L_per_h_at_70kg": 30.87655622494302,
+      "V_apparent_L_at_70kg": 490.0,
+      "CL_systemic_L_per_h_at_70kg": 27.788900602448717,
+      "V_systemic_L_at_70kg": 441.0,
+      "notes": [
+        "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
+        "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "one_compartment_apparent_clearance_derived_from_apparent_V_and_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": 7.0,
+        "raw_unit": "L/kg",
+        "normalized_value": 30.87655622494302,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "(7 L/kg * 70 kg) * ln(2) / 11 h",
+          "assumptions": {
+            "parameter_basis": "apparent_CL_over_F_and_V_over_F",
+            "half_life_range_h": [
+              10.0,
+              12.0
+            ],
+            "representative_half_life_h": 11.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 supplies the volume and half-life ranges. The fixture assumes the selected volume is V/F and derives CL/F. CL/F is not directly reported.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "(7 L/kg * 70 kg) * ln(2) / 11 h",
+          "depends_on": [
+            "V_abs_L_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "volume_of_distribution_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": 7.0,
+        "raw_unit": "L/kg",
+        "normalized_value": 490.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "7 L/kg * 70 kg",
+          "assumptions": {
+            "source_reported_range_L_per_kg": [
+              5.0,
+              7.0
+            ],
+            "representative_value_L_per_kg": 7.0,
+            "parameter_basis": "apparent_V_over_F"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports a 5-7 L/kg distribution-volume range. The fixture selects the upper bound of the US label range and scales it to 70 kg. The historical 5–9 L/kg summary in pk_raw comes from the source_2 review. The label does not specify the study design for its 5–7 L/kg range.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed source_1, Clinical Pharmacology, Pharmacokinetics",
+        "exact_quote": "a volume of distribution of 5 to 7 liters/kg.",
+        "selection": {
+          "rule": "upper_bound",
+          "rationale": "7 L/kg * 70 kg Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "oral_half_life_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "10-12",
+        "raw_unit": "h",
+        "normalized_value": 11.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "(10 h + 12 h) / 2",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports a 10-12 h range. The canonical 11 h is a midpoint fixture and is not a directly observed mean.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "(10 h + 12 h) / 2 Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_mexiletine",
+      "title": "Mexiletine (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 200
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea",
+        "source_locator": "Dosage and Administration, initiation when rapid control is not essential; Description (salt basis)",
+        "source_context": "The fixture uses the labeled 200 mg hydrochloride dose with food or antacid. The label gives 83.31 mg of base per 100 mg of salt (166.62 mg for this dose). The molecular-weight calculation gives 166.20 mg (200 × 179.26 / 215.72, free-base weight from NIST Chemistry WebBook, CAS 31828-71-4). The model uses the salt mass. Comparability with measured free-base concentrations remains unverified.",
+        "selection_reason": "Use one 200 mg administration.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Mexiletine hydrochloride capsule",
+        "source_quote": "100 mg of mexiletine hydrochloride is equivalent to 83.31 mg of mexiletine base. […] Initiate mexiletine therapy with 200 mg every eight hours",
+        "source_population": "Patients with documented life-threatening ventricular arrhythmias who do not require rapid control",
+        "context_ja": "速やかな抑制が不要な場合の開始量から1回分を採用。食事または制酸薬とともに服用する。ラベル記載の塩酸塩100 mg当たり遊離塩基83.31 mgを2倍すると166.62 mg。分子量比では200 × 179.26 ÷ 215.72 ≈ 166.20 mg（遊離塩基の分子量はNIST Chemistry WebBook、CAS 31828-71-4）。モデルには製剤表示量の塩酸塩200 mgを入力する。血中遊離塩基濃度との質量基準の対応は未確認。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 30.87655622494302,
+        "V": 490.0,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to your chosen bioavailability AND adjust CL/V accordingly if your sources report systemic CL/V.",
+        "The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life. Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea",
+        "https://pubmed.ncbi.nlm.nih.gov/10589372/"
+      ],
+      "pk_summary_raw": {
+        "half_life": "10-12 hours",
+        "clearance": null,
+        "volume": "5-9 L/kg",
+        "bioavailability": "90%",
+        "elimination": "肝代謝+腎排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "1934fc92eb34dae5be4631630740dd40c0cc24104c71ea3ae37fe1569f02d982",
+      "text": "id: osp::mexiletine\nname: Mexiletine\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea\n- id: source_2\n  url: https://pubmed.ncbi.nlm.nih.gov/10589372/\npk_raw:\n  half_life: 10-12 hours\n  clearance: null\n  volume_of_distribution: 5-9 L/kg\n  bioavailability: 90%\n  elimination_route: 肝代謝+腎排泄\npk_parsed:\n  half_life_h: 11.0\n  half_life_h_range:\n  - 10.0\n  - 12.0\n  clearance:\n    value: 30.87655622494302\n    unit: L/h\n    derived_from: volume and half_life_h assuming ke=ln(2)/t1/2\n  volume:\n    value: 7.0\n    unit: L/kg\n  bioavailability_frac: 0.9\n  bioavailability_frac_range:\n  - 0.9\n  - 0.9\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: apparent\n  volume_basis: apparent\n  clearance_basis_source: fixture_assumption\n  clearance_basis_note: The US label reports a distribution-volume range without specifying\n    the route and method used to estimate it. The fixture assumes V/F and derives CL/F\n    from that volume and half-life. The label does not establish this basis.\nderived:\n  ke_1_per_h: 0.06301338005090412\n  CL_abs_L_per_h_at_70kg: 30.87655622494302\n  V_abs_L_at_70kg: 490.0\n  CL_apparent_L_per_h_at_70kg: 30.87655622494302\n  V_apparent_L_at_70kg: 490.0\n  CL_systemic_L_per_h_at_70kg: 27.788900602448717\n  V_systemic_L_at_70kg: 441.0\n  notes:\n  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).\n  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs\n    as apparent and set F1=1.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: one_compartment_apparent_clearance_derived_from_apparent_V_and_half_life\n    value_basis: derived_from_reported\n    raw_value: 7.0\n    raw_unit: L/kg\n    normalized_value: 30.87655622494302\n    normalized_unit: L/h\n    conversion:\n      method: derived_formula\n      formula: (7 L/kg * 70 kg) * ln(2) / 11 h\n      assumptions:\n        parameter_basis: apparent_CL_over_F_and_V_over_F\n        half_life_range_h:\n        - 10.0\n        - 12.0\n        representative_half_life_h: 11.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 supplies the volume and half-life ranges. The fixture\n      assumes the selected volume is V/F and derives CL/F. CL/F is not directly reported.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: (7 L/kg * 70 kg) * ln(2) / 11 h\n      depends_on:\n      - V_abs_L_at_70kg\n      - t_half_h\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: volume_of_distribution_range\n    value_basis: derived_from_reported\n    raw_value: 7.0\n    raw_unit: L/kg\n    normalized_value: 490.0\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: 7 L/kg * 70 kg\n      assumptions:\n        source_reported_range_L_per_kg:\n        - 5.0\n        - 7.0\n        representative_value_L_per_kg: 7.0\n        parameter_basis: apparent_V_over_F\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports a 5-7 L/kg distribution-volume range.\n      The fixture selects the upper bound of the US label range and scales it to 70 kg.\n      The historical 5–9 L/kg summary in pk_raw comes from the source_2 review.\n      The label does not specify the study design for its 5–7 L/kg range.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed source_1, Clinical Pharmacology, Pharmacokinetics\n    exact_quote: a volume of distribution of 5 to 7 liters/kg.\n    selection:\n      rule: upper_bound\n      rationale: 7 L/kg * 70 kg Retained as an explicit legacy fixture choice, not\n        a jointly fitted or clinically qualified parameter set.\n  t_half_h:\n    source_id: source_1\n    source_field: oral_half_life_range\n    value_basis: derived_from_reported\n    raw_value: 10-12\n    raw_unit: h\n    normalized_value: 11.0\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: (10 h + 12 h) / 2\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports a 10-12 h range. The canonical 11 h is\n      a midpoint fixture and is not a directly observed mean.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: range_midpoint\n      rationale: (10 h + 12 h) / 2 Retained as an explicit legacy fixture choice,\n        not a jointly fitted or clinically qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "89ed75e7217ac5421f56bc55d1714373b351a7490e4a1f2aa32d523d491c8e52",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: mexiletine_dose200mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 200\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 6477.4063060320805\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 11.0\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- The input is 200 mg of mexiletine hydrochloride. The label equivalent is 166.62 mg base\n  (2 × 83.31 mg). The molecular-weight equivalent is 166.20 mg (200 × 179.26 / 215.72).\n  Comparability with measured free-base concentrations remains unverified.\n- AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic\n  CL for IV).\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life.\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "aa318539c29503bf74eb1ad95242d4c0f9651e05a05b6826a863ee97225ef871",
+      "text": "version: 0.1\nstudy:\n  id: OSP_mexiletine\n  title: Mexiletine (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 200\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 200\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea\n    source_locator: Dosage and Administration, initiation when rapid control is not essential; Description\n      (salt basis)\n    source_context: The fixture uses the labeled 200 mg hydrochloride dose with food or antacid. The label gives 83.31 mg of\n      base per 100 mg of salt (166.62 mg for this dose). The molecular-weight calculation gives 166.20 mg (200\n      × 179.26 / 215.72, free-base weight from NIST Chemistry WebBook, CAS 31828-71-4). The model uses the salt\n      mass. Comparability with measured free-base concentrations remains unverified.\n    selection_reason: Use one 200 mg administration.\n    checked_date: '2026-12-03'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Mexiletine hydrochloride capsule\n    source_quote: 100 mg of mexiletine hydrochloride is equivalent to 83.31 mg of mexiletine base. […]\n      Initiate mexiletine therapy with 200 mg every eight hours\n    source_population: Patients with documented life-threatening ventricular arrhythmias who do not require\n      rapid control\n    context_ja: 速やかな抑制が不要な場合の開始量から1回分を採用。食事または制酸薬とともに服用する。ラベル記載の塩酸塩100 mg当たり遊離塩基83.31 mgを2倍すると166.62 mg。分子量比では200 × 179.26 ÷ 215.72 ≈ 166.20 mg（遊離塩基の分子量はNIST Chemistry WebBook、CAS 31828-71-4）。モデルには製剤表示量の塩酸塩200 mgを入力する。血中遊離塩基濃度との質量基準の対応は未確認。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 30.87655622494302\n    V: 490.0\n    KA: 1.2\n    F1: 1.0\n    ALAG1: 0.5\n  notes:\n  - Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to\n    your chosen bioavailability AND adjust CL/V accordingly if your sources report\n    systemic CL/V.\n  - The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life.\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea\n  - https://pubmed.ncbi.nlm.nih.gov/10589372/\n  pk_summary_raw:\n    half_life: 10-12 hours\n    clearance: null\n    volume: 5-9 L/kg\n    bioavailability: 90%\n    elimination: 肝代謝+腎排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 11.0,
+        "implied_h": 11.0,
+        "ratio": 1.0,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/mexiletine/spec_pk1_oral.yml",
+        "pk_path": "drugs/mexiletine/pk.yml",
+        "targets_path": "drugs/mexiletine/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ab73778b-6794-441c-b127-610a6d0733ea",
+        "source_locator": "Dosage and Administration, initiation when rapid control is not essential; Description (salt basis)",
+        "source_context": "The fixture uses the labeled 200 mg hydrochloride dose with food or antacid. The label gives 83.31 mg of base per 100 mg of salt (166.62 mg for this dose). The molecular-weight calculation gives 166.20 mg (200 × 179.26 / 215.72, free-base weight from NIST Chemistry WebBook, CAS 31828-71-4). The model uses the salt mass. Comparability with measured free-base concentrations remains unverified.",
+        "selection_reason": "Use one 200 mg administration.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Mexiletine hydrochloride capsule",
+        "source_quote": "100 mg of mexiletine hydrochloride is equivalent to 83.31 mg of mexiletine base. […] Initiate mexiletine therapy with 200 mg every eight hours",
+        "source_population": "Patients with documented life-threatening ventricular arrhythmias who do not require rapid control",
+        "context_ja": "速やかな抑制が不要な場合の開始量から1回分を採用。食事または制酸薬とともに服用する。ラベル記載の塩酸塩100 mg当たり遊離塩基83.31 mgを2倍すると166.62 mg。分子量比では200 × 179.26 ÷ 215.72 ≈ 166.20 mg（遊離塩基の分子量はNIST Chemistry WebBook、CAS 31828-71-4）。モデルには製剤表示量の塩酸塩200 mgを入力する。血中遊離塩基濃度との質量基準の対応は未確認。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:09+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 30.87655622494302,
+        "V": 490.0,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 6742.627645571183,
+      "auc0_inf_geomean": 6421.149768162054,
+      "auc0_inf_median": 6541.514670940108,
+      "cmax_mean": 336.53695487804544,
+      "cmax_geomean": 331.3825760455108,
+      "cmax_median": 323.211384327538,
+      "tmax_h_mean": 3.15,
+      "tmax_h_median": 3.0,
+      "half_life_h_mean": 12.276783959757582,
+      "half_life_h_median": 12.068837608421013,
+      "half_life_h_geomean": 11.386087597337417,
+      "half_life_h_harmonic": 10.52464710343328,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / (CL/F)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 6421.149768162054,
+        "expected": 6477.4063060320805,
+        "rel_error": 0.008685040772822544,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 12.276783959757582,
+        "expected": 11.0,
+        "rel_error": 0.11607126906887108,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 12.276783959757582,
+        "expected": 11.0,
+        "rel_error": 0.11607126906887108,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 12.276783959757582,
+        "expected": 11.0,
+        "rel_error": 0.11607126906887108,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 6421.149768162054,
+        "expected": 6477.4063060320805,
+        "rel_error": 0.008685040772822544,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 9156.73718972671,
+        "auc0_inf": 11052.415346561827,
+        "cmax": 253.945276006604,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.024965681226432945,
+        "half_life_h": 27.764000279954747
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 6513.11200867746,
+        "auc0_inf": 6530.236671052686,
+        "cmax": 457.436254091672,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08404898535015615,
+        "half_life_h": 8.246942871139105
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 4553.783704444607,
+        "auc0_inf": 4559.565023799908,
+        "cmax": 365.714284108255,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.09406971802483732,
+        "half_life_h": 7.368441142525089
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 8363.828517123175,
+        "auc0_inf": 8718.736315384182,
+        "cmax": 343.2243819967,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04541459937356507,
+        "half_life_h": 15.262651000361185
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 6348.406526575845,
+        "auc0_inf": 6499.977786966308,
+        "cmax": 307.858534520564,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05304818260568034,
+        "half_life_h": 13.066369977502752
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 5282.054248613186,
+        "auc0_inf": 5318.226910590906,
+        "cmax": 302.337639494817,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.0710102076712874,
+        "half_life_h": 9.76123297327316
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 6678.878198021069,
+        "auc0_inf": 7288.606320198914,
+        "cmax": 237.041730027433,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.03497372752295114,
+        "half_life_h": 19.819082198346596
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 7967.262665219431,
+        "auc0_inf": 8236.065667390338,
+        "cmax": 357.612965030514,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.04830224157317353,
+        "half_life_h": 14.350207319258464
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 6335.350531155675,
+        "auc0_inf": 6453.449516879167,
+        "cmax": 318.926648968534,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.056562597948440096,
+        "half_life_h": 12.254514567944472
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 145,
+        "auc0_last": 2680.5274557963553,
+        "auc0_inf": 2680.564007075133,
+        "cmax": 306.288161134747,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1589838457551096,
+        "half_life_h": 4.359859187377018
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 6381.88556298008,
+        "auc0_inf": 6552.79267082753,
+        "cmax": 290.81946460732,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05170996314787146,
+        "half_life_h": 13.404518943047773
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 5768.932601917862,
+        "auc0_inf": 5807.040254357361,
+        "cmax": 357.446730448225,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07096647827851466,
+        "half_life_h": 9.767247824242082
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 7361.062530233957,
+        "auc0_inf": 7476.984113633632,
+        "cmax": 381.628161376183,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.058937242781587296,
+        "half_life_h": 11.760767009896378
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 6929.466975607156,
+        "auc0_inf": 7974.034628636568,
+        "cmax": 208.978429002159,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.02878696887735055,
+        "half_life_h": 24.078505226207064
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 3327.650945770748,
+        "auc0_inf": 3328.1825690535825,
+        "cmax": 326.213254815064,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12360593616295956,
+        "half_life_h": 5.607717574713516
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 6033.203321216812,
+        "auc0_inf": 6050.567604108673,
+        "cmax": 440.894476537729,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.08244910594186522,
+        "half_life_h": 8.406970247181123
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 6766.5346003008535,
+        "auc0_inf": 6890.470369791957,
+        "cmax": 342.171667098554,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.05679990971790083,
+        "half_life_h": 12.203314829239874
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 5480.8507540617775,
+        "auc0_inf": 5512.283954079081,
+        "cmax": 345.541003100648,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07298805349957915,
+        "half_life_h": 9.496721001936871
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 4188.576115687861,
+        "auc0_inf": 4219.324513940444,
+        "cmax": 239.04913982689,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06995969156629611,
+        "half_life_h": 9.90780783964858
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 6435.936540137391,
+        "auc0_inf": 6651.915487030136,
+        "cmax": 291.269793088635,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.048345964996434176,
+        "half_life_h": 14.337229189883153
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 6627.308178553798,
+        "auc0_inf": 6791.275413794331,
+        "cmax": 318.205546208844,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05256662542536983,
+        "half_life_h": 13.186069582191916
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 6852.625730365616,
+        "auc0_inf": 6907.271551423423,
+        "cmax": 383.048175806625,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06884616414371147,
+        "half_life_h": 10.068058099984333
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 4215.496906446773,
+        "auc0_inf": 4216.165364847638,
+        "cmax": 393.584580842962,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12415992008745036,
+        "half_life_h": 5.582696735562784
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 6145.370174439566,
+        "auc0_inf": 6339.623103324335,
+        "cmax": 279.235354571237,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04920396194591703,
+        "half_life_h": 14.087222921638386
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 9641.061223511639,
+        "auc0_inf": 9872.592189703395,
+        "cmax": 437.753754220055,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.053419493637802073,
+        "half_life_h": 12.97554756433413
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 4062.9822928267795,
+        "auc0_inf": 4067.4406756201165,
+        "cmax": 314.48729990815,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09655085910546446,
+        "half_life_h": 7.179088689441971
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 5282.171954451709,
+        "auc0_inf": 5336.068665438505,
+        "cmax": 305.284386223422,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.06483156003478707,
+        "half_life_h": 10.691508582980557
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 7112.885131600546,
+        "auc0_inf": 7353.492646497783,
+        "cmax": 306.103332126379,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04853560552491398,
+        "half_life_h": 14.281210114997812
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 7727.452194578902,
+        "auc0_inf": 8032.9992709884755,
+        "cmax": 320.209513840012,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.046418541964539095,
+        "half_life_h": 14.932549606781423
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 7185.037590676547,
+        "auc0_inf": 7410.183707187215,
+        "cmax": 317.447766911327,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04952470170124279,
+        "half_life_h": 13.995989006483025
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 6241.546086307228,
+        "auc0_inf": 6295.961501121572,
+        "cmax": 380.480327673082,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.06689762218150919,
+        "half_life_h": 10.361312673853666
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 5612.924567361158,
+        "auc0_inf": 5624.055753753016,
+        "cmax": 395.509412566385,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08833668033771512,
+        "half_life_h": 7.846651899414969
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 4955.839895200638,
+        "auc0_inf": 4966.431594522632,
+        "cmax": 345.729153847486,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0872754057756477,
+        "half_life_h": 7.942067692492504
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 4696.6064152947965,
+        "auc0_inf": 4701.38318891846,
+        "cmax": 393.793337280353,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.09712563677568364,
+        "half_life_h": 7.136603718344748
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 7567.020530412724,
+        "auc0_inf": 7695.013439508495,
+        "cmax": 378.945063598085,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.058079960554904275,
+        "half_life_h": 11.934360387602155
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 9484.276857548544,
+        "auc0_inf": 10868.828453606113,
+        "cmax": 281.973366966912,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.029330610056970574,
+        "half_life_h": 23.632211509191407
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 6050.573027895142,
+        "auc0_inf": 6240.965001772649,
+        "cmax": 268.477902817157,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04942632875353414,
+        "half_life_h": 14.023845145698445
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 9273.400226364405,
+        "auc0_inf": 9342.192312170842,
+        "cmax": 490.519704480818,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.07055178464617695,
+        "half_life_h": 9.824658356073286
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 11283.841447467523,
+        "auc0_inf": 13132.93504050671,
+        "cmax": 318.677442088316,
+        "tmax_h": 5.5,
+        "terminal_ke_1_per_h": 0.02806367615842209,
+        "half_life_h": 24.699087056416424
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 8406.325904233008,
+        "auc0_inf": 8600.707492512529,
+        "cmax": 364.648544402661,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.05443845708773498,
+        "half_life_h": 12.732674980902642
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 7394.636655175593,
+        "auc0_inf": 7579.1778189862525,
+        "cmax": 338.447403520906,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05275623865132539,
+        "half_life_h": 13.138677022466828
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 4654.816605288993,
+        "auc0_inf": 4704.723332148389,
+        "cmax": 261.386026260371,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06424438586868098,
+        "half_life_h": 10.789225722801303
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 9796.043928560492,
+        "auc0_inf": 10024.197550261686,
+        "cmax": 449.329149588213,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05381243915204115,
+        "half_life_h": 12.880798407995108
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 4127.223076991146,
+        "auc0_inf": 4149.6676213144,
+        "cmax": 275.977723588301,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.07345178166395616,
+        "half_life_h": 9.43676470274216
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 3437.1087543478548,
+        "auc0_inf": 3437.180532422341,
+        "cmax": 354.474116368828,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.15386974041462853,
+        "half_life_h": 4.504766035817964
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 7818.746095599092,
+        "auc0_inf": 7967.56678699043,
+        "cmax": 374.353704103974,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05659635196527901,
+        "half_life_h": 12.24720598573527
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 7321.320374952981,
+        "auc0_inf": 7780.3636663898715,
+        "cmax": 281.990416081211,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.03997884184267653,
+        "half_life_h": 17.337850438179178
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 5804.069497559243,
+        "auc0_inf": 5859.544094382612,
+        "cmax": 319.588359052415,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06616457697385414,
+        "half_life_h": 10.476106887736199
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 5958.346811640431,
+        "auc0_inf": 6049.916705339151,
+        "cmax": 316.949149197116,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.059145858595225365,
+        "half_life_h": 11.719285120258624
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 7801.7817767334855,
+        "auc0_inf": 7982.018071747445,
+        "cmax": 385.839734479422,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.053438213430853754,
+        "half_life_h": 12.971002136080791
+      }
+    }
+  },
+  "raw_sha256": "f8bcc6caf448d62316c357bc10ed38f4d1ba1a1e6fa242eed35b5db9309fa3f8",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

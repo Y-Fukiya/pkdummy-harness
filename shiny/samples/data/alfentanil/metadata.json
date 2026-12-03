@@ -1,0 +1,1080 @@
+{
+  "slug": "alfentanil",
+  "name": "Alfentanil",
+  "pk": {
+    "id": "osp::alfentanil",
+    "name": "Alfentanil",
+    "route_inferred": "iv",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=c965d63f-933b-4a83-88f6-c8c74159530b"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "90-111 minutes",
+      "clearance": "5 mL/kg/min",
+      "volume_of_distribution": "0.4-1 L/kg",
+      "bioavailability": "N/A (IV only)",
+      "elimination_route": "肝代謝, 腎排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 1.675,
+      "half_life_h_range": [
+        1.5,
+        1.85
+      ],
+      "clearance": {
+        "value": 0.3,
+        "unit": "L/h/kg"
+      },
+      "volume": {
+        "value": 1.0,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 1.0,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic"
+    },
+    "derived": {
+      "ke_1_per_h": 0.3,
+      "CL_abs_L_per_h_at_70kg": 21.0,
+      "V_abs_L_at_70kg": 70.0,
+      "CL_apparent_L_per_h_at_70kg": 21.0,
+      "V_apparent_L_at_70kg": 70.0,
+      "CL_systemic_L_per_h_at_70kg": 21.0,
+      "V_systemic_L_at_70kg": 70.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "average_plasma_clearance",
+        "value_basis": "derived_from_reported",
+        "raw_value": 5.0,
+        "raw_unit": "mL/kg/min",
+        "normalized_value": 21.0,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "5 mL/kg/min * 70 kg * 60 min/h / 1000 mL/L",
+          "assumptions": {
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports average plasma clearance of 5 mL/kg/min. Clearance is used as a deterministic fixture model parameter and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed label, Clinical Pharmacology, pharmacokinetics",
+        "exact_quote": "average plasma clearance of 5 mL/kg/min",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "5 mL/kg/min * 70 kg * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "apparent_volume_of_distribution_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "0.4-1.0",
+        "raw_unit": "L/kg",
+        "normalized_value": 70.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "upper bound of reported apparent volume range (1 L/kg) * 70 kg",
+          "assumptions": {
+            "range_summary": "upper_bound",
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports apparent volume of distribution of 0.4 to 1 L/kg. Canonical V_abs_L_at_70kg retains the upper-bound fixture value and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed label, Clinical Pharmacology, pharmacokinetics",
+        "exact_quote": "apparent volume of distribution of 0.4 to 1 L/kg",
+        "selection": {
+          "rule": "upper_bound",
+          "rationale": "upper bound of reported apparent volume range (1 L/kg) * 70 kg Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "terminal_elimination_half_life_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "90-111",
+        "raw_unit": "min",
+        "normalized_value": 1.675,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "mean of reported 90-111 min range / 60 min/h",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports terminal elimination half-life of 90 to 111 minutes. Canonical t_half_h uses the midpoint converted to hours and remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "mean of reported 90-111 min range / 60 min/h Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_alfentanil",
+      "title": "Alfentanil (IV template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.0,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "iv_bolus",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 0.35
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_bolus",
+        "source_dose": 5,
+        "source_unit": "ug/kg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bb56df52-5abf-47dc-ab8d-902cfe19ccb2",
+        "source_locator": "CLINICAL PHARMACOLOGY, paragraph beginning “For longer procedures”; DOSAGE AND ADMINISTRATION, DOSAGE GUIDELINES, MONITORED ANESTHESIA CARE (MAC) row",
+        "source_context": "Conscious, sedated adults under monitored anesthesia care.",
+        "selection_reason": "Use the stated 5 ug/kg analgesic dose for a single IV input.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "reference_weight_kg": 70.0,
+        "citation_version": 1,
+        "source_title": "ALFENTA (alfentanil hydrochloride injection)",
+        "source_quote": "At doses of 5 mcg/kg, ALFENTA provides analgesia for the conscious but sedated patient.",
+        "source_population": "Sedated, responsive, spontaneously breathing patients receiving monitored anesthesia care",
+        "context_ja": "意識下鎮静の5 µg/kgを70 kgで換算し0.35 mg。瞬時静注はモデルの仮定。高用量の全身麻酔導入欄にある3分を、このMAC用量の入力時間には適用しない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_iv_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 21.0,
+        "V": 70.0
+      },
+      "notes": [
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=c965d63f-933b-4a83-88f6-c8c74159530b"
+      ],
+      "pk_summary_raw": {
+        "half_life": "90-111 minutes",
+        "clearance": "5 mL/kg/min",
+        "volume": "0.4-1 L/kg",
+        "bioavailability": "N/A (IV only)",
+        "elimination": "肝代謝, 腎排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "6ee628b7598ac796f3d188b9b5e8c46e24502937fa905aec79a45b097b932e67",
+      "text": "id: osp::alfentanil\nname: Alfentanil\nroute_inferred: iv\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=c965d63f-933b-4a83-88f6-c8c74159530b\npk_raw:\n  half_life: 90-111 minutes\n  clearance: 5 mL/kg/min\n  volume_of_distribution: 0.4-1 L/kg\n  bioavailability: N/A (IV only)\n  elimination_route: 肝代謝, 腎排泄\npk_parsed:\n  half_life_h: 1.675\n  half_life_h_range:\n  - 1.5\n  - 1.85\n  clearance:\n    value: 0.3\n    unit: L/h/kg\n  volume:\n    value: 1.0\n    unit: L/kg\n  bioavailability_frac: 1.0\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\nderived:\n  ke_1_per_h: 0.3\n  CL_abs_L_per_h_at_70kg: 21.0\n  V_abs_L_at_70kg: 70.0\n  CL_apparent_L_per_h_at_70kg: 21.0\n  V_apparent_L_at_70kg: 70.0\n  CL_systemic_L_per_h_at_70kg: 21.0\n  V_systemic_L_at_70kg: 70.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: average_plasma_clearance\n    value_basis: derived_from_reported\n    raw_value: 5.0\n    raw_unit: mL/kg/min\n    normalized_value: 21.0\n    normalized_unit: L/h\n    conversion:\n      method: body_weight_scaled\n      formula: 5 mL/kg/min * 70 kg * 60 min/h / 1000 mL/L\n      assumptions:\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports average plasma clearance of 5 mL/kg/min.\n      Clearance is used as a deterministic fixture model parameter and is not recalibrated\n      to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed label, Clinical Pharmacology, pharmacokinetics\n    exact_quote: average plasma clearance of 5 mL/kg/min\n    selection:\n      rule: recorded_point_value\n      rationale: 5 mL/kg/min * 70 kg * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: apparent_volume_of_distribution_range\n    value_basis: derived_from_reported\n    raw_value: 0.4-1.0\n    raw_unit: L/kg\n    normalized_value: 70.0\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: upper bound of reported apparent volume range (1 L/kg) * 70 kg\n      assumptions:\n        range_summary: upper_bound\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports apparent volume of distribution of 0.4\n      to 1 L/kg. Canonical V_abs_L_at_70kg retains the upper-bound fixture value and\n      is not recalibrated to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed label, Clinical Pharmacology, pharmacokinetics\n    exact_quote: apparent volume of distribution of 0.4 to 1 L/kg\n    selection:\n      rule: upper_bound\n      rationale: upper bound of reported apparent volume range (1 L/kg) * 70 kg Retained\n        as an explicit legacy fixture choice, not a jointly fitted or clinically qualified\n        parameter set.\n  t_half_h:\n    source_id: source_1\n    source_field: terminal_elimination_half_life_range\n    value_basis: derived_from_reported\n    raw_value: 90-111\n    raw_unit: min\n    normalized_value: 1.675\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: mean of reported 90-111 min range / 60 min/h\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports terminal elimination half-life of 90\n      to 111 minutes. Canonical t_half_h uses the midpoint converted to hours and\n      remains a check target only. CL and V are not jointly calibrated to match terminal\n      half-life in this deterministic one-compartment fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: range_midpoint\n      rationale: mean of reported 90-111 min range / 60 min/h Retained as an explicit\n        legacy fixture choice, not a jointly fitted or clinically qualified parameter\n        set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "79e2bea28025fbc2c33088f28c7d4bb0b2300d6ebb83d79086ade5eb7b490e20",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: alfentanil_dose0.35mg_iv_single\n  route: iv\n  regimen: single\n  dose:\n    value: 0.35\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 16.666666666666668\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 1.675\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic\n  CL for IV).\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h\n  beyond the library warning threshold. t_half WARN/FAILED in demo validation may\n  be expected and this drug can be used as a stress-test fixture.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: t_half is retained as a check target only. CL/V are used for one-compartment\n    fixture generation and are not jointly calibrated to match literature terminal\n    half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_iv.yml": {
+      "sha256": "ef44caa0ed9438847f2424010b54d2b831ea2e1a8df59d7b8a001a606d6ea906",
+      "text": "version: 0.1\nstudy:\n  id: OSP_alfentanil\n  title: Alfentanil (IV template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.0\n      min: 40\n      max: 120\nregimen:\n  route: iv_bolus\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 0.35\n  dose_reference:\n    status: source_checked\n    route: iv_bolus\n    source_dose: 5\n    source_unit: ug/kg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bb56df52-5abf-47dc-ab8d-902cfe19ccb2\n    source_locator: CLINICAL PHARMACOLOGY, paragraph beginning “For longer procedures”; DOSAGE AND ADMINISTRATION,\n      DOSAGE GUIDELINES, MONITORED ANESTHESIA CARE (MAC) row\n    source_context: Conscious, sedated adults under monitored anesthesia care.\n    selection_reason: Use the stated 5 ug/kg analgesic dose for a single IV input.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    reference_weight_kg: 70.0\n    citation_version: 1\n    source_title: ALFENTA (alfentanil hydrochloride injection)\n    source_quote: At doses of 5 mcg/kg, ALFENTA provides analgesia for the conscious but sedated patient.\n    source_population: Sedated, responsive, spontaneously breathing patients receiving monitored anesthesia\n      care\n    context_ja: 意識下鎮静の5 µg/kgを70 kgで換算し0.35 mg。瞬時静注はモデルの仮定。高用量の全身麻酔導入欄にある3分を、このMAC用量の入力時間には適用しない。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_iv_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 21.0\n    V: 70.0\n  notes:\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch\n    for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=c965d63f-933b-4a83-88f6-c8c74159530b\n  pk_summary_raw:\n    half_life: 90-111 minutes\n    clearance: 5 mL/kg/min\n    volume: 0.4-1 L/kg\n    bioavailability: N/A (IV only)\n    elimination: 肝代謝, 腎排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 1.675,
+        "implied_h": 2.3104906018664844,
+        "ratio": 1.3793973742486474,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/alfentanil/spec_pk1_iv.yml",
+        "pk_path": "drugs/alfentanil/pk.yml",
+        "targets_path": "drugs/alfentanil/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_bolus",
+        "source_dose": 5,
+        "source_unit": "ug/kg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bb56df52-5abf-47dc-ab8d-902cfe19ccb2",
+        "source_locator": "CLINICAL PHARMACOLOGY, paragraph beginning “For longer procedures”; DOSAGE AND ADMINISTRATION, DOSAGE GUIDELINES, MONITORED ANESTHESIA CARE (MAC) row",
+        "source_context": "Conscious, sedated adults under monitored anesthesia care.",
+        "selection_reason": "Use the stated 5 ug/kg analgesic dose for a single IV input.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "reference_weight_kg": 70.0,
+        "citation_version": 1,
+        "source_title": "ALFENTA (alfentanil hydrochloride injection)",
+        "source_quote": "At doses of 5 mcg/kg, ALFENTA provides analgesia for the conscious but sedated patient.",
+        "source_population": "Sedated, responsive, spontaneously breathing patients receiving monitored anesthesia care",
+        "context_ja": "意識下鎮静の5 µg/kgを70 kgで換算し0.35 mg。瞬時静注はモデルの仮定。高用量の全身麻酔導入欄にある3分を、このMAC用量の入力時間には適用しない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:04:59+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "iv_bolus",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 21.0,
+        "V": 70.0
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 17.09175493595463,
+      "auc0_inf_geomean": 16.398473322008535,
+      "auc0_inf_median": 16.612489532647515,
+      "cmax_mean": 4.483681232726949,
+      "cmax_geomean": 4.442949911728766,
+      "cmax_median": 4.462795493864149,
+      "tmax_h_mean": 0.5,
+      "tmax_h_median": 0.5,
+      "half_life_h_mean": 1.7479421000538056,
+      "half_life_h_median": 0.9979013203344751,
+      "half_life_h_geomean": 1.072569568897805,
+      "half_life_h_harmonic": 0.6329359672566449,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / CL"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 16.398473322008535,
+        "expected": 16.666666666666668,
+        "rel_error": 0.016091600679487995,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 1.7479421000538056,
+        "expected": 1.675,
+        "rel_error": 0.0435475224201824,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 1.7479421000538056,
+        "expected": 1.675,
+        "rel_error": 0.0435475224201824,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 1.7479421000538056,
+        "expected": 2.3104906018664844,
+        "rel_error": 0.24347578014740032,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 16.398473322008535,
+        "expected": 16.666666666666668,
+        "rel_error": 0.016091600679487995,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 137,
+        "auc0_last": 15.659292895105462,
+        "auc0_inf": 15.659292895865176,
+        "cmax": 4.56644885252937,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.220474219142048,
+        "half_life_h": 0.5679326688663725
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 13.24837777556523,
+        "auc0_inf": 13.248377776950528,
+        "cmax": 3.64966602234871,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.8802614804778237,
+        "half_life_h": 0.7874332751487558
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 121,
+        "auc0_last": 13.616318242659743,
+        "auc0_inf": 13.616318242875652,
+        "cmax": 4.46980935807673,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.9269588110947389,
+        "half_life_h": 0.3597104289770243
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 140,
+        "auc0_last": 15.135726481124363,
+        "auc0_inf": 15.135726481750469,
+        "cmax": 4.32817917123197,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.268699236387274,
+        "half_life_h": 0.5463447605862357
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 140,
+        "auc0_last": 16.135890729190535,
+        "auc0_inf": 16.13589072969474,
+        "cmax": 4.61863624207685,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.3970852410569066,
+        "half_life_h": 0.49613807389130654
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 31.136469205204364,
+        "auc0_inf": 31.141252810086787,
+        "cmax": 3.69699593065298,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.12238845223928152,
+        "half_life_h": 5.6635014813715765
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 26.787664577276114,
+        "auc0_inf": 26.7876663993525,
+        "cmax": 5.7898921646381,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.24720744806380957,
+        "half_life_h": 2.803908967908722
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 21.77095971774486,
+        "auc0_inf": 21.77097782586661,
+        "cmax": 4.04819736153958,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.1945624678625837,
+        "half_life_h": 3.5625945136011734
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 20.30348410348723,
+        "auc0_inf": 20.303484642086428,
+        "cmax": 4.6327489144891,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.24892164622975166,
+        "half_life_h": 2.7845998572586126
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 73,
+        "auc0_last": 8.766942383831848,
+        "auc0_inf": 8.766942384144125,
+        "cmax": 4.52409260790525,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.138349419011547,
+        "half_life_h": 0.32415056884405397
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 124,
+        "auc0_last": 11.083046863705341,
+        "auc0_inf": 11.08304686376718,
+        "cmax": 3.56243255971416,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.5467595310816726,
+        "half_life_h": 0.27216828762217227
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 67,
+        "auc0_last": 7.495162076555422,
+        "auc0_inf": 7.495162078081621,
+        "cmax": 4.13565248479953,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.2472214857715258,
+        "half_life_h": 0.5557530787173438
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 121,
+        "auc0_last": 11.61979248906283,
+        "auc0_inf": 11.619792489795078,
+        "cmax": 3.79794905122773,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.2290092995922741,
+        "half_life_h": 0.5639885563029491
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 24.33487454985447,
+        "auc0_inf": 24.334941606141097,
+        "cmax": 4.15405449358947,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.17839919654796077,
+        "half_life_h": 3.8853716494939476
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 144,
+        "auc0_last": 13.152142741133007,
+        "auc0_inf": 13.15214274116352,
+        "cmax": 3.6821400401722,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.9250966999886074,
+        "half_life_h": 0.23696556102321162
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 141,
+        "auc0_last": 13.839532025694243,
+        "auc0_inf": 13.839532025765532,
+        "cmax": 3.948890251597,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.411837761809686,
+        "half_life_h": 0.2873937839168141
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 21.43339279565631,
+        "auc0_inf": 21.433395515974205,
+        "cmax": 4.49036920142485,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.22343883864933112,
+        "half_life_h": 3.1021785860952438
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 137,
+        "auc0_last": 17.170971037980642,
+        "auc0_inf": 17.170971038058532,
+        "cmax": 5.03318940536183,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.537753556471266,
+        "half_life_h": 0.27313415788243955
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 106,
+        "auc0_last": 10.547646908284165,
+        "auc0_inf": 10.547646908992935,
+        "cmax": 3.89169801287496,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.3347871776157625,
+        "half_life_h": 0.5192941557904878
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 121,
+        "auc0_last": 13.393462085842103,
+        "auc0_inf": 13.393462086041074,
+        "cmax": 4.39721882092799,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.9649551408555652,
+        "half_life_h": 0.35275470983940155
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 17.992775723479447,
+        "auc0_inf": 17.992786436806444,
+        "cmax": 3.42111173196192,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.19970447493819066,
+        "half_life_h": 3.4708645400884337
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 21.10973504395828,
+        "auc0_inf": 21.109737989964056,
+        "cmax": 4.39967173290668,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.22065022665249678,
+        "half_life_h": 3.1413844031603304
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 22.892047630631282,
+        "auc0_inf": 22.892047818844212,
+        "cmax": 5.59804101895967,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.24228727098277147,
+        "half_life_h": 2.8608485198103266
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 23.788347975614226,
+        "auc0_inf": 23.788358584955517,
+        "cmax": 4.60996498925139,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.20366310183731606,
+        "half_life_h": 3.4034008826676123
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 140,
+        "auc0_last": 17.783657512726723,
+        "auc0_inf": 17.783657513204957,
+        "cmax": 5.09260269191245,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.4694222177929,
+        "half_life_h": 0.47171410107100836
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 115,
+        "auc0_last": 14.578122986536304,
+        "auc0_inf": 14.578122987189333,
+        "cmax": 5.00039233338083,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.436871363237934,
+        "half_life_h": 0.4824003026951313
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 15.184215264661198,
+        "auc0_inf": 15.18421531269645,
+        "cmax": 3.88676351114123,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.26765970790948046,
+        "half_life_h": 2.589658286537322
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 17.587855960535936,
+        "auc0_inf": 17.58785599465179,
+        "cmax": 4.60779631065583,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2759367307727807,
+        "half_life_h": 2.511978664887189
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 133,
+        "auc0_last": 16.686060579349316,
+        "auc0_inf": 16.686060579972004,
+        "cmax": 5.00686224559493,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.3676725779871894,
+        "half_life_h": 0.5068078366973281
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 100,
+        "auc0_last": 13.738326653855824,
+        "auc0_inf": 13.73832665389037,
+        "cmax": 5.3787371120892,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 3.4595416523081752,
+        "half_life_h": 0.20035809659857215
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 18.378069716566504,
+        "auc0_inf": 18.378070146997096,
+        "cmax": 4.22890831830418,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2435452568209584,
+        "half_life_h": 2.846071361059232
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 20.925478961876742,
+        "auc0_inf": 20.925484485426804,
+        "cmax": 4.19586904211131,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2095259808448695,
+        "half_life_h": 3.308168169718022
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 16.76044873495117,
+        "auc0_inf": 16.760448739940703,
+        "cmax": 4.57932171524224,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.5736219407230259,
+        "half_life_h": 1.2083693655201944
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 21.88029919152967,
+        "auc0_inf": 21.880327074403027,
+        "cmax": 3.94892393430624,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.18933042079852314,
+        "half_life_h": 3.661044947961961
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 18.588578346209918,
+        "auc0_inf": 18.58858043143213,
+        "cmax": 3.92229104530562,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.22550873807794147,
+        "half_life_h": 3.073704311716632
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 20.059173637599446,
+        "auc0_inf": 20.0591738811032,
+        "cmax": 4.79944556099275,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2397058534721559,
+        "half_life_h": 2.891657297974415
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 22.41876745190585,
+        "auc0_inf": 22.418773158608115,
+        "cmax": 4.50559938448875,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.21002240913223957,
+        "half_life_h": 3.3003486790950416
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 20.204617905081133,
+        "auc0_inf": 20.204623243410115,
+        "cmax": 4.05108363546476,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.20951278670507278,
+        "half_life_h": 3.3083765027462286
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 111,
+        "auc0_last": 14.615538493716368,
+        "auc0_inf": 14.615538494757327,
+        "cmax": 5.16864916258615,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.2615893936949938,
+        "half_life_h": 0.5494237538965256
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 15.881693473798808,
+        "auc0_inf": 15.881693723672207,
+        "cmax": 3.74328477176632,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.23901084389567728,
+        "half_life_h": 2.900065826563451
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 129,
+        "auc0_last": 14.754666644115613,
+        "auc0_inf": 14.754666644158865,
+        "cmax": 4.57489958990027,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.930625978820263,
+        "half_life_h": 0.23651847269810078
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 86,
+        "auc0_last": 9.97763591981233,
+        "auc0_inf": 9.977635920174132,
+        "cmax": 4.45578162965157,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.9003598689173131,
+        "half_life_h": 0.36474522110112234
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 26.748385585814475,
+        "auc0_inf": 26.748393866019335,
+        "cmax": 5.30872897845804,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.20774972633846467,
+        "half_life_h": 3.3364529175392215
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 103,
+        "auc0_last": 15.120521220788035,
+        "auc0_inf": 15.12052122166458,
+        "cmax": 5.73044400864767,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.4344517489600044,
+        "half_life_h": 0.48321400915888996
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 87,
+        "auc0_last": 13.052660468322383,
+        "auc0_inf": 13.052660468614274,
+        "cmax": 5.77634173994817,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 2.1710903558571673,
+        "half_life_h": 0.31926224474719483
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 16.87747443455297,
+        "auc0_inf": 16.87747476850873,
+        "cmax": 3.91795336110698,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2466733425009231,
+        "half_life_h": 2.8099800875619603
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 16.53891840289883,
+        "auc0_inf": 16.53891848532303,
+        "cmax": 4.14478957599033,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.2553541840952178,
+        "half_life_h": 2.714453976996441
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 101,
+        "auc0_last": 13.413136809329876,
+        "auc0_inf": 13.41313680933737,
+        "cmax": 5.20680629547949,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 4.624059414021289,
+        "half_life_h": 0.14990014584547767
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 100,
+        "auc0_last": 10.591824390280893,
+        "auc0_inf": 10.591824390718735,
+        "cmax": 4.12857330882674,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 1.6375454688222817,
+        "half_life_h": 0.42328423470186444
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 19.822607415281453,
+        "auc0_inf": 19.822607428832818,
+        "cmax": 5.37616195273735,
+        "tmax_h": 0.5,
+        "terminal_ke_1_per_h": 0.35964101740364285,
+        "half_life_h": 1.9273307187372124
+      }
+    }
+  },
+  "raw_sha256": "32a52e04d2d2f7c4a4340810ef23440d207f40f5e72da669aa08bca0d6febc9c",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

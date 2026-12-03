@@ -1,0 +1,1064 @@
+{
+  "slug": "fluconazole",
+  "name": "Fluconazole",
+  "pk": {
+    "id": "OSP_fluconazole",
+    "name": "Fluconazole",
+    "route_inferred": "iv",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f6e44764-c652-4926-b081-9111c82c7957"
+      }
+    ],
+    "pk_raw": {
+      "text": "Label: mean body clearance 0.23 mL/min/kg; t1/2 ~30 h. One-comp V derived."
+    },
+    "pk_parsed": {
+      "half_life_h": 30.0,
+      "clearance": {
+        "value": 0.0138,
+        "unit": "L/h/kg"
+      },
+      "volume": {
+        "value": 0.5972757469280309,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 1.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "weight_ref_kg_for_abs": 70.0
+    },
+    "derived": {
+      "ke_1_per_h": 0.023104906018664845,
+      "CL_abs_L_per_h_at_70kg": 0.966,
+      "V_abs_L_at_70kg": 41.80930228496216,
+      "CL_apparent_L_per_h_at_70kg": 0.966,
+      "V_apparent_L_at_70kg": 41.80930228496216,
+      "CL_systemic_L_per_h_at_70kg": 0.966,
+      "V_systemic_L_at_70kg": 41.80930228496216,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "mean_body_clearance_in_adults",
+        "value_basis": "derived_from_reported",
+        "raw_value": 0.23,
+        "raw_unit": "mL/min/kg",
+        "normalized_value": 0.966,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion_and_body_weight_scaling",
+          "formula": "0.23 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg",
+          "assumptions": {
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports mean adult body clearance of 0.23 mL/min/kg. The fixture scales this systemic IV/whole-body clearance reference to 70 kg.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed label, Clinical Pharmacology, Pharmacokinetics and Metabolism",
+        "exact_quote": "Mean body clearance in adults is reported to be 0.23 (17%) mL/min/kg",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "0.23 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "one_compartment_volume_derived_from_clearance_and_half_life",
+        "value_basis": "fixture_derived",
+        "raw_value": "0.23 and 30.0",
+        "raw_unit": "mL/min/kg and h",
+        "normalized_value": 41.80930228496216,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "CL_abs_L_per_h_at_70kg * t_half_h / ln(2)",
+          "assumptions": {
+            "model": "one_compartment_fixture"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "The label states that fluconazole Vd approximates total body water but does not supply the fixture's exact V. The committed V is explicitly derived from the checked CL and half-life for the one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "CL_abs_L_per_h_at_70kg * t_half_h / ln(2)",
+          "depends_on": [
+            "CL_abs_L_per_h_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "terminal_plasma_half_life_in_normal_volunteers",
+        "value_basis": "label_reported",
+        "raw_value": 30.0,
+        "raw_unit": "h",
+        "normalized_value": 30.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.half_life_h",
+          "assumptions": {}
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports an approximate terminal plasma half-life of 30 h after oral administration in normal volunteers. It remains a check target for the derived V.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Clinical Pharmacology, Pharmacokinetics and Metabolism",
+        "exact_quote": "terminal plasma elimination half-life of approximately 30 hours",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.half_life_h"
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_fluconazole",
+      "title": "Fluconazole (template from label/PopPK source)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "iv",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 200,
+          "infusion_h": 1.0
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_infusion",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cd24a261-9c15-42b4-8040-89d2dbda174e",
+        "source_locator": "DOSAGE AND ADMINISTRATION, Dosage and Administration in Adults, Multiple Dose, Oropharyngeal candidiasis and Esophageal candidiasis; Administration",
+        "source_context": "The label gives a 200 mg first-day dose and an approximate maximum infusion rate of 200 mg/hour. The simulation uses this rate to derive 60 minutes (200 mg / 200 mg/hour). A slower infusion would take longer. Later 100 mg doses are omitted.",
+        "selection_reason": "Use a 200 mg dose at the stated maximum rate, giving a one-hour input.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 1.0,
+        "infusion_duration_basis": "derived_from_rate_limit",
+        "citation_version": 1,
+        "source_title": "Fluconazole in Sodium Chloride Injection, USP",
+        "source_quote": "200 mg on the first day […] at a maximum rate of approximately 200 mg/hour",
+        "source_population": "Adults with oropharyngeal or esophageal candidiasis",
+        "context_ja": "初日200 mgの静注を1回モデル化。ラベルが示す速度上限は約200 mg/h。モデルではこの速度を選び、200 mg ÷ 200 mg/h ＝ 1時間（60分）とした。より遅い速度では投与時間は長くなる。後続の100 mg反復投与は含まない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_iv_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 0.966,
+        "V": 41.80930228496216
+      },
+      "notes": [
+        "The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2). Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "include": [
+        "IPRED",
+        "DV",
+        "CP",
+        "AUC"
+      ],
+      "format": "csv"
+    },
+    "meta": {
+      "generated_by": "tools/template_gen.py"
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "25603866a921b104d8296a672adc674e7bdae1e8926979e179687a79b2ef8b7e",
+      "text": "id: OSP_fluconazole\nname: Fluconazole\nroute_inferred: iv\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f6e44764-c652-4926-b081-9111c82c7957\npk_raw:\n  text: 'Label: mean body clearance 0.23 mL/min/kg; t1/2 ~30 h. One-comp V derived.'\npk_parsed:\n  half_life_h: 30.0\n  clearance:\n    value: 0.0138\n    unit: L/h/kg\n  volume:\n    value: 0.5972757469280309\n    unit: L/kg\n  bioavailability_frac: 1.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  weight_ref_kg_for_abs: 70.0\nderived:\n  ke_1_per_h: 0.023104906018664845\n  CL_abs_L_per_h_at_70kg: 0.966\n  V_abs_L_at_70kg: 41.80930228496216\n  CL_apparent_L_per_h_at_70kg: 0.966\n  V_apparent_L_at_70kg: 41.80930228496216\n  CL_systemic_L_per_h_at_70kg: 0.966\n  V_systemic_L_at_70kg: 41.80930228496216\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: mean_body_clearance_in_adults\n    value_basis: derived_from_reported\n    raw_value: 0.23\n    raw_unit: mL/min/kg\n    normalized_value: 0.966\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion_and_body_weight_scaling\n      formula: 0.23 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg\n      assumptions:\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports mean adult body clearance of 0.23 mL/min/kg.\n      The fixture scales this systemic IV/whole-body clearance reference to 70 kg.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed label, Clinical Pharmacology, Pharmacokinetics and Metabolism\n    exact_quote: Mean body clearance in adults is reported to be 0.23 (17%) mL/min/kg\n    selection:\n      rule: recorded_point_value\n      rationale: 0.23 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: one_compartment_volume_derived_from_clearance_and_half_life\n    value_basis: fixture_derived\n    raw_value: 0.23 and 30.0\n    raw_unit: mL/min/kg and h\n    normalized_value: 41.80930228496216\n    normalized_unit: L\n    conversion:\n      method: derived_formula\n      formula: CL_abs_L_per_h_at_70kg * t_half_h / ln(2)\n      assumptions:\n        model: one_compartment_fixture\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: The label states that fluconazole Vd approximates total body water\n      but does not supply the fixture's exact V. The committed V is explicitly derived\n      from the checked CL and half-life for the one-compartment fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: CL_abs_L_per_h_at_70kg * t_half_h / ln(2)\n      depends_on:\n      - CL_abs_L_per_h_at_70kg\n      - t_half_h\n  t_half_h:\n    source_id: source_1\n    source_field: terminal_plasma_half_life_in_normal_volunteers\n    value_basis: label_reported\n    raw_value: 30.0\n    raw_unit: h\n    normalized_value: 30.0\n    normalized_unit: h\n    conversion:\n      method: direct\n      formula: pk_parsed.half_life_h\n      assumptions: {}\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports an approximate terminal plasma half-life\n      of 30 h after oral administration in normal volunteers. It remains a check target\n      for the derived V.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Clinical Pharmacology, Pharmacokinetics and Metabolism\n    exact_quote: terminal plasma elimination half-life of approximately 30 hours\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.half_life_h\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "8c4f7437a1758088f3b69b221ee2c43310c7c3648a5510e7a8d8db64deb0006a",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: fluconazole_dose200mg_iv_single\n  route: iv\n  regimen: single\n  dose:\n    value: 200\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 207039.33747412008\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 30.0\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as Dose/CL using the extracted CL. For oral, this is often apparent\n  CL/F unless you explicitly choose systemic parameters.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_iv.yml": {
+      "sha256": "6353888bbe7627265bf30553928452aaa7264356039721ff52959f1124ecf957",
+      "text": "version: 0.1\nstudy:\n  id: OSP_fluconazole\n  title: Fluconazole (template from label/PopPK source)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: iv\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 200\n      infusion_h: 1.0\n  dose_reference:\n    status: source_checked\n    route: iv_infusion\n    source_dose: 200\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cd24a261-9c15-42b4-8040-89d2dbda174e\n    source_locator: DOSAGE AND ADMINISTRATION, Dosage and Administration in Adults, Multiple Dose, Oropharyngeal\n      candidiasis and Esophageal candidiasis; Administration\n    source_context: The label gives a 200 mg first-day dose and an approximate maximum infusion rate of 200 mg/hour. The\n      simulation uses this rate to derive 60 minutes (200 mg / 200 mg/hour). A slower infusion would take\n      longer. Later 100 mg doses are omitted.\n    selection_reason: Use a 200 mg dose at the stated maximum rate, giving a one-hour input.\n    checked_date: '2026-12-03'\n    simulation_scope: single_administration\n    infusion_h: 1.0\n    infusion_duration_basis: derived_from_rate_limit\n    citation_version: 1\n    source_title: Fluconazole in Sodium Chloride Injection, USP\n    source_quote: 200 mg on the first day […] at a maximum rate of approximately 200 mg/hour\n    source_population: Adults with oropharyngeal or esophageal candidiasis\n    context_ja: 初日200 mgの静注を1回モデル化。ラベルが示す速度上限は約200 mg/h。モデルではこの速度を選び、200 mg ÷ 200 mg/h ＝ 1時間（60分）とした。より遅い速度では投与時間は長くなる。後続の100 mg反復投与は含まない。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_iv_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 0.966\n    V: 41.80930228496216\n  notes:\n  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  include:\n  - IPRED\n  - DV\n  - CP\n  - AUC\n  format: csv\nmeta:\n  generated_by: tools/template_gen.py\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 30.0,
+        "implied_h": 29.999999999999996,
+        "ratio": 0.9999999999999999,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/fluconazole/spec_pk1_iv.yml",
+        "pk_path": "drugs/fluconazole/pk.yml",
+        "targets_path": "drugs/fluconazole/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_infusion",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cd24a261-9c15-42b4-8040-89d2dbda174e",
+        "source_locator": "DOSAGE AND ADMINISTRATION, Dosage and Administration in Adults, Multiple Dose, Oropharyngeal candidiasis and Esophageal candidiasis; Administration",
+        "source_context": "The label gives a 200 mg first-day dose and an approximate maximum infusion rate of 200 mg/hour. The simulation uses this rate to derive 60 minutes (200 mg / 200 mg/hour). A slower infusion would take longer. Later 100 mg doses are omitted.",
+        "selection_reason": "Use a 200 mg dose at the stated maximum rate, giving a one-hour input.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 1.0,
+        "infusion_duration_basis": "derived_from_rate_limit",
+        "citation_version": 1,
+        "source_title": "Fluconazole in Sodium Chloride Injection, USP",
+        "source_quote": "200 mg on the first day […] at a maximum rate of approximately 200 mg/hour",
+        "source_population": "Adults with oropharyngeal or esophageal candidiasis",
+        "context_ja": "初日200 mgの静注を1回モデル化。ラベルが示す速度上限は約200 mg/h。モデルではこの速度を選び、200 mg ÷ 200 mg/h ＝ 1時間（60分）とした。より遅い速度では投与時間は長くなる。後続の100 mg反復投与は含まない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:51+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "iv_infusion",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 0.966,
+        "V": 41.80930228496216
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 215854.54339925307,
+      "auc0_inf_geomean": 205607.12725738835,
+      "auc0_inf_median": 209456.72672517278,
+      "cmax_mean": 4632.321382253756,
+      "cmax_geomean": 4534.507448604138,
+      "cmax_median": 4576.802573069275,
+      "tmax_h_mean": 1.0,
+      "tmax_h_median": 1.0,
+      "half_life_h_mean": 33.48213543779983,
+      "half_life_h_median": 32.915010570185345,
+      "half_life_h_geomean": 31.052960269760096,
+      "half_life_h_harmonic": 28.70357037979101,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / CL"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 205607.12725738835,
+        "expected": 207039.33747412008,
+        "rel_error": 0.006917575346814282,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 33.48213543779983,
+        "expected": 30.0,
+        "rel_error": 0.11607118125999444,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 33.48213543779983,
+        "expected": 30.0,
+        "rel_error": 0.11607118125999444,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 33.48213543779983,
+        "expected": 29.999999999999996,
+        "rel_error": 0.11607118125999458,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 205607.12725738835,
+        "expected": 207039.33747412008,
+        "rel_error": 0.006917575346814282,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 169782.00131890757,
+        "auc0_inf": 353488.16004567826,
+        "cmax": 3221.09701314956,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.009154082130957697,
+        "half_life_h": 75.72000891447415
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 186121.31901405702,
+        "auc0_inf": 209224.36520923948,
+        "cmax": 6349.54051768132,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.03081796499185785,
+        "half_life_h": 22.491659677823495
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 133842.9433477842,
+        "auc0_inf": 146262.3402858595,
+        "cmax": 4958.91046822299,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.034492222755623914,
+        "half_life_h": 20.09575275768299
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 194140.29855548797,
+        "auc0_inf": 278952.0110157422,
+        "cmax": 4606.66098176743,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01665201992493781,
+        "half_life_h": 41.625411432633385
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 156332.43936069412,
+        "auc0_inf": 208136.27506072226,
+        "cmax": 4009.34738973667,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01945100136083422,
+        "half_life_h": 35.635552519966375
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 143752.21671434963,
+        "auc0_inf": 170205.67817035067,
+        "cmax": 4374.47157770508,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.026037077480976833,
+        "half_life_h": 26.62154310776128
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 140031.42714969555,
+        "auc0_inf": 233293.144541153,
+        "cmax": 2972.58405050093,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.012823696840642107,
+        "half_life_h": 54.05205606258219
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 189360.28725542946,
+        "auc0_inf": 263685.2857544802,
+        "cmax": 4628.97949022102,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.017710823200292047,
+        "half_life_h": 39.13692620162994
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 159710.18733104356,
+        "auc0_inf": 206607.36604458533,
+        "cmax": 4240.83767365108,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.020739617693875445,
+        "half_life_h": 33.4214058711717
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 145,
+        "auc0_last": 84650.8281340249,
+        "auc0_inf": 85982.20072610749,
+        "cmax": 4869.01613101784,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.058294720584536996,
+        "half_life_h": 11.890393737367127
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 155635.28326403815,
+        "auc0_inf": 209689.08824110607,
+        "cmax": 3938.32585245868,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.018960320075229298,
+        "half_life_h": 36.55777844518074
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 157098.6326695381,
+        "auc0_inf": 186047.38547763086,
+        "cmax": 4778.71458264584,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.026021045106374707,
+        "half_life_h": 26.637945467845032
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 188318.2554459037,
+        "auc0_inf": 239373.52604604693,
+        "cmax": 5117.4552824894,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.02161032124709461,
+        "half_life_h": 32.07482075969302
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 135139.20184041612,
+        "auc0_inf": 255054.25795300238,
+        "cmax": 2677.99897380936,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.010555222811264642,
+        "half_life_h": 65.66864508252839
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 102582.47253147856,
+        "auc0_inf": 106761.80203447149,
+        "cmax": 4730.67481022828,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.045322190009785324,
+        "half_life_h": 15.293770676357228
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 171766.7410252049,
+        "auc0_inf": 194120.09268864093,
+        "cmax": 5780.70429534869,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.030231342775504544,
+        "half_life_h": 22.92809769341703
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 170840.68408519402,
+        "auc0_inf": 220604.44642746664,
+        "cmax": 4546.94416437112,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.020826634121394072,
+        "half_life_h": 33.281766824141435
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 150533.14562889334,
+        "auc0_inf": 176592.3960481126,
+        "cmax": 4663.34732214557,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.026762286217598685,
+        "half_life_h": 25.900148250568247
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 113468.94443679086,
+        "auc0_inf": 135043.55333448914,
+        "cmax": 3420.07607769698,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.025651886284600245,
+        "half_life_h": 27.021294764434792
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 153026.61576156103,
+        "auc0_inf": 212994.66764713151,
+        "cmax": 3742.46339462073,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.017726854810411474,
+        "half_life_h": 39.101531996123796
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 162642.31404673512,
+        "auc0_inf": 217452.5151747677,
+        "cmax": 4151.14693317873,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01927442843930649,
+        "half_life_h": 35.96200959953785
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 184693.80279114645,
+        "auc0_inf": 221055.93678813794,
+        "cmax": 5510.41319118071,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.02524358821032724,
+        "half_life_h": 27.458346047507476
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 129915.54795213151,
+        "auc0_inf": 135129.0870353376,
+        "cmax": 6013.87334664387,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.04552530910490926,
+        "half_life_h": 15.225534854967062
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 147092.94592143103,
+        "auc0_inf": 202966.6058217269,
+        "cmax": 3628.98456372575,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01804145213922137,
+        "half_life_h": 38.41970010014172
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 238001.93543857115,
+        "auc0_inf": 315854.6659516326,
+        "cmax": 6126.50821825638,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01958714978020204,
+        "half_life_h": 35.38785317609368
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 119948.51397157917,
+        "auc0_inf": 130317.14036991888,
+        "cmax": 4532.78470256994,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.03540196848970645,
+        "half_life_h": 19.579340079958726
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 139713.09746786632,
+        "auc0_inf": 170954.93195529745,
+        "cmax": 4015.95475898849,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.023771575217499397,
+        "half_life_h": 29.158655840765924
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 169365.98226971025,
+        "auc0_inf": 235279.85485417885,
+        "cmax": 4150.10149740056,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01779638876886036,
+        "half_life_h": 38.94875469189544
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 180894.0193248853,
+        "auc0_inf": 257002.5578408545,
+        "cmax": 4337.21055852013,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.0170201320190273,
+        "half_life_h": 40.72513537410026
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 172392.36078040043,
+        "auc0_inf": 237121.87470230157,
+        "cmax": 4267.05760592365,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.018159057427244107,
+        "half_life_h": 38.170878821056746
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 166934.8322902578,
+        "auc0_inf": 201883.7067337369,
+        "cmax": 4891.80121138963,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.02452913055916195,
+        "half_life_h": 28.258122679405194
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 162331.64896662196,
+        "auc0_inf": 180104.85356590434,
+        "cmax": 5740.16510488745,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.03239011172952644,
+        "half_life_h": 21.399962628967426
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 142904.25081611113,
+        "auc0_inf": 159041.68360981302,
+        "cmax": 5008.92691083173,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.03200097188463147,
+        "half_life_h": 21.660191542270958
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 139060.29150724673,
+        "auc0_inf": 150885.89910208993,
+        "cmax": 5278.91637036893,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.035612748086567336,
+        "half_life_h": 19.463456705869643
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 192557.2157313627,
+        "auc0_inf": 246279.30354571113,
+        "cmax": 5189.31929231175,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.021295986378425447,
+        "half_life_h": 32.54825431622925
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 186475.62985437957,
+        "auc0_inf": 347579.265445413,
+        "cmax": 3718.03638932164,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01075455688574145,
+        "half_life_h": 64.45148674409171
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 145061.15423575416,
+        "auc0_inf": 199722.0531076691,
+        "cmax": 3586.96553487375,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.018122987470428953,
+        "half_life_h": 38.246849846966164
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 251846.43981376008,
+        "auc0_inf": 298856.46091388044,
+        "cmax": 7631.98953852897,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.02586898900060941,
+        "half_life_h": 26.79452144587546
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 218716.4433203681,
+        "auc0_inf": 419926.3274905705,
+        "cmax": 4298.89740134881,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.010290017403002949,
+        "half_life_h": 67.36112811215104
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 209066.1952632701,
+        "auc0_inf": 275081.9012726827,
+        "cmax": 5436.41828693108,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.0199607666075865,
+        "half_life_h": 34.72547894510727
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 181689.9167150117,
+        "auc0_inf": 242513.87241267966,
+        "cmax": 4646.10445553847,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.01934395482809581,
+        "half_life_h": 35.83275430074904
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 122706.20123045259,
+        "auc0_inf": 150667.69090889738,
+        "cmax": 3507.70093560784,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.023556276363550843,
+        "half_life_h": 29.42515913221614
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 242476.66997055348,
+        "auc0_inf": 320717.9570304852,
+        "cmax": 6266.14886478914,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.019731228792140953,
+        "half_life_h": 35.129448239738075
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 113748.30377956899,
+        "auc0_inf": 133161.0777214607,
+        "cmax": 3538.48049458838,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.02693231666011009,
+        "half_life_h": 25.736634145052115
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 108184.76410292357,
+        "auc0_inf": 110134.89705532961,
+        "cmax": 6041.64919180266,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.056418771427908965,
+        "half_life_h": 12.285754599347099
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 197121.7459808907,
+        "auc0_inf": 254938.20115148686,
+        "cmax": 5235.97087190021,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.020751996320287347,
+        "half_life_h": 33.40146990496129
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 161696.13570301747,
+        "auc0_inf": 248994.16412619804,
+        "cmax": 3623.36667022473,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.014658910599255393,
+        "half_life_h": 47.285040444625814
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 154447.40097525402,
+        "auc0_inf": 187543.796667683,
+        "cmax": 4495.13972194718,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.024260345989691956,
+        "half_life_h": 28.57119930830576
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 152664.9577302486,
+        "auc0_inf": 193767.6726299327,
+        "cmax": 4156.97392024131,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.021686816582436208,
+        "half_life_h": 31.961684091583717
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 192685.06364734596,
+        "auc0_inf": 255673.17222485918,
+        "cmax": 4960.91251939741,
+        "tmax_h": 1.0,
+        "terminal_ke_1_per_h": 0.019594014052819908,
+        "half_life_h": 35.37545592707124
+      }
+    }
+  },
+  "raw_sha256": "0845d30edc84047815285b1bada4efbcc4de32350c2f401bc668adb030304795",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

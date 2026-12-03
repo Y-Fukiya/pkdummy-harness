@@ -1,0 +1,1069 @@
+{
+  "slug": "motavizumab_yte",
+  "name": "Motavizumab-YTE",
+  "pk": {
+    "id": "OSP_motavizumab_yte",
+    "name": "Motavizumab-YTE",
+    "route_inferred": "iv",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/"
+      }
+    ],
+    "pk_raw": {
+      "text": "Phase 1: clearance ~43-68 mL/day (use 55 mL/day); t1/2 ~70-100 days (use 85). One-comp V derived."
+    },
+    "pk_parsed": {
+      "half_life_h": 2040,
+      "clearance": {
+        "value": 0.0022916666666666667,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 6.744599316155904,
+        "unit": "L"
+      },
+      "bioavailability_frac": 1.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "weight_ref_kg_for_abs": 70.0
+    },
+    "derived": {
+      "ke_1_per_h": 0.0003397780296862477,
+      "CL_abs_L_per_h_at_70kg": 0.0022916666666666667,
+      "V_abs_L_at_70kg": 6.744599316155904,
+      "CL_apparent_L_per_h_at_70kg": 0.0022916666666666667,
+      "V_apparent_L_at_70kg": 6.744599316155904,
+      "CL_systemic_L_per_h_at_70kg": 0.0022916666666666667,
+      "V_systemic_L_at_70kg": 6.744599316155904,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "motavizumab_YTE_serum_clearance_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "43-68",
+        "raw_unit": "mL/day",
+        "normalized_value": 0.0022916666666666667,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "midpoint of 43-68 mL/day * 1 L/1000 mL / 24 h/day",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 reports motavizumab-YTE serum clearance of 43 to 68 mL/day across IV dose cohorts. The fixture uses the midpoint and retains it as a dose-range summary, not an individual estimate.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PMC source_1, Results, Pharmacokinetics",
+        "exact_quote": "43 to 68 ml/day",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "midpoint of 43-68 mL/day * 1 L/1000 mL / 24 h/day Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "motavizumab_YTE_one_compartment_volume_derived_from_clearance_and_half_life",
+        "value_basis": "fixture_derived",
+        "raw_value": "55 and 85",
+        "raw_unit": "mL/day and days",
+        "normalized_value": 6.744599316155904,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "CL_abs_L_per_h_at_70kg * t_half_h / ln(2)",
+          "assumptions": {
+            "model": "one_compartment_fixture"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "The source provides dose-specific Vss values of 4.6 to 8.3 L; this fixture explicitly derives V from its selected midpoint CL and half-life instead. It must not be presented as the directly reported Vss.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "CL_abs_L_per_h_at_70kg * t_half_h / ln(2)",
+          "depends_on": [
+            "CL_abs_L_per_h_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "motavizumab_YTE_serum_half_life_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "70-100",
+        "raw_unit": "days",
+        "normalized_value": 2040,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "midpoint of reported 70-100 days * 24 h/day",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 reports motavizumab-YTE half-lives of 70 to 100 days across IV dose cohorts. The fixture midpoint remains a check target and is not used to force CL/V agreement.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PMC source_1, Results, Pharmacokinetics",
+        "exact_quote": "70 to 100 days for mota-YTE",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "midpoint of reported 70-100 days * 24 h/day Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_motavizumab_yte",
+      "title": "Motavizumab-YTE (template from label/PopPK source)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.0,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "iv",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 21,
+          "infusion_h": 0.25
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_infusion",
+        "source_dose": 0.3,
+        "source_unit": "mg/kg",
+        "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/",
+        "source_locator": "Materials and Methods, Study design (cohort 1 and intravenous infusion duration); Participants",
+        "source_context": "This is the YTE-modified antibody arm of the same randomized study used for the parent motavizumab (MEDI-524, NCT00578682). Healthy adults in the lowest-dose cohort received a single 0.3 mg/kg infusion over 15 minutes. The 21 mg input uses a reference weight of 70 kg.",
+        "selection_reason": "Use the lowest study cohort and its fifteen-minute infusion.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.25,
+        "reference_weight_kg": 70.0,
+        "infusion_duration_basis": "reported_duration",
+        "citation_version": 1,
+        "source_title": "A Novel Investigational Fc-Modified Humanized Monoclonal Antibody, Motavizumab-YTE, Has an Extended Half-Life in Healthy Adults",
+        "source_quote": "cohort 1, 0.3 mg/kg dose group",
+        "source_population": "Healthy normotensive adult volunteers aged 18–45 years, weight ≤90 kg; phase I cohort 1",
+        "context_ja": "motavizumab_medi_524と同じ無作為化比較試験（NCT00578682）のYTE改変抗体群。健康成人の最低用量群では0.3 mg/kgを15分かけて単回点滴した。モデルの21 mgは仮想体重70 kgでの換算値。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_iv_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 0.0022916666666666667,
+        "V": 6.744599316155904
+      },
+      "notes": [
+        "The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2). Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "include": [
+        "IPRED",
+        "DV",
+        "CP",
+        "AUC"
+      ],
+      "format": "csv"
+    },
+    "meta": {
+      "generated_by": "tools/template_gen.py"
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "3b481891a326ecc777db793e9af13e92b618a93a9f28552225b67beb074b8dc8",
+      "text": "id: OSP_motavizumab_yte\nname: Motavizumab-YTE\nroute_inferred: iv\nsources:\n- id: source_1\n  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/\npk_raw:\n  text: 'Phase 1: clearance ~43-68 mL/day (use 55 mL/day); t1/2 ~70-100 days (use\n    85). One-comp V derived.'\npk_parsed:\n  half_life_h: 2040\n  clearance:\n    value: 0.0022916666666666667\n    unit: L/h\n  volume:\n    value: 6.744599316155904\n    unit: L\n  bioavailability_frac: 1.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  weight_ref_kg_for_abs: 70.0\nderived:\n  ke_1_per_h: 0.0003397780296862477\n  CL_abs_L_per_h_at_70kg: 0.0022916666666666667\n  V_abs_L_at_70kg: 6.744599316155904\n  CL_apparent_L_per_h_at_70kg: 0.0022916666666666667\n  V_apparent_L_at_70kg: 6.744599316155904\n  CL_systemic_L_per_h_at_70kg: 0.0022916666666666667\n  V_systemic_L_at_70kg: 6.744599316155904\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: motavizumab_YTE_serum_clearance_range\n    value_basis: derived_from_reported\n    raw_value: 43-68\n    raw_unit: mL/day\n    normalized_value: 0.0022916666666666667\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: midpoint of 43-68 mL/day * 1 L/1000 mL / 24 h/day\n      assumptions:\n        range_summary: midpoint\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 reports motavizumab-YTE serum clearance of 43 to 68 mL/day\n      across IV dose cohorts. The fixture uses the midpoint and retains it as a dose-range\n      summary, not an individual estimate.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PMC source_1, Results, Pharmacokinetics\n    exact_quote: 43 to 68 ml/day\n    selection:\n      rule: range_midpoint\n      rationale: midpoint of 43-68 mL/day * 1 L/1000 mL / 24 h/day Retained as an\n        explicit legacy fixture choice, not a jointly fitted or clinically qualified\n        parameter set.\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: motavizumab_YTE_one_compartment_volume_derived_from_clearance_and_half_life\n    value_basis: fixture_derived\n    raw_value: 55 and 85\n    raw_unit: mL/day and days\n    normalized_value: 6.744599316155904\n    normalized_unit: L\n    conversion:\n      method: derived_formula\n      formula: CL_abs_L_per_h_at_70kg * t_half_h / ln(2)\n      assumptions:\n        model: one_compartment_fixture\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: The source provides dose-specific Vss values of 4.6 to 8.3 L; this\n      fixture explicitly derives V from its selected midpoint CL and half-life instead.\n      It must not be presented as the directly reported Vss.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: CL_abs_L_per_h_at_70kg * t_half_h / ln(2)\n      depends_on:\n      - CL_abs_L_per_h_at_70kg\n      - t_half_h\n  t_half_h:\n    source_id: source_1\n    source_field: motavizumab_YTE_serum_half_life_range\n    value_basis: derived_from_reported\n    raw_value: 70-100\n    raw_unit: days\n    normalized_value: 2040\n    normalized_unit: h\n    conversion:\n      method: unit_conversion\n      formula: midpoint of reported 70-100 days * 24 h/day\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: Source_1 reports motavizumab-YTE half-lives of 70 to 100 days across\n      IV dose cohorts. The fixture midpoint remains a check target and is not used\n      to force CL/V agreement.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PMC source_1, Results, Pharmacokinetics\n    exact_quote: 70 to 100 days for mota-YTE\n    selection:\n      rule: range_midpoint\n      rationale: midpoint of reported 70-100 days * 24 h/day Retained as an explicit\n        legacy fixture choice, not a jointly fitted or clinically qualified parameter\n        set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "b0fc6e1ed6760ceb4866c7d275bdf2a186a272173cab1ab4a970ff4c383c55c4",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: motavizumab_yte_dose21mg_iv_single\n  route: iv\n  regimen: single\n  dose:\n    value: 21.0\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 9163636.363636363\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 2040.0\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as Dose/CL using the extracted CL. For oral, this is often apparent\n  CL/F unless you explicitly choose systemic parameters.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_iv.yml": {
+      "sha256": "02573d06375c1fc72383e0d718c19dc8cd906519f281277d6318f1a8008713bc",
+      "text": "version: 0.1\nstudy:\n  id: OSP_motavizumab_yte\n  title: Motavizumab-YTE (template from label/PopPK source)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.0\n      min: 40\n      max: 120\nregimen:\n  route: iv\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 21\n      infusion_h: 0.25\n  dose_reference:\n    status: source_checked\n    route: iv_infusion\n    source_dose: 0.3\n    source_unit: mg/kg\n    source_url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/\n    source_locator: Materials and Methods, Study design (cohort 1 and intravenous infusion duration); Participants\n    source_context: This is the YTE-modified antibody arm of the same randomized study used for the parent motavizumab\n      (MEDI-524, NCT00578682). Healthy adults in the lowest-dose cohort received a single 0.3 mg/kg infusion\n      over 15 minutes. The 21 mg input uses a reference weight of 70 kg.\n    selection_reason: Use the lowest study cohort and its fifteen-minute infusion.\n    checked_date: '2026-12-03'\n    simulation_scope: single_administration\n    infusion_h: 0.25\n    reference_weight_kg: 70.0\n    infusion_duration_basis: reported_duration\n    citation_version: 1\n    source_title: A Novel Investigational Fc-Modified Humanized Monoclonal Antibody, Motavizumab-YTE, Has\n      an Extended Half-Life in Healthy Adults\n    source_quote: cohort 1, 0.3 mg/kg dose group\n    source_population: Healthy normotensive adult volunteers aged 18–45 years, weight ≤90 kg; phase I cohort\n      1\n    context_ja: motavizumab_medi_524と同じ無作為化比較試験（NCT00578682）のYTE改変抗体群。健康成人の最低用量群では0.3 mg/kgを15分かけて単回点滴した。モデルの21 mgは仮想体重70 kgでの換算値。\n    evidence_kind: human_PK_study\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_iv_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 0.0022916666666666667\n    V: 6.744599316155904\n  notes:\n  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  include:\n  - IPRED\n  - DV\n  - CP\n  - AUC\n  format: csv\nmeta:\n  generated_by: tools/template_gen.py\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 2040.0,
+        "implied_h": 2040.0,
+        "ratio": 1.0,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/motavizumab_yte/spec_pk1_iv.yml",
+        "pk_path": "drugs/motavizumab_yte/pk.yml",
+        "targets_path": "drugs/motavizumab_yte/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "iv_infusion",
+        "source_dose": 0.3,
+        "source_unit": "mg/kg",
+        "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3837853/",
+        "source_locator": "Materials and Methods, Study design (cohort 1 and intravenous infusion duration); Participants",
+        "source_context": "This is the YTE-modified antibody arm of the same randomized study used for the parent motavizumab (MEDI-524, NCT00578682). Healthy adults in the lowest-dose cohort received a single 0.3 mg/kg infusion over 15 minutes. The 21 mg input uses a reference weight of 70 kg.",
+        "selection_reason": "Use the lowest study cohort and its fifteen-minute infusion.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.25,
+        "reference_weight_kg": 70.0,
+        "infusion_duration_basis": "reported_duration",
+        "citation_version": 1,
+        "source_title": "A Novel Investigational Fc-Modified Humanized Monoclonal Antibody, Motavizumab-YTE, Has an Extended Half-Life in Healthy Adults",
+        "source_quote": "cohort 1, 0.3 mg/kg dose group",
+        "source_population": "Healthy normotensive adult volunteers aged 18–45 years, weight ≤90 kg; phase I cohort 1",
+        "context_ja": "motavizumab_medi_524と同じ無作為化比較試験（NCT00578682）のYTE改変抗体群。健康成人の最低用量群では0.3 mg/kgを15分かけて単回点滴した。モデルの21 mgは仮想体重70 kgでの換算値。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:21+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "iv_infusion",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.25,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7300,
+      "dose_rows": 50,
+      "output_rows": 7350
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 0.0022916666666666667,
+        "V": 6.744599316155904
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 10099654.734648017,
+      "auc0_inf_geomean": 9749926.442223344,
+      "auc0_inf_median": 9803239.52204359,
+      "cmax_mean": 3268.0086215610027,
+      "cmax_geomean": 3228.0595149054016,
+      "cmax_median": 3224.7105270941847,
+      "tmax_h_mean": 0.25,
+      "tmax_h_median": 0.25,
+      "half_life_h_mean": 2205.903037994667,
+      "half_life_h_median": 2073.9953788049143,
+      "half_life_h_geomean": 2093.467859453299,
+      "half_life_h_harmonic": 1983.6137386637454,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / CL"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 9749926.442223344,
+        "expected": 9163636.363636363,
+        "rel_error": 0.06398006809976972,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 2205.903037994667,
+        "expected": 2040.0,
+        "rel_error": 0.08132501862483682,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 2205.903037994667,
+        "expected": 2040.0,
+        "rel_error": 0.08132501862483682,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 2205.903037994667,
+        "expected": 2040.0,
+        "rel_error": 0.08132501862483682,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 9749926.442223344,
+        "expected": 9163636.363636363,
+        "rel_error": 0.06398006809976972,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 146,
+        "auc0_last": 236229.1420156842,
+        "auc0_inf": 9325291.61631485,
+        "cmax": 3328.86363240163,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003569874611422108,
+        "half_life_h": 1941.6569375914878
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 146,
+        "auc0_last": 187178.9713437349,
+        "auc0_inf": 7851634.331301336,
+        "cmax": 2635.66274676775,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003356974146022651,
+        "half_life_h": 2064.797494437624
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 146,
+        "auc0_last": 235885.02982905693,
+        "auc0_inf": 8199588.295901539,
+        "cmax": 3329.84151675688,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004061192387876389,
+        "half_life_h": 1706.7578049962667
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 146,
+        "auc0_last": 223224.1952686541,
+        "auc0_inf": 8998234.633771736,
+        "cmax": 3144.76261269429,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00034950188886462286,
+        "half_life_h": 1983.2430171169435
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 146,
+        "auc0_last": 238239.65115340537,
+        "auc0_inf": 9593627.345480956,
+        "cmax": 3356.3426693502,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003498665659229516,
+        "half_life_h": 1981.1758197912277
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 146,
+        "auc0_last": 175038.74459965204,
+        "auc0_inf": 17656754.99861746,
+        "cmax": 2447.43084697384,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00013861398955850035,
+        "half_life_h": 5000.557178735635
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 146,
+        "auc0_last": 287854.921516099,
+        "auc0_inf": 15603617.181337927,
+        "cmax": 4042.2094281038,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00025906431056732515,
+        "half_life_h": 2675.579585015094
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 146,
+        "auc0_last": 198183.1695307396,
+        "auc0_inf": 12573583.322890766,
+        "cmax": 2779.21574713365,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00022104220144569808,
+        "half_life_h": 3135.813776855756
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 146,
+        "auc0_last": 231762.56657915527,
+        "auc0_inf": 11867514.700396666,
+        "cmax": 3256.3132033964,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00027439821872832226,
+        "half_life_h": 2526.062974359977
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 146,
+        "auc0_last": 266380.3718273878,
+        "auc0_inf": 5616704.663266025,
+        "cmax": 3796.60762709344,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0006760064272555155,
+        "half_life_h": 1025.3559028632592
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 146,
+        "auc0_last": 187296.1728551407,
+        "auc0_inf": 6660072.851231538,
+        "cmax": 2643.07186915233,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00039687298466439813,
+        "half_life_h": 1746.521449793518
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 146,
+        "auc0_last": 249027.20662512316,
+        "auc0_inf": 4863863.033815257,
+        "cmax": 3556.24630418147,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0007312235854204374,
+        "half_life_h": 947.9278217775224
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 146,
+        "auc0_last": 200272.99510568354,
+        "auc0_inf": 6994252.090429527,
+        "cmax": 2826.93534076903,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00040420021129516925,
+        "half_life_h": 1714.861004992823
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 146,
+        "auc0_last": 201808.15093838875,
+        "auc0_inf": 13994788.769075273,
+        "cmax": 2828.13526426594,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00020208998887039087,
+        "half_life_h": 3429.8937044550526
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 146,
+        "auc0_last": 189296.87708188943,
+        "auc0_inf": 7805009.0447260225,
+        "cmax": 2666.04575859477,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003415959651897893,
+        "half_life_h": 2029.1433482676987
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 146,
+        "auc0_last": 203594.43453369298,
+        "auc0_inf": 8226108.172608975,
+        "cmax": 2868.13599266362,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00034867776353220137,
+        "half_life_h": 1987.9305566783905
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 146,
+        "auc0_last": 222486.3316505914,
+        "auc0_inf": 12461200.067041317,
+        "cmax": 3123.33131101123,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0002506523571739194,
+        "half_life_h": 2765.37267941587
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 146,
+        "auc0_last": 260585.88407431782,
+        "auc0_inf": 10230152.536745988,
+        "cmax": 3672.35302198535,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00035898954602409106,
+        "half_life_h": 1930.828315856946
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 146,
+        "auc0_last": 210080.93018305273,
+        "auc0_inf": 6432949.711963092,
+        "cmax": 2971.48488509178,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00046194305909885713,
+        "half_life_h": 1500.5035077529108
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 146,
+        "auc0_last": 232059.60523367688,
+        "auc0_inf": 8065491.929876667,
+        "cmax": 3275.84707553438,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004061765143124063,
+        "half_life_h": 1706.5171326641957
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 146,
+        "auc0_last": 167840.13108614407,
+        "auc0_inf": 10403760.642363379,
+        "cmax": 2354.14178203638,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00022628436497740267,
+        "half_life_h": 3063.168684363874
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 146,
+        "auc0_last": 217871.2708183574,
+        "auc0_inf": 12269245.300772611,
+        "cmax": 3058.39391218991,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00024928095716880705,
+        "half_life_h": 2780.5861644319775
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 146,
+        "auc0_last": 282451.40469006775,
+        "auc0_inf": 13444080.770700943,
+        "cmax": 3971.48043215478,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00029541827041690283,
+        "half_life_h": 2346.3246859503843
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 146,
+        "auc0_last": 226585.632359915,
+        "auc0_inf": 13769002.856321326,
+        "cmax": 3178.63130424637,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00023086080126866193,
+        "half_life_h": 3002.4463951907637
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 146,
+        "auc0_last": 262706.28423809406,
+        "auc0_inf": 10573723.330744244,
+        "cmax": 3701.05366295484,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00035003900585905967,
+        "half_life_h": 1980.1998318982637
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 146,
+        "auc0_last": 266041.68181703374,
+        "auc0_inf": 8818925.447974967,
+        "cmax": 3758.22936789376,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004261777243677045,
+        "half_life_h": 1626.4275229033335
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 146,
+        "auc0_last": 197289.22523589522,
+        "auc0_inf": 8947244.486409297,
+        "cmax": 2775.50122080532,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003102194035511374,
+        "half_life_h": 2234.3772588863385
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 146,
+        "auc0_last": 234631.8229502537,
+        "auc0_inf": 10381908.650246171,
+        "cmax": 3301.76528891949,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00031804330626705735,
+        "half_life_h": 2179.4113156964777
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 146,
+        "auc0_last": 260195.25732461695,
+        "auc0_inf": 9962068.036335576,
+        "cmax": 3668.05496588086,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003682191071643359,
+        "half_life_h": 1882.4313216603239
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 146,
+        "auc0_last": 294092.9463810924,
+        "auc0_inf": 8439518.489536243,
+        "cmax": 4164.46449569195,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004934785542864972,
+        "half_life_h": 1404.6145968027763
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 146,
+        "auc0_last": 211771.72735946978,
+        "auc0_inf": 10748075.44982513,
+        "cmax": 2975.70003651361,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0002768684529037557,
+        "half_life_h": 2503.5253142433503
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 146,
+        "auc0_last": 206940.23959996115,
+        "auc0_inf": 12134934.169184908,
+        "cmax": 2903.9140871862,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0002393091642298728,
+        "half_life_h": 2896.450634435922
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 146,
+        "auc0_last": 234575.59021380753,
+        "auc0_inf": 9926401.629326891,
+        "cmax": 3302.70420191528,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00033273301753311557,
+        "half_life_h": 2083.1932631722043
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 146,
+        "auc0_last": 192789.44027924995,
+        "auc0_inf": 12617436.348775148,
+        "cmax": 2702.91885762303,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00021422665925729945,
+        "half_life_h": 3235.5785361308963
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 146,
+        "auc0_last": 194489.42602818803,
+        "auc0_inf": 10811867.765793692,
+        "cmax": 2730.48749355533,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00025255337487717355,
+        "half_life_h": 2744.557188740992
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 146,
+        "auc0_last": 241491.04979929372,
+        "auc0_inf": 11762341.897377798,
+        "cmax": 3394.72314873134,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00028861987279427126,
+        "half_life_h": 2401.592010450444
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 146,
+        "auc0_last": 222268.3008559986,
+        "auc0_inf": 13002599.68751054,
+        "cmax": 3119.07141871689,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00023988779338424138,
+        "half_life_h": 2889.4641564762474
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 146,
+        "auc0_last": 199798.20182162247,
+        "auc0_inf": 11716858.578507895,
+        "cmax": 2803.6910632746,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00023929408279421693,
+        "half_life_h": 2896.6331823425126
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 146,
+        "auc0_last": 276625.6036173384,
+        "auc0_inf": 8870978.42361337,
+        "cmax": 3909.77369546241,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004407618777353406,
+        "half_life_h": 1572.6114611394585
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 146,
+        "auc0_last": 187998.92843967577,
+        "auc0_inf": 9303126.830568641,
+        "cmax": 2642.33364839526,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00028403648705399576,
+        "half_life_h": 2440.345561759384
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 146,
+        "auc0_last": 239039.92158860562,
+        "auc0_inf": 8835717.772309212,
+        "cmax": 3371.42778604876,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00038158627123152655,
+        "half_life_h": 1816.4887806966722
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 146,
+        "auc0_last": 251554.61872718658,
+        "auc0_inf": 6241251.157453454,
+        "cmax": 3572.12118301289,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0005723815104552443,
+        "half_life_h": 1210.9880698428742
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 146,
+        "auc0_last": 261553.29273748724,
+        "auc0_inf": 15502743.90212576,
+        "cmax": 3669.94109336658,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0002367354913044295,
+        "half_life_h": 2927.9394346012705
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 146,
+        "auc0_last": 311096.84760420286,
+        "auc0_inf": 9251362.979802018,
+        "cmax": 4402.49025636485,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00047590308192901887,
+        "half_life_h": 1456.4881104580206
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 146,
+        "auc0_last": 325331.11865843536,
+        "auc0_inf": 8153725.447775959,
+        "cmax": 4618.79529016836,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0005665045256364465,
+        "half_life_h": 1223.5510030237103
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 146,
+        "auc0_last": 196407.4738110038,
+        "auc0_inf": 9876274.805806443,
+        "cmax": 2760.06666478674,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.00027947410741724354,
+        "half_life_h": 2480.1838959811207
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 146,
+        "auc0_last": 209793.40787260846,
+        "auc0_inf": 9730204.238280738,
+        "cmax": 2950.6796853014,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003032610073434583,
+        "half_life_h": 2285.645578479931
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 146,
+        "auc0_last": 284152.2917629657,
+        "auc0_inf": 8230939.562016159,
+        "cmax": 4023.03090962116,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004887992056126222,
+        "half_life_h": 1418.0611846355387
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 146,
+        "auc0_last": 225515.58581284768,
+        "auc0_inf": 6502995.989241689,
+        "cmax": 3193.10785079197,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0004910511794680161,
+        "half_life_h": 1411.557918078664
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 146,
+        "auc0_last": 275099.7171292993,
+        "auc0_inf": 11732982.788907684,
+        "cmax": 3872.89942051803,
+        "tmax_h": 0.25,
+        "terminal_ke_1_per_h": 0.0003301001370648038,
+        "half_life_h": 2099.808823841445
+      }
+    }
+  },
+  "raw_sha256": "b54c04af10f26ce9c857644f185a739290963c404e300d849401df9c66dc38ea",
+  "display_grid_points": 146,
+  "sampling_override": []
+}

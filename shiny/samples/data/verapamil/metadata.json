@@ -1,0 +1,1148 @@
+{
+  "slug": "verapamil",
+  "name": "Verapamil",
+  "pk": {
+    "id": "osp::verapamil",
+    "name": "Verapamil",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c9d71191-b32a-44f9-bc5a-283a06884c82"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pubchem.ncbi.nlm.nih.gov/compound/Verapamil"
+      },
+      {
+        "id": "source_3",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/432439/"
+      },
+      {
+        "id": "source_4",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/6508982/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "2.8-7.4 hours (単回投与)",
+      "clearance": "Primary IV healthy-subject study: total body clearance 500.64 mL/min; legacy repeated-dose R/S values 340/664 mL/min are retained only as context",
+      "volume_of_distribution": "Primary IV healthy-subject study: Vd(area) 2.51 L/kg; legacy repeated-dose R/S values 300/500 L are retained only as context",
+      "bioavailability": "22.47% in the primary six-subject IV/oral study; label range 20-35% retained as context",
+      "elimination_route": "肝代謝、腎排泄、糞便排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 5.1,
+      "half_life_h_range": [
+        2.8,
+        7.4
+      ],
+      "clearance": {
+        "value": 30.0384,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 175.7,
+        "unit": "L"
+      },
+      "bioavailability_frac": 0.2247,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "Source_3 reports IV total body clearance 500.64 mL/min and IV Vd(area) 2.51 L/kg in six healthy subjects. The repository therefore uses systemic CL/V with oral F retained separately; the repeated-dose R/S values in the legacy summary are not mixed into the canonical parameter pair."
+    },
+    "derived": {
+      "ke_1_per_h": 0.17096414342629482,
+      "CL_abs_L_per_h_at_70kg": 30.0384,
+      "V_abs_L_at_70kg": 175.7,
+      "CL_apparent_L_per_h_at_70kg": 133.6822429906542,
+      "V_apparent_L_at_70kg": 781.9314641744547,
+      "CL_systemic_L_per_h_at_70kg": 30.0384,
+      "V_systemic_L_at_70kg": 175.7,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_3",
+        "source_field": "IV_total_body_clearance",
+        "value_basis": "literature_reported",
+        "raw_value": 500.64,
+        "raw_unit": "mL/min",
+        "normalized_value": 30.0384,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "500.64 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {
+            "route_context": "IV_healthy_subjects"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_3 reports mean IV body clearance 500.64 mL/min in six healthy subjects. The canonical value is the direct unit conversion and is systemic CL, not oral CL/F.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "body clearance (C1b) showed 500.64 ml/min",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "500.64 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_3",
+        "source_field": "IV_Vd_area",
+        "value_basis": "literature_reported",
+        "raw_value": 2.51,
+        "raw_unit": "L/kg",
+        "normalized_value": 175.7,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "2.51 L/kg * 70 kg",
+          "assumptions": {
+            "route_context": "IV_healthy_subjects"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_3 reports IV Vd(area) 2.51 L/kg in six healthy subjects. The canonical value is scaled to 70 kg and is a cross-route systemic fixture volume, not a complete oral multicompartment model.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "The apparent volume of distribution [Vd (area)] showed 2.51 1/kg",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "2.51 L/kg * 70 kg"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_3",
+        "source_field": "oral_absolute_bioavailability",
+        "value_basis": "literature_reported",
+        "raw_value": 22.47,
+        "raw_unit": "percent",
+        "normalized_value": 0.2247,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "22.47 percent / 100",
+          "assumptions": {
+            "population_context": "six_healthy_subjects",
+            "dose_context": "120 mg oral compared with 10 mg IV",
+            "formulation_context": "immediate_release_oral"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_3 reports mean oral bioavailability of 22.47% in six healthy subjects who received 120 mg orally and 10 mg intravenously. This primary-study value is selected over the broader label range of 20-35%; repeated dosing and formulation effects are not represented.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract, oral administration paragraph",
+        "exact_quote": "The bioavailability was only 22.47% on an average.",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "22.47 percent / 100"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "terminal_half_life_range_single_dose",
+        "value_basis": "derived_from_reported",
+        "raw_value": "2.8-7.4",
+        "raw_unit": "h",
+        "normalized_value": 5.1,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "midpoint of reported single-dose terminal half-life range (2.8 to 7.4 h)",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports mean elimination half-life in single-dose studies ranging from 2.8 to 7.4 h. Canonical t_half_h retains the fixture midpoint of that source range and remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Pharmacokinetics and metabolism",
+        "exact_quote": "The mean elimination half-life in single-dose studies ranged from 2.8 to 7.4 hours.",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "midpoint of reported single-dose terminal half-life range (2.8 to 7.4 h) Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    },
+    "fixture_limitations": [
+      {
+        "code": "first_pass_and_repeat_dosing",
+        "statement": "The label describes extensive first-pass metabolism, a nonlinear dose-concentration relationship and a longer half-life with repeated dosing. A single fixed CL/V/F does not express these changes.",
+        "source_id": "source_1",
+        "source_locator": "CLINICAL PHARMACOLOGY, Pharmacokinetics and metabolism",
+        "checked_date": "2026-10-28"
+      },
+      {
+        "code": "stereoselective_first_pass",
+        "statement": "Human data demonstrate stereoselective first-pass metabolism. This racemic single-compartment fixture does not separate R/S enantiomers or their different oral disposition.",
+        "source_id": "source_4",
+        "source_locator": "Abstract",
+        "checked_date": "2026-10-28"
+      }
+    ]
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_verapamil",
+      "title": "Verapamil (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 120
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 120,
+        "source_unit": "mg",
+        "source_url": "https://pubmed.ncbi.nlm.nih.gov/432439/",
+        "source_locator": "Abstract, opening sentence (PMID 432439)",
+        "source_context": "Six healthy volunteers received 120 mg orally and 10 mg intravenously.",
+        "selection_reason": "Use the study oral dose. The abstract does not establish an extended-release formulation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics of verapamil in man",
+        "source_quote": "Verapamil was given intravenously (10 mg) and orally (120 mg) in six healthy subjects.",
+        "source_population": "Six healthy subjects",
+        "context_ja": "経口120 mgと静注10 mgを比較したヒトPK試験の経口期を採用。抄録では経口製剤の放出特性を特定できない。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 30.0384,
+        "V": 175.7,
+        "KA": 1.2,
+        "F1": 0.2247,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c9d71191-b32a-44f9-bc5a-283a06884c82",
+        "https://pubchem.ncbi.nlm.nih.gov/compound/Verapamil"
+      ],
+      "pk_summary_raw": {
+        "half_life": "2.8-7.4 hours (単回投与)",
+        "clearance": "R-verapamil: 340 mL/min, S-verapamil: 664 mL/min (3週間連続投与後)",
+        "volume": "R-enantiomer: 300 L, S-enantiomer: 500 L",
+        "bioavailability": "20-35%",
+        "elimination": "肝代謝、腎排泄、糞便排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "c29d23b064ebe61c3af760c56b87129b89a810e82168ca7a7e4c70ebe2a4a42b",
+      "text": "id: osp::verapamil\nname: Verapamil\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c9d71191-b32a-44f9-bc5a-283a06884c82\n- id: source_2\n  url: https://pubchem.ncbi.nlm.nih.gov/compound/Verapamil\n- id: source_3\n  url: https://pubmed.ncbi.nlm.nih.gov/432439/\n- id: source_4\n  url: https://pubmed.ncbi.nlm.nih.gov/6508982/\npk_raw:\n  half_life: 2.8-7.4 hours (単回投与)\n  clearance: 'Primary IV healthy-subject study: total body clearance 500.64 mL/min;\n    legacy repeated-dose R/S values 340/664 mL/min are retained only as context'\n  volume_of_distribution: 'Primary IV healthy-subject study: Vd(area) 2.51 L/kg; legacy\n    repeated-dose R/S values 300/500 L are retained only as context'\n  bioavailability: 22.47% in the primary six-subject IV/oral study; label range 20-35%\n    retained as context\n  elimination_route: 肝代謝、腎排泄、糞便排泄\npk_parsed:\n  half_life_h: 5.1\n  half_life_h_range:\n  - 2.8\n  - 7.4\n  clearance:\n    value: 30.0384\n    unit: L/h\n  volume:\n    value: 175.7\n    unit: L\n  bioavailability_frac: 0.2247\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: Source_3 reports IV total body clearance 500.64 mL/min and\n    IV Vd(area) 2.51 L/kg in six healthy subjects. The repository therefore uses systemic\n    CL/V with oral F retained separately; the repeated-dose R/S values in the legacy\n    summary are not mixed into the canonical parameter pair.\nderived:\n  ke_1_per_h: 0.17096414342629482\n  CL_abs_L_per_h_at_70kg: 30.0384\n  V_abs_L_at_70kg: 175.7\n  CL_apparent_L_per_h_at_70kg: 133.6822429906542\n  V_apparent_L_at_70kg: 781.9314641744547\n  CL_systemic_L_per_h_at_70kg: 30.0384\n  V_systemic_L_at_70kg: 175.7\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_3\n    source_field: IV_total_body_clearance\n    value_basis: literature_reported\n    raw_value: 500.64\n    raw_unit: mL/min\n    normalized_value: 30.0384\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 500.64 mL/min * 60 min/h / 1000 mL/L\n      assumptions:\n        route_context: IV_healthy_subjects\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_3 reports mean IV body clearance 500.64 mL/min in\n      six healthy subjects. The canonical value is the direct unit conversion and\n      is systemic CL, not oral CL/F.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: body clearance (C1b) showed 500.64 ml/min\n    selection:\n      rule: recorded_point_value\n      rationale: 500.64 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_3\n    source_field: IV_Vd_area\n    value_basis: literature_reported\n    raw_value: 2.51\n    raw_unit: L/kg\n    normalized_value: 175.7\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: 2.51 L/kg * 70 kg\n      assumptions:\n        route_context: IV_healthy_subjects\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_3 reports IV Vd(area) 2.51 L/kg in six healthy subjects.\n      The canonical value is scaled to 70 kg and is a cross-route systemic fixture\n      volume, not a complete oral multicompartment model.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: The apparent volume of distribution [Vd (area)] showed 2.51 1/kg\n    selection:\n      rule: recorded_point_value\n      rationale: 2.51 L/kg * 70 kg\n  bioavailability_frac:\n    source_id: source_3\n    source_field: oral_absolute_bioavailability\n    value_basis: literature_reported\n    raw_value: 22.47\n    raw_unit: percent\n    normalized_value: 0.2247\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 22.47 percent / 100\n      assumptions:\n        population_context: six_healthy_subjects\n        dose_context: 120 mg oral compared with 10 mg IV\n        formulation_context: immediate_release_oral\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_3 reports mean oral bioavailability of 22.47% in\n      six healthy subjects who received 120 mg orally and 10 mg intravenously. This\n      primary-study value is selected over the broader label range of 20-35%; repeated\n      dosing and formulation effects are not represented.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract, oral administration paragraph\n    exact_quote: The bioavailability was only 22.47% on an average.\n    selection:\n      rule: recorded_point_value\n      rationale: 22.47 percent / 100\n  t_half_h:\n    source_id: source_1\n    source_field: terminal_half_life_range_single_dose\n    value_basis: derived_from_reported\n    raw_value: 2.8-7.4\n    raw_unit: h\n    normalized_value: 5.1\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: midpoint of reported single-dose terminal half-life range (2.8 to 7.4\n        h)\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports mean elimination half-life in single-dose\n      studies ranging from 2.8 to 7.4 h. Canonical t_half_h retains the fixture midpoint\n      of that source range and remains a check target only. CL and V are not jointly\n      calibrated to match terminal half-life in this deterministic one-compartment\n      fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Pharmacokinetics and metabolism\n    exact_quote: The mean elimination half-life in single-dose studies ranged from\n      2.8 to 7.4 hours.\n    selection:\n      rule: range_midpoint\n      rationale: midpoint of reported single-dose terminal half-life range (2.8 to\n        7.4 h) Retained as an explicit legacy fixture choice, not a jointly fitted\n        or clinically qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\nfixture_limitations:\n- code: first_pass_and_repeat_dosing\n  statement: The label describes extensive first-pass metabolism, a nonlinear dose-concentration\n    relationship and a longer half-life with repeated dosing. A single fixed CL/V/F\n    does not express these changes.\n  source_id: source_1\n  source_locator: CLINICAL PHARMACOLOGY, Pharmacokinetics and metabolism\n  checked_date: '2026-10-28'\n- code: stereoselective_first_pass\n  statement: Human data demonstrate stereoselective first-pass metabolism. This racemic\n    single-compartment fixture does not separate R/S enantiomers or their different\n    oral disposition.\n  source_id: source_4\n  source_locator: Abstract\n  checked_date: '2026-10-28'\n"
+    },
+    "targets.yml": {
+      "sha256": "86a528bcdd9d93e39112fb7a07017faef6b353bab74ac6fd02a4a8d36f0ef8df",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: verapamil_dose120mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 120\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 897.6510067114095\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    bioavailability_frac: 0.2247\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 5.1\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.275\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as F*Dose/CL_systemic for this systemic-basis oral fixture; it is not an independent literature AUC.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- The consistency target uses the selected oral bioavailability and systemic clearance,\n  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h\n  beyond the library warning threshold. t_half WARN/FAILED in demo validation may\n  be expected and this drug can be used as a stress-test fixture.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: t_half is retained as a check target only. CL/V are used for one-compartment\n    fixture generation and are not jointly calibrated to match literature terminal\n    half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "7c2522eb60428d0b8632ea08a33289c462b4fb3e67af4aab2c3a1c10fa7e578e",
+      "text": "version: 0.1\nstudy:\n  id: OSP_verapamil\n  title: Verapamil (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 120\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 120\n    source_unit: mg\n    source_url: https://pubmed.ncbi.nlm.nih.gov/432439/\n    source_locator: Abstract, opening sentence (PMID 432439)\n    source_context: Six healthy volunteers received 120 mg orally and 10 mg intravenously.\n    selection_reason: Use the study oral dose. The abstract does not establish an extended-release formulation.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Pharmacokinetics of verapamil in man\n    source_quote: Verapamil was given intravenously (10 mg) and orally (120 mg) in six healthy subjects.\n    source_population: Six healthy subjects\n    context_ja: 経口120 mgと静注10 mgを比較したヒトPK試験の経口期を採用。抄録では経口製剤の放出特性を特定できない。\n    evidence_kind: human_PK_study\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 30.0384\n    V: 175.7\n    KA: 1.2\n    F1: 0.2247\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch\n    for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c9d71191-b32a-44f9-bc5a-283a06884c82\n  - https://pubchem.ncbi.nlm.nih.gov/compound/Verapamil\n  pk_summary_raw:\n    half_life: 2.8-7.4 hours (単回投与)\n    clearance: 'R-verapamil: 340 mL/min, S-verapamil: 664 mL/min (3週間連続投与後)'\n    volume: 'R-enantiomer: 300 L, S-enantiomer: 500 L'\n    bioavailability: 20-35%\n    elimination: 肝代謝、腎排泄、糞便排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 5.1,
+        "implied_h": 4.054342429170076,
+        "ratio": 0.7949691037588384,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/verapamil/spec_pk1_oral.yml",
+        "pk_path": "drugs/verapamil/pk.yml",
+        "targets_path": "drugs/verapamil/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 120,
+        "source_unit": "mg",
+        "source_url": "https://pubmed.ncbi.nlm.nih.gov/432439/",
+        "source_locator": "Abstract, opening sentence (PMID 432439)",
+        "source_context": "Six healthy volunteers received 120 mg orally and 10 mg intravenously.",
+        "selection_reason": "Use the study oral dose. The abstract does not establish an extended-release formulation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics of verapamil in man",
+        "source_quote": "Verapamil was given intravenously (10 mg) and orally (120 mg) in six healthy subjects.",
+        "source_population": "Six healthy subjects",
+        "context_ja": "経口120 mgと静注10 mgを比較したヒトPK試験の経口期を採用。抄録では経口製剤の放出特性を特定できない。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:45+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 30.0384,
+        "V": 175.7,
+        "KA": 1.2,
+        "F1": 0.2247,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 931.8999515163282,
+      "auc0_inf_geomean": 887.1389008123142,
+      "auc0_inf_median": 903.8025294192335,
+      "cmax_mean": 107.39142937213313,
+      "cmax_geomean": 105.98013353142674,
+      "cmax_median": 104.5060871582915,
+      "tmax_h_mean": 2.43,
+      "tmax_h_median": 2.5,
+      "half_life_h_mean": 4.422953020857842,
+      "half_life_h_median": 4.44791796503231,
+      "half_life_h_geomean": 3.728161947467281,
+      "half_life_h_harmonic": 2.2331760762715174,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.2247)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 887.1389008123142,
+        "expected": 897.6510067114095,
+        "rel_error": 0.011710682459552929,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 4.422953020857842,
+        "expected": 5.1,
+        "rel_error": 0.13275430963571713,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 4.422953020857842,
+        "expected": 5.1,
+        "rel_error": 0.13275430963571713,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 4.422953020857842,
+        "expected": 4.054342429170076,
+        "rel_error": 0.09091747875948931,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 887.1389008123142,
+        "expected": 897.6510067114095,
+        "rel_error": 0.011710682459552929,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 1517.2473910556703,
+        "auc0_inf": 1530.06336323252,
+        "cmax": 87.2257428166998,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06773539062488926,
+        "half_life_h": 10.233161338044303
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 901.2886605314451,
+        "auc0_inf": 901.2887507718946,
+        "cmax": 144.410891625327,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.22825609218529408,
+        "half_life_h": 3.036708347732779
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 627.9914275626245,
+        "auc0_inf": 627.9914366618171,
+        "cmax": 116.362348151771,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.24949986886522169,
+        "half_life_h": 2.7781464724311307
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 1206.0342328702316,
+        "auc0_inf": 1206.2390754899388,
+        "cmax": 111.621831795158,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12321587315847315,
+        "half_life_h": 5.625469858647671
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 897.9599506387412,
+        "auc0_inf": 897.9935058925811,
+        "cmax": 102.7107420601,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1439266142092217,
+        "half_life_h": 4.815976422208741
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 735.3930470962847,
+        "auc0_inf": 735.394034785327,
+        "cmax": 92.0972147399111,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.19263706816347792,
+        "half_life_h": 3.5982025015648524
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 1006.4557863434248,
+        "auc0_inf": 1007.6586732300065,
+        "cmax": 82.0423458636444,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.0948884762278821,
+        "half_life_h": 7.304861539722675
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 1138.048990408335,
+        "auc0_inf": 1138.15482754847,
+        "cmax": 120.044500924338,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13104838134843888,
+        "half_life_h": 5.2892464098199445
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 891.8370092308396,
+        "auc0_inf": 891.8543054718346,
+        "cmax": 104.031006296395,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1534674381426422,
+        "half_life_h": 4.5165749096280035
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 118,
+        "auc0_last": 369.2366506965515,
+        "auc0_inf": 369.2366506966941,
+        "cmax": 86.9008158259228,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.356478659467662,
+        "half_life_h": 0.2941453247518609
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 906.2702548767205,
+        "auc0_inf": 906.3163080665724,
+        "cmax": 93.5852594672644,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14029257928693362,
+        "half_life_h": 4.9407259035581985
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 801.520529393195,
+        "auc0_inf": 801.5214926424985,
+        "cmax": 116.261779015357,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.19248150932870622,
+        "half_life_h": 3.6011104805721255
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 1033.3089833847414,
+        "auc0_inf": 1033.3217739052652,
+        "cmax": 123.648373084075,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15990820532783,
+        "half_life_h": 4.334656743466758
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 1099.2894627922071,
+        "auc0_inf": 1103.7410776835363,
+        "cmax": 71.1379411337857,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.07810307127329563,
+        "half_life_h": 8.874774951352528
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 458.3939391152529,
+        "auc0_inf": 458.3939391252508,
+        "cmax": 98.4817901752189,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.4820272747561489,
+        "half_life_h": 1.4379833193268972
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 833.1320344660757,
+        "auc0_inf": 833.1321404405629,
+        "cmax": 144.632257038237,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.22376265776360782,
+        "half_life_h": 3.0976892547111894
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 952.1887726017677,
+        "auc0_inf": 952.2063906482437,
+        "cmax": 111.625713108127,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15412030280286082,
+        "half_life_h": 4.497442374263742
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 760.9220981501804,
+        "auc0_inf": 760.922723247712,
+        "cmax": 111.56181861777,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.19800488380653647,
+        "half_life_h": 3.500656990042704
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 583.384303899666,
+        "auc0_inf": 583.3852454488408,
+        "cmax": 73.5285738640008,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.18987478159149873,
+        "half_life_h": 3.6505489288788184
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 918.9511150491695,
+        "auc0_inf": 919.0353554165188,
+        "cmax": 98.387534756787,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13116968733183043,
+        "half_life_h": 5.284354904395217
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 938.2834388282538,
+        "auc0_inf": 938.3219718276982,
+        "cmax": 106.037748633429,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1426210402135517,
+        "half_life_h": 4.860062579280523
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 955.165784605091,
+        "auc0_inf": 955.1677140781055,
+        "cmax": 117.197615372646,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.18679042779558586,
+        "half_life_h": 3.7108281657692386
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 135,
+        "auc0_last": 581.5660850303834,
+        "auc0_inf": 581.5660850323447,
+        "cmax": 115.342068600666,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.1324616262694605,
+        "half_life_h": 0.3250455586263189
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 876.030825251765,
+        "auc0_inf": 876.0994853900349,
+        "cmax": 93.4069548380614,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1334969085165696,
+        "half_life_h": 5.192233949551814
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 1365.928422738178,
+        "auc0_inf": 1365.980703728238,
+        "cmax": 137.560798982131,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1449353721526787,
+        "half_life_h": 4.78245696868095
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 561.3858982498341,
+        "auc0_inf": 561.3859034548087,
+        "cmax": 96.1345770035329,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.26402502399178296,
+        "half_life_h": 2.6253086547641695
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 736.537560517973,
+        "auc0_inf": 736.5404065798314,
+        "cmax": 100.742766494629,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17589623235305485,
+        "half_life_h": 3.940659622365738
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 1017.2003708324628,
+        "auc0_inf": 1017.2960045077028,
+        "cmax": 98.6848793229263,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.13168200027100951,
+        "half_life_h": 5.263795956420821
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 1111.2811538756198,
+        "auc0_inf": 1111.438319823913,
+        "cmax": 103.541813117755,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12593931846666395,
+        "half_life_h": 5.503818735873347
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 1024.8510012432266,
+        "auc0_inf": 1024.929733862707,
+        "cmax": 102.865944379507,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.13437097740653048,
+        "half_life_h": 5.158459020975002
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 867.7288031079132,
+        "auc0_inf": 867.730996773752,
+        "cmax": 127.087412540477,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.18149383405947717,
+        "half_life_h": 3.8191224740604395
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 776.8573865703021,
+        "auc0_inf": 776.8574235169569,
+        "cmax": 120.100257743663,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.23891019814981007,
+        "half_life_h": 2.9012875378609966
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 686.0442079466025,
+        "auc0_inf": 686.0442476283707,
+        "cmax": 105.178265538448,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.23668518713102316,
+        "half_life_h": 2.9285617277613403
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 646.9748918369537,
+        "auc0_inf": 646.9748967409931,
+        "cmax": 126.512392271666,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2671171232989682,
+        "half_life_h": 2.594918558568584
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 1063.989087021402,
+        "auc0_inf": 1064.0050639338278,
+        "cmax": 121.139704007154,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15759098674691785,
+        "half_life_h": 4.3983935558008795
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 1499.2885476138545,
+        "auc0_inf": 1504.924734228616,
+        "cmax": 93.4102406518978,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07957807563340202,
+        "half_life_h": 8.710278239864905
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 863.0359221639492,
+        "auc0_inf": 863.1029127771287,
+        "cmax": 87.7451470949474,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1340990566147946,
+        "half_life_h": 5.168919141251238
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 1292.805103126776,
+        "auc0_inf": 1292.807325347599,
+        "cmax": 142.663788820953,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.19141337713735052,
+        "half_life_h": 3.6212055339401426
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 1809.8922475634738,
+        "auc0_inf": 1818.8476631668634,
+        "cmax": 103.523997866931,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.07614068675849339,
+        "half_life_h": 9.103505761098559
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 1190.5625592692465,
+        "auc0_inf": 1190.6045014103229,
+        "cmax": 109.134100886699,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.1476984864780171,
+        "half_life_h": 4.69298770142178
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 1048.3757486013933,
+        "auc0_inf": 1048.4200299914157,
+        "cmax": 107.891398239713,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.14313443355802224,
+        "half_life_h": 4.842630548986419
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 649.8404641630372,
+        "auc0_inf": 649.8433375802757,
+        "cmax": 84.9125771189562,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17427738357304445,
+        "half_life_h": 3.977264096746255
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 1386.8117441448994,
+        "auc0_inf": 1386.860651672516,
+        "cmax": 141.624962217286,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.14600055513215437,
+        "half_life_h": 4.7475653769434905
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 571.1845181741791,
+        "auc0_inf": 571.1849232159327,
+        "cmax": 93.1359646622189,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.1992440824350723,
+        "half_life_h": 3.4788846528770625
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 130,
+        "auc0_last": 474.32001117874125,
+        "auc0_inf": 474.32001117876035,
+        "cmax": 95.6559446544807,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 3.1358213582384984,
+        "half_life_h": 0.2210416670384918
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 1102.1451736562908,
+        "auc0_inf": 1102.1679199300029,
+        "cmax": 117.747301640781,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.15354953993979237,
+        "half_life_h": 4.5141599306108775
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 1075.4354340290365,
+        "auc0_inf": 1075.9339804046735,
+        "cmax": 95.3159317098486,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10846835174289948,
+        "half_life_h": 6.39031726233749
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 810.1424842596605,
+        "auc0_inf": 810.1451340088065,
+        "cmax": 99.7711213221067,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.17951968632110482,
+        "half_life_h": 3.861120720321006
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 835.4882524532675,
+        "auc0_inf": 835.4979225313247,
+        "cmax": 104.981168020188,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16047261965424564,
+        "half_life_h": 4.319410887996971
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 1102.1087852352978,
+        "auc0_inf": 1102.1465010868012,
+        "cmax": 130.226144493068,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.14498046546058774,
+        "half_life_h": 4.7809694799771085
+      }
+    }
+  },
+  "raw_sha256": "124726b2561fb1c27c03047c395955a3c35520605834ee23c1158976aeeb5e52",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

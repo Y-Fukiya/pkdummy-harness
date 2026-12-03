@@ -1,0 +1,1104 @@
+{
+  "slug": "dapagliflozin",
+  "name": "Dapagliflozin",
+  "pk": {
+    "id": "OSP_dapagliflozin",
+    "name": "Dapagliflozin",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2014/202293Orig1s000ClinPharmR.pdf"
+      }
+    ],
+    "pk_raw": {
+      "text": "FDA ClinPharm review: IV microdose systemic clearance 207 mL/min and Vss 118 L; oral bioavailability 77.8%; oral terminal t1/2 12.9 h. Treat CL/V as systemic values and retain F separately for the oral fixture."
+    },
+    "pk_parsed": {
+      "half_life_h": 12.9,
+      "clearance": {
+        "value": 12.42,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 118.0,
+        "unit": "L"
+      },
+      "bioavailability_frac": 0.78,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "FDA source_1 Table 24 reports CL 207 mL/min and Vss 118 L from an IV microdose; oral F 77.8% and oral terminal half-life 12.9 h are retained separately. The current one-compartment V is Vss, not an oral V/F estimate.",
+      "weight_ref_kg_for_abs": 70.0
+    },
+    "derived": {
+      "ke_1_per_h": 0.1052542372881356,
+      "CL_abs_L_per_h_at_70kg": 12.42,
+      "V_abs_L_at_70kg": 118.0,
+      "CL_apparent_L_per_h_at_70kg": 15.923076923076922,
+      "V_apparent_L_at_70kg": 151.28205128205127,
+      "CL_systemic_L_per_h_at_70kg": 12.42,
+      "V_systemic_L_at_70kg": 118.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "IV_microdose_clearance",
+        "value_basis": "literature_reported",
+        "raw_value": 207,
+        "raw_unit": "mL/min",
+        "normalized_value": 12.42,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "207 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {
+            "route_context": "IV_microdose"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "FDA ClinPharm source_1 Table 24 reports 207 mL/min for the IV microdose. It is treated as systemic CL; oral F is not folded into this value.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "Clinical Pharmacology Review PDF, Table 24 (p. 74)",
+        "exact_quote": "CL (mL/min) ... Geom. Mean (CV %) NA 207 (23)",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "207 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "IV_microdose_Vss",
+        "value_basis": "literature_reported",
+        "raw_value": 118,
+        "raw_unit": "L",
+        "normalized_value": 118.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "direct",
+          "formula": "FDA source_1 Table 24 reported Vss",
+          "assumptions": {
+            "route_context": "IV_microdose"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "FDA ClinPharm source_1 Table 24 reports Vss 118 L in the IV microdose context. It is not interpreted as oral V/F.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "Clinical Pharmacology Review PDF, p. 44",
+        "exact_quote": "After IV administration the volume of distribution of dapagliflozin is 118 L.",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "FDA source_1 Table 24 reported Vss"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_1",
+        "source_field": "absolute_oral_bioavailability",
+        "value_basis": "literature_reported",
+        "raw_value": 77.8,
+        "raw_unit": "percent",
+        "normalized_value": 0.78,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "77.8 percent / 100",
+          "assumptions": {
+            "population_context": "healthy_fasted_subjects",
+            "study_design": "10 mg oral followed by 80 microgram IV microdose"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "FDA ClinPharm source_1 reports absolute bioavailability of 77.8% in the IV-microdose study. The normalized fixture value is 0.78; CL and V remain the systemic IV values.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "Clinical Pharmacology Review PDF, section 2.8.5, Table 24 (p. 74)",
+        "exact_quote": "The absolute bioavailability was 78%",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "77.8 percent / 100"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "oral_terminal_half_life",
+        "value_basis": "label_reported",
+        "raw_value": 12.9,
+        "raw_unit": "h",
+        "normalized_value": 12.9,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "direct",
+          "formula": "FDA source_1 reported oral terminal t1/2",
+          "assumptions": {
+            "route_context": "oral"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "FDA ClinPharm source_1 reports oral terminal half-life 12.9 h. It is retained as a check target; CL/V are not recalibrated to force the one-compartment fixture to reproduce it.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "Clinical Pharmacology Review PDF, Table 1 (p. 18)",
+        "exact_quote": "T1/2, hour ... 12.9 (5.54)",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "FDA source_1 reported oral terminal t1/2"
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_dapagliflozin",
+      "title": "Dapagliflozin (template from label/PopPK source)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 10
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 10,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8019c87e-752c-4b06-8485-e21ed4391231",
+        "source_locator": "2.2 Recommended Dosage for Glycemic Control in Adults with Type 2 Diabetes Mellitus, first paragraph",
+        "source_context": "Adults with type 2 diabetes may increase from 5 mg to 10 mg once daily for additional glycemic control under the labeled renal conditions.",
+        "selection_reason": "Use one 10 mg administration. The labeled glycemic-control starting dose is 5 mg.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "DAPAGLIFLOZIN- dapagliflozin tablet, film coated",
+        "source_quote": "the dosage can be increased to 10 mg orally once daily.",
+        "source_population": "Adults with type 2 diabetes requiring additional glycemic control, with eGFR at least 45 mL/min/1.73 m² for this indication.",
+        "context_ja": "米国添付文書による成人2型糖尿病の血糖管理では、1日1回5 mgから開始し、追加の血糖改善が必要な場合に10 mgへ増量できる。増量後の経口投与1回を採用。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 12.42,
+        "V": 118.0,
+        "KA": 1.2,
+        "F1": 0.78,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "CL and V are systemic values from the FDA IV microdose context; theta.F1=0.78 represents the reported oral bioavailability.",
+        "The 1-compartment fixture uses Vss=118 L and ke=CL/V. The oral terminal half-life 12.9 h is retained as a check and is not used to recalibrate theta.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "include": [
+        "IPRED",
+        "DV",
+        "CP",
+        "AUC"
+      ],
+      "format": "csv"
+    },
+    "meta": {
+      "generated_by": "tools/template_gen.py"
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "c044711138f225d445ab43d1dd07fad258fccde0d6e69e6bf3c2b30008ca634c",
+      "text": "id: OSP_dapagliflozin\nname: Dapagliflozin\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://www.accessdata.fda.gov/drugsatfda_docs/nda/2014/202293Orig1s000ClinPharmR.pdf\npk_raw:\n  text: 'FDA ClinPharm review: IV microdose systemic clearance 207 mL/min and Vss\n    118 L; oral bioavailability 77.8%; oral terminal t1/2 12.9 h. Treat CL/V as systemic\n    values and retain F separately for the oral fixture.'\npk_parsed:\n  half_life_h: 12.9\n  clearance:\n    value: 12.42\n    unit: L/h\n  volume:\n    value: 118.0\n    unit: L\n  bioavailability_frac: 0.78\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: FDA source_1 Table 24 reports CL 207 mL/min and Vss 118 L\n    from an IV microdose; oral F 77.8% and oral terminal half-life 12.9 h are retained\n    separately. The current one-compartment V is Vss, not an oral V/F estimate.\n  weight_ref_kg_for_abs: 70.0\nderived:\n  ke_1_per_h: 0.1052542372881356\n  CL_abs_L_per_h_at_70kg: 12.42\n  V_abs_L_at_70kg: 118.0\n  CL_apparent_L_per_h_at_70kg: 15.923076923076922\n  V_apparent_L_at_70kg: 151.28205128205127\n  CL_systemic_L_per_h_at_70kg: 12.42\n  V_systemic_L_at_70kg: 118.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: IV_microdose_clearance\n    value_basis: literature_reported\n    raw_value: 207\n    raw_unit: mL/min\n    normalized_value: 12.42\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 207 mL/min * 60 min/h / 1000 mL/L\n      assumptions:\n        route_context: IV_microdose\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: FDA ClinPharm source_1 Table 24 reports 207 mL/min for the IV microdose.\n      It is treated as systemic CL; oral F is not folded into this value.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: Clinical Pharmacology Review PDF, Table 24 (p. 74)\n    exact_quote: CL (mL/min) ... Geom. Mean (CV %) NA 207 (23)\n    selection:\n      rule: recorded_point_value\n      rationale: 207 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: IV_microdose_Vss\n    value_basis: literature_reported\n    raw_value: 118\n    raw_unit: L\n    normalized_value: 118.0\n    normalized_unit: L\n    conversion:\n      method: direct\n      formula: FDA source_1 Table 24 reported Vss\n      assumptions:\n        route_context: IV_microdose\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: FDA ClinPharm source_1 Table 24 reports Vss 118 L in the IV microdose\n      context. It is not interpreted as oral V/F.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: Clinical Pharmacology Review PDF, p. 44\n    exact_quote: After IV administration the volume of distribution of dapagliflozin\n      is 118 L.\n    selection:\n      rule: recorded_point_value\n      rationale: FDA source_1 Table 24 reported Vss\n  bioavailability_frac:\n    source_id: source_1\n    source_field: absolute_oral_bioavailability\n    value_basis: literature_reported\n    raw_value: 77.8\n    raw_unit: percent\n    normalized_value: 0.78\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 77.8 percent / 100\n      assumptions:\n        population_context: healthy_fasted_subjects\n        study_design: 10 mg oral followed by 80 microgram IV microdose\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: FDA ClinPharm source_1 reports absolute bioavailability of 77.8%\n      in the IV-microdose study. The normalized fixture value is 0.78; CL and V remain\n      the systemic IV values.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: Clinical Pharmacology Review PDF, section 2.8.5, Table 24 (p.\n      74)\n    exact_quote: The absolute bioavailability was 78%\n    selection:\n      rule: recorded_point_value\n      rationale: 77.8 percent / 100\n  t_half_h:\n    source_id: source_1\n    source_field: oral_terminal_half_life\n    value_basis: label_reported\n    raw_value: 12.9\n    raw_unit: h\n    normalized_value: 12.9\n    normalized_unit: h\n    conversion:\n      method: direct\n      formula: FDA source_1 reported oral terminal t1/2\n      assumptions:\n        route_context: oral\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: FDA ClinPharm source_1 reports oral terminal half-life 12.9 h.\n      It is retained as a check target; CL/V are not recalibrated to force the one-compartment\n      fixture to reproduce it.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: Clinical Pharmacology Review PDF, Table 1 (p. 18)\n    exact_quote: T1/2, hour ... 12.9 (5.54)\n    selection:\n      rule: recorded_point_value\n      rationale: FDA source_1 reported oral terminal t1/2\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "b19c58398b868d40fc8c65be732032b5467344337efec2cefa44c724c1f4948b",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: dapagliflozin_dose10mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 10\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 628.0193236714975\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    bioavailability_frac: 0.78\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 12.9\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as F*Dose/CL_systemic because source_1 reports systemic IV clearance\n  and oral bioavailability separately.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- The consistency target uses the selected oral bioavailability and systemic clearance,\n  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.\n- 'Parameter-pair policy: spec theta uses systemic CL and V from pk.yml as the independent\n  simulation parameters. The literature t_half is retained as a target/check and is not\n  used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: the FDA source describes IV Vss and an oral\n  terminal half-life in different PK contexts, and CL/V does not reproduce that terminal\n  half-life. The mismatch is retained as an explicit fixture limitation, not silently\n  recalibrated.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: The FDA CL/V pair is retained as source-reviewed systemic parameters, but the one-compartment fixture is not jointly calibrated to reproduce the oral terminal half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "def24cdbfcc37aebef3f65f40931ba2cee6c9b0277f5fa5be7a9f7d930f9eacc",
+      "text": "version: 0.1\nstudy:\n  id: OSP_dapagliflozin\n  title: Dapagliflozin (template from label/PopPK source)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 10\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 10\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8019c87e-752c-4b06-8485-e21ed4391231\n    source_locator: 2.2 Recommended Dosage for Glycemic Control in Adults with Type 2 Diabetes Mellitus,\n      first paragraph\n    source_context: Adults with type 2 diabetes may increase from 5 mg to 10 mg once daily\n      for additional glycemic control under the labeled renal conditions.\n    selection_reason: Use one 10 mg administration. The labeled glycemic-control starting dose is 5 mg.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: DAPAGLIFLOZIN- dapagliflozin tablet, film coated\n    source_quote: the dosage can be increased to 10 mg orally once daily.\n    source_population: Adults with type 2 diabetes requiring additional glycemic control, with eGFR at least\n      45 mL/min/1.73 m² for this indication.\n    context_ja: 米国添付文書による成人2型糖尿病の血糖管理では、1日1回5 mgから開始し、追加の血糖改善が必要な場合に10 mgへ増量できる。増量後の経口投与1回を採用。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 12.42\n    V: 118.0\n    KA: 1.2\n    F1: 0.78\n    ALAG1: 0.5\n  notes:\n  - CL and V are systemic values from the FDA IV microdose context; theta.F1=0.78\n    represents the reported oral bioavailability.\n  - The 1-compartment fixture uses Vss=118 L and ke=CL/V. The oral terminal half-life\n    12.9 h is retained as a check and is not used to recalibrate theta.\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  include:\n  - IPRED\n  - DV\n  - CP\n  - AUC\n  format: csv\nmeta:\n  generated_by: tools/template_gen.py\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 12.9,
+        "implied_h": 6.585456304836839,
+        "ratio": 0.5105004887470418,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/dapagliflozin/spec_pk1_oral.yml",
+        "pk_path": "drugs/dapagliflozin/pk.yml",
+        "targets_path": "drugs/dapagliflozin/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 10,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8019c87e-752c-4b06-8485-e21ed4391231",
+        "source_locator": "2.2 Recommended Dosage for Glycemic Control in Adults with Type 2 Diabetes Mellitus, first paragraph",
+        "source_context": "Adults with type 2 diabetes may increase from 5 mg to 10 mg once daily for additional glycemic control under the labeled renal conditions.",
+        "selection_reason": "Use one 10 mg administration. The labeled glycemic-control starting dose is 5 mg.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "DAPAGLIFLOZIN- dapagliflozin tablet, film coated",
+        "source_quote": "the dosage can be increased to 10 mg orally once daily.",
+        "source_population": "Adults with type 2 diabetes requiring additional glycemic control, with eGFR at least 45 mL/min/1.73 m² for this indication.",
+        "context_ja": "米国添付文書による成人2型糖尿病の血糖管理では、1日1回5 mgから開始し、追加の血糖改善が必要な場合に10 mgへ増量できる。増量後の経口投与1回を採用。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:36+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 12.42,
+        "V": 118.0,
+        "KA": 1.2,
+        "F1": 0.78,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "WARN",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 653.047778656532,
+      "auc0_inf_geomean": 621.821356810238,
+      "auc0_inf_median": 633.4866854516468,
+      "cmax_mean": 50.67098669864144,
+      "cmax_geomean": 49.95903471167237,
+      "cmax_median": 48.79007103821175,
+      "tmax_h_mean": 2.78,
+      "tmax_h_median": 2.5,
+      "half_life_h_mean": 7.348544959054557,
+      "half_life_h_median": 7.225376747620798,
+      "half_life_h_geomean": 6.813195160335043,
+      "half_life_h_harmonic": 6.293258782309962,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.78)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 621.821356810238,
+        "expected": 628.0193236714975,
+        "rel_error": 0.009869070309851827,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 7.348544959054557,
+        "expected": 12.9,
+        "rel_error": 0.43034535201127466,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 7.348544959054557,
+        "expected": 12.9,
+        "rel_error": 0.43034535201127466,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 7.348544959054557,
+        "expected": 6.585456304836839,
+        "rel_error": 0.11587483370852375,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 621.821356810238,
+        "expected": 628.0193236714977,
+        "rel_error": 0.009869070309852008,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [
+      "targets.t_half: observed=7.34854 h, expected=12.9 h, rel_error=0.43",
+      "pk_parsed.half_life_h: observed=7.34854 h, expected=12.9 h, rel_error=0.43"
+    ],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 1014.789875228148,
+        "auc0_inf": 1071.1524298243053,
+        "cmax": 39.5603162844845,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04170136750217901,
+        "half_life_h": 16.62168945715573
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 632.1016336082919,
+        "auc0_inf": 632.1325480069335,
+        "cmax": 68.5393592502293,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1403900362703574,
+        "half_life_h": 4.937296114270608
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 441.004324921769,
+        "auc0_inf": 441.01072635854985,
+        "cmax": 55.4575154011752,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.15714324323800266,
+        "half_life_h": 4.410925766054944
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 840.7494748406077,
+        "auc0_inf": 844.775705123834,
+        "cmax": 52.1056021824853,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.07585814974772065,
+        "half_life_h": 9.137412168173435
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 628.2629011647193,
+        "auc0_inf": 629.4451856588993,
+        "cmax": 47.3417885962249,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08860925656774832,
+        "half_life_h": 7.822514344536715
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 515.0643035555654,
+        "auc0_inf": 515.1883461093579,
+        "cmax": 44.6300232662947,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11861281381713429,
+        "half_life_h": 5.84377992776204
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 694.8133605613045,
+        "auc0_inf": 706.0097570229264,
+        "cmax": 37.0459682914054,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05841827292981305,
+        "half_life_h": 11.865246023153247
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 795.0241281897182,
+        "auc0_inf": 797.6508786439286,
+        "cmax": 55.2455554933013,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08068142443271809,
+        "half_life_h": 8.591161911599306
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 624.235117313656,
+        "auc0_inf": 625.0185943130016,
+        "cmax": 48.6116794338727,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09447910449440666,
+        "half_life_h": 7.336513023374188
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 145,
+        "auc0_last": 259.2807888933057,
+        "auc0_inf": 259.28079088016506,
+        "cmax": 43.3270062138209,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.26587553455745905,
+        "half_life_h": 2.6070363401945413
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 633.4019783155939,
+        "auc0_inf": 634.8408228963602,
+        "cmax": 44.0305277563487,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0863735802794603,
+        "half_life_h": 8.024990724215426
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 562.0123512262086,
+        "auc0_inf": 562.1394374727387,
+        "cmax": 54.056849053289,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.11853671644163821,
+        "half_life_h": 5.8475314768923745
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 723.464591909816,
+        "auc0_inf": 724.1528654367746,
+        "cmax": 57.913591189282,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09844551572228077,
+        "half_life_h": 7.040921828428881
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 746.8404030380026,
+        "auc0_inf": 772.7652677723955,
+        "cmax": 32.4166860511285,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04808423243049523,
+        "half_life_h": 14.415269736537343
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 321.90893843160865,
+        "auc0_inf": 321.9090860594482,
+        "cmax": 47.9606100012816,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2062831016208957,
+        "half_life_h": 3.3601743192411457
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 585.1313251599333,
+        "auc0_inf": 585.1645472185585,
+        "cmax": 67.2207886874855,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13771089343293408,
+        "half_life_h": 5.033350400108409
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 666.5196230521109,
+        "auc0_inf": 667.3323274105757,
+        "cmax": 52.191067722387,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.0948749712926209,
+        "half_life_h": 7.305901346964163
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 533.5340179898185,
+        "auc0_inf": 533.6294448756232,
+        "cmax": 52.2080796907588,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12192299144565855,
+        "half_life_h": 5.685122816797709
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 408.6099097695986,
+        "auc0_inf": 408.7202703047344,
+        "cmax": 35.4353779614945,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.116857783599432,
+        "half_life_h": 5.931544816355001
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 642.0696610737946,
+        "auc0_inf": 644.1725637109087,
+        "cmax": 44.9550037582698,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08075448369077076,
+        "half_life_h": 8.583389415430855
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 656.3678933298653,
+        "auc0_inf": 657.6771013338699,
+        "cmax": 48.9684626425508,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08780446676195552,
+        "half_life_h": 7.894213200327486
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 668.927287437459,
+        "auc0_inf": 669.1345839210206,
+        "cmax": 56.6600815355615,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11499873032150587,
+        "half_life_h": 6.027433334455869
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 408.0349370771904,
+        "auc0_inf": 408.0351229214919,
+        "cmax": 57.0515363689372,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.20687307772612407,
+        "half_life_h": 3.350591522970387
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 612.168154278,
+        "auc0_inf": 613.987860018514,
+        "cmax": 43.1099009331955,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08218769572344153,
+        "half_life_h": 8.433709869325929
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 954.7864907687234,
+        "auc0_inf": 956.6039769934079,
+        "cmax": 65.482071185542,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.08922899511062843,
+        "half_life_h": 7.768183197631704
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 393.72906911664734,
+        "auc0_inf": 393.73356252096795,
+        "cmax": 46.5464407889152,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.16128445703604388,
+        "half_life_h": 4.297668810113802
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 516.3149726713162,
+        "auc0_inf": 516.5548753892906,
+        "cmax": 46.5042012086835,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10829066922723651,
+        "half_life_h": 6.400802446842851
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 710.1193550929709,
+        "auc0_inf": 712.4777535166849,
+        "cmax": 46.2846895083281,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08107124793928588,
+        "half_life_h": 8.549852113773332
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 775.0397856869828,
+        "auc0_inf": 778.3527665230121,
+        "cmax": 48.5150264929757,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07753501960395015,
+        "half_life_h": 8.939794999737535
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 715.8139596338843,
+        "auc0_inf": 717.913284662784,
+        "cmax": 48.212853592822,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08272344040989155,
+        "half_life_h": 8.379090341569777
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 608.9012967697857,
+        "auc0_inf": 609.1192801201275,
+        "cmax": 58.6286326507974,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1117415689211887,
+        "half_life_h": 6.2031273343657976
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 544.5715182460305,
+        "auc0_inf": 544.5882052506512,
+        "cmax": 58.1413577449134,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14754326790439443,
+        "half_life_h": 4.697924821680736
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 480.8994126579391,
+        "auc0_inf": 480.91610197081457,
+        "cmax": 50.8502966786522,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1457902029767153,
+        "half_life_h": 4.754415361302779
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 454.5724600394522,
+        "auc0_inf": 454.57701629346843,
+        "cmax": 59.4894246928936,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16226352367898755,
+        "half_life_h": 4.2717375097266235
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 744.6230863868608,
+        "auc0_inf": 745.4203183488996,
+        "cmax": 57.1607780791469,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09701350933161823,
+        "half_life_h": 7.144852148277433
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 1019.6929587422183,
+        "auc0_inf": 1053.435954804462,
+        "cmax": 43.2168437988363,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04899231082285016,
+        "half_life_h": 14.148080972670908
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 602.8277785287572,
+        "auc0_inf": 604.607505199464,
+        "cmax": 40.9130208042928,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08255922606897403,
+        "half_life_h": 8.395756762313349
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 905.0186485931164,
+        "auc0_inf": 905.2691632086744,
+        "cmax": 70.8043545981195,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.11784631174211091,
+        "half_life_h": 5.881789343367781
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 1224.7779181416631,
+        "auc0_inf": 1272.9966309033098,
+        "cmax": 48.425603728387,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.04687609432667583,
+        "half_life_h": 14.786794644823795
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 832.0355145354349,
+        "auc0_inf": 833.529954780952,
+        "cmax": 53.3540586041191,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.09093067866559679,
+        "half_life_h": 7.622808833408547
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 732.8332704428888,
+        "auc0_inf": 734.3175493486644,
+        "cmax": 50.931769832434,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08812185513648108,
+        "half_life_h": 7.865780622598277
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 455.3309038663865,
+        "auc0_inf": 455.5606092067389,
+        "cmax": 39.8116118975169,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1073106827423631,
+        "half_life_h": 6.459256085660064
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 969.512297631992,
+        "auc0_inf": 971.2673835058321,
+        "cmax": 67.2946152077428,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.08988547399801772,
+        "half_life_h": 7.7114482432971485
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 401.2028157282881,
+        "auc0_inf": 401.2684472833844,
+        "cmax": 42.2888351166773,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.12269175391722609,
+        "half_life_h": 5.64950095201652
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 332.7020221906821,
+        "auc0_inf": 332.7020272411608,
+        "cmax": 49.4742835582996,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2639970821147877,
+        "half_life_h": 2.6255865216667824
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 770.9504094648747,
+        "auc0_inf": 771.9532047616347,
+        "cmax": 55.9950283978017,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.09453559163044689,
+        "half_life_h": 7.332129292315178
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 747.0505499009023,
+        "auc0_inf": 753.7230891949658,
+        "cmax": 43.5548310622008,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.06677856233471169,
+        "half_life_h": 10.379785912217002
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 567.3621777606411,
+        "auc0_inf": 567.5992548977608,
+        "cmax": 47.6891828294631,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11051691888801196,
+        "half_life_h": 6.271864864983425
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 585.2403357587032,
+        "auc0_inf": 585.7749367199201,
+        "cmax": 48.4491270592983,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09879452960104729,
+        "half_life_h": 7.016048189702575
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 771.4244517763085,
+        "auc0_inf": 772.7998168846549,
+        "cmax": 59.4870180479484,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.0892604269011823,
+        "half_life_h": 7.765447742338371
+      }
+    }
+  },
+  "raw_sha256": "9a407f166f72b6a45b346338512cf9baa576a484d284c9c3f56ab749f2f20c46",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

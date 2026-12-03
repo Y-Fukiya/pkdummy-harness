@@ -1,0 +1,1094 @@
+{
+  "slug": "sufentanil",
+  "name": "Sufentanil",
+  "pk": {
+    "id": "OSP_sufentanil",
+    "name": "Sufentanil",
+    "route_inferred": "sl",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147"
+      }
+    ],
+    "pk_raw": {
+      "text": "DSUVIA label: sublingual sufentanil tablet, 30 mcg; terminal t1/2 13.4 h; apparent clearance 108 L/h; bioavailability 53%. One-comp V derived."
+    },
+    "pk_parsed": {
+      "route_observed": "sublingual",
+      "half_life_h": 13.4,
+      "clearance": {
+        "value": 108.0,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 2087.868263174508,
+        "unit": "L"
+      },
+      "bioavailability_frac": 0.53,
+      "clearance_basis": "apparent",
+      "volume_basis": "apparent",
+      "weight_ref_kg_for_abs": 70.0
+    },
+    "derived": {
+      "ke_1_per_h": 0.05172740153432428,
+      "CL_abs_L_per_h_at_70kg": 108.0,
+      "V_abs_L_at_70kg": 2087.868263174508,
+      "CL_apparent_L_per_h_at_70kg": 108.0,
+      "V_apparent_L_at_70kg": 2087.868263174508,
+      "CL_systemic_L_per_h_at_70kg": 57.24,
+      "V_systemic_L_at_70kg": 1106.5701794824893,
+      "notes": [
+        "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
+        "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "mean_apparent_plasma_clearance_single_dose",
+        "value_basis": "label_reported",
+        "raw_value": 108,
+        "raw_unit": "L/h",
+        "normalized_value": 108.0,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.clearance.value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed DSUVIA section 12.3 reports mean apparent plasma clearance of 108 L/h following a single sublingual dose; this is an apparent, route-specific value.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed DSUVIA, section 12.3, Elimination",
+        "exact_quote": "mean apparent plasma clearance is 108 L/hour",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.clearance.value"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "one_compartment_volume_derived_from_label_CL_and_terminal_half_life",
+        "value_basis": "fixture_derived",
+        "raw_value": 108,
+        "raw_unit": "L/h",
+        "normalized_value": 2087.868263174508,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "CL_apparent / (ln(2) / terminal_half_life)",
+          "assumptions": {
+            "terminal_half_life_h": 13.4,
+            "route": "sublingual"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Volume is not directly reported in the cited label; it is a transparent one-compartment fixture derivation from the label apparent CL and terminal half-life and must not be presented as an observed Vd.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "CL_apparent / (ln(2) / terminal_half_life)",
+          "depends_on": [
+            "CL_abs_L_per_h_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "mean_terminal_half_life_single_dose",
+        "value_basis": "label_reported",
+        "raw_value": 13.4,
+        "raw_unit": "h",
+        "normalized_value": 13.4,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.half_life_h",
+          "assumptions": {}
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed DSUVIA section 12.3 reports mean terminal half-life of 13.4 h following a single dose; it is retained as a check-only value for the fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed DSUVIA, section 12.3, Elimination",
+        "exact_quote": "mean terminal half-life is 13.4 hours",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.half_life_h"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_1",
+        "source_field": "single_sublingual_absolute_bioavailability",
+        "value_basis": "label_reported",
+        "raw_value": 53,
+        "raw_unit": "percent",
+        "normalized_value": 0.53,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "percent_to_fraction",
+          "formula": "53 / 100",
+          "assumptions": {}
+        },
+        "role": "model_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed DSUVIA section 12.3 reports approximately 53% bioavailability relative to a one-minute IV infusion of 30 mcg.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "53 / 100"
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_sufentanil",
+      "title": "Sufentanil (template from label/PopPK source)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "sublingual",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 0.03
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "sublingual",
+        "source_dose": 30,
+        "source_unit": "ug",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147",
+        "source_locator": "§1 Indications and Usage; §2.1 Important Administration Instructions; §2.2 Dosage Information, first paragraph",
+        "source_context": "Adults in a certified medically supervised setting receive a 30 ug sublingual tablet as needed.",
+        "selection_reason": "Use one sublingual tablet. GI oral absorption is a different route.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "DSUVIA (sufentanil) sublingual tablet, CII",
+        "source_quote": "The recommended dosage of DSUVIA is 30 mcg sublingually as needed",
+        "source_population": "Adults in a certified medically supervised healthcare setting with acute pain severe enough to require an opioid and inadequate alternative treatments",
+        "context_ja": "医療従事者が舌下錠1錠30 µgを1回投与する条件。追加は1時間以上空ける。1時間は再投与間隔で、モデルの吸収時間を定める値ではない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 108.0,
+        "V": 2087.868263174508,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Sublingual route approximation: this fixture uses a first-order extravascular depot; it must not be interpreted as a validated GI oral or sublingual absorption model.",
+        "Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.",
+        "The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2). Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "include": [
+        "IPRED",
+        "DV",
+        "CP",
+        "AUC"
+      ],
+      "format": "csv"
+    },
+    "meta": {
+      "generated_by": "tools/template_gen.py"
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "e2e88f51234a6c2cc5cff0b22bda8fa616f6cf9e5f6273566138b2a196a935bc",
+      "text": "id: OSP_sufentanil\nname: Sufentanil\nroute_inferred: sl\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147\npk_raw:\n  text: 'DSUVIA label: sublingual sufentanil tablet, 30 mcg; terminal t1/2 13.4 h;\n    apparent clearance 108 L/h; bioavailability 53%. One-comp V derived.'\npk_parsed:\n  route_observed: sublingual\n  half_life_h: 13.4\n  clearance:\n    value: 108.0\n    unit: L/h\n  volume:\n    value: 2087.868263174508\n    unit: L\n  bioavailability_frac: 0.53\n  clearance_basis: apparent\n  volume_basis: apparent\n  weight_ref_kg_for_abs: 70.0\nderived:\n  ke_1_per_h: 0.05172740153432428\n  CL_abs_L_per_h_at_70kg: 108.0\n  V_abs_L_at_70kg: 2087.868263174508\n  CL_apparent_L_per_h_at_70kg: 108.0\n  V_apparent_L_at_70kg: 2087.868263174508\n  CL_systemic_L_per_h_at_70kg: 57.24\n  V_systemic_L_at_70kg: 1106.5701794824893\n  notes:\n  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).\n  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs\n    as apparent and set F1=1.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: mean_apparent_plasma_clearance_single_dose\n    value_basis: label_reported\n    raw_value: 108\n    raw_unit: L/h\n    normalized_value: 108.0\n    normalized_unit: L/h\n    conversion:\n      method: direct\n      formula: pk_parsed.clearance.value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed DSUVIA section 12.3 reports mean apparent plasma clearance\n      of 108 L/h following a single sublingual dose; this is an apparent, route-specific\n      value.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed DSUVIA, section 12.3, Elimination\n    exact_quote: mean apparent plasma clearance is 108 L/hour\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.clearance.value\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: one_compartment_volume_derived_from_label_CL_and_terminal_half_life\n    value_basis: fixture_derived\n    raw_value: 108\n    raw_unit: L/h\n    normalized_value: 2087.868263174508\n    normalized_unit: L\n    conversion:\n      method: derived_formula\n      formula: CL_apparent / (ln(2) / terminal_half_life)\n      assumptions:\n        terminal_half_life_h: 13.4\n        route: sublingual\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Volume is not directly reported in the cited label; it is a transparent\n      one-compartment fixture derivation from the label apparent CL and terminal half-life\n      and must not be presented as an observed Vd.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: CL_apparent / (ln(2) / terminal_half_life)\n      depends_on:\n      - CL_abs_L_per_h_at_70kg\n      - t_half_h\n  t_half_h:\n    source_id: source_1\n    source_field: mean_terminal_half_life_single_dose\n    value_basis: label_reported\n    raw_value: 13.4\n    raw_unit: h\n    normalized_value: 13.4\n    normalized_unit: h\n    conversion:\n      method: direct\n      formula: pk_parsed.half_life_h\n      assumptions: {}\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed DSUVIA section 12.3 reports mean terminal half-life of\n      13.4 h following a single dose; it is retained as a check-only value for the\n      fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed DSUVIA, section 12.3, Elimination\n    exact_quote: mean terminal half-life is 13.4 hours\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.half_life_h\n  bioavailability_frac:\n    source_id: source_1\n    source_field: single_sublingual_absolute_bioavailability\n    value_basis: label_reported\n    raw_value: 53\n    raw_unit: percent\n    normalized_value: 0.53\n    normalized_unit: fraction\n    conversion:\n      method: percent_to_fraction\n      formula: 53 / 100\n      assumptions: {}\n    role: model_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed DSUVIA section 12.3 reports approximately 53% bioavailability\n      relative to a one-minute IV infusion of 30 mcg.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    selection:\n      rule: recorded_point_value\n      rationale: 53 / 100\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "eb6c6b1044f03dd6a2c381eeee73a77848223afc11aafc9c2098f0185da1f95a",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: sufentanil_dose0.03mg_sl_single\n  route: sl\n  regimen: single\n  dose:\n    value: 0.03\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 0.278\n    unit: ng*h/mL\n    summary: mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: literature_reported\n    target_basis: dailymed_single_dose_auc\n    independent_literature_target: true\n    source_id: source_1\n    raw_value: 278\n    raw_unit: h*pg/mL\n    conversion:\n      method: concentration_unit_conversion\n      formula: 278 h*pg/mL * 0.001 ng/pg\n      assumptions: {}\n    role: literature_check\n  t_half:\n    phase: terminal\n    value: 13.4\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- DSUVIA section 12.3 reports the mean single-dose AUC and the apparent clearance in the same label.\n  The target uses the reported AUC converted from 278 h·pg/mL to 0.278 ng·h/mL. Its agreement with dose/CL\n  provides a within-source check. Validation against a separate cohort remains outstanding.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- For a 30 µg sublingual dose, the 108 L/h label CL/F gives about 0.278 ng·h/mL.\n  This calculation is a comparison with the stored target.\n- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "e54864b9e101c0ab5c04e444ef9483035777cc7b2a85dc1eb1f7f4381d1e18be",
+      "text": "version: 0.1\nstudy:\n  id: OSP_sufentanil\n  title: Sufentanil (template from label/PopPK source)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: sublingual\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 0.03\n  dose_reference:\n    status: source_checked\n    route: sublingual\n    source_dose: 30\n    source_unit: ug\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147\n    source_locator: §1 Indications and Usage; §2.1 Important Administration Instructions; §2.2 Dosage Information,\n      first paragraph\n    source_context: Adults in a certified medically supervised setting receive a 30 ug sublingual tablet\n      as needed.\n    selection_reason: Use one sublingual tablet. GI oral absorption is a different route.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: DSUVIA (sufentanil) sublingual tablet, CII\n    source_quote: The recommended dosage of DSUVIA is 30 mcg sublingually as needed\n    source_population: Adults in a certified medically supervised healthcare setting with acute pain severe\n      enough to require an opioid and inadequate alternative treatments\n    context_ja: 医療従事者が舌下錠1錠30 µgを1回投与する条件。追加は1時間以上空ける。1時間は再投与間隔で、モデルの吸収時間を定める値ではない。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 108.0\n    V: 2087.868263174508\n    KA: 1.2\n    F1: 1.0\n    ALAG1: 0.5\n  notes:\n  - 'Sublingual route approximation: this fixture uses a first-order extravascular depot; it must not be interpreted as a validated GI oral or sublingual absorption model.'\n  - 'Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.'\n  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  include:\n  - IPRED\n  - DV\n  - CP\n  - AUC\n  format: csv\nmeta:\n  generated_by: tools/template_gen.py\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 13.4,
+        "implied_h": 13.399999999999999,
+        "ratio": 0.9999999999999999,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/sufentanil/spec_pk1_oral.yml",
+        "pk_path": "drugs/sufentanil/pk.yml",
+        "targets_path": "drugs/sufentanil/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "sublingual",
+        "source_dose": 30,
+        "source_unit": "ug",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b580f3d-e3b5-4086-b093-87a980631147",
+        "source_locator": "§1 Indications and Usage; §2.1 Important Administration Instructions; §2.2 Dosage Information, first paragraph",
+        "source_context": "Adults in a certified medically supervised setting receive a 30 ug sublingual tablet as needed.",
+        "selection_reason": "Use one sublingual tablet. GI oral absorption is a different route.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "DSUVIA (sufentanil) sublingual tablet, CII",
+        "source_quote": "The recommended dosage of DSUVIA is 30 mcg sublingually as needed",
+        "source_population": "Adults in a certified medically supervised healthcare setting with acute pain severe enough to require an opioid and inadequate alternative treatments",
+        "context_ja": "医療従事者が舌下錠1錠30 µgを1回投与する条件。追加は1時間以上空ける。1時間は再投与間隔で、モデルの吸収時間を定める値ではない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:33+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "sublingual",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 108.0,
+        "V": 2087.868263174508,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 0.2892325419437846,
+      "auc0_inf_geomean": 0.27545310186835903,
+      "auc0_inf_median": 0.28061496358304944,
+      "cmax_mean": 0.012113937200296673,
+      "cmax_geomean": 0.011922302293809386,
+      "cmax_median": 0.0116894912664053,
+      "tmax_h_mean": 3.33,
+      "tmax_h_median": 3.0,
+      "half_life_h_mean": 14.954863456585727,
+      "half_life_h_median": 14.702243005786176,
+      "half_life_h_geomean": 13.869556559493235,
+      "half_life_h_harmonic": 12.81972691935253,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / (CL/F)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 0.2892325419437846,
+        "expected": 0.278,
+        "rel_error": 0.04040482713591579,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 14.954863456585727,
+        "expected": 13.4,
+        "rel_error": 0.11603458631236765,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 14.954863456585727,
+        "expected": 13.4,
+        "rel_error": 0.11603458631236765,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 14.954863456585727,
+        "expected": 13.399999999999999,
+        "rel_error": 0.11603458631236781,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 0.27545310186835903,
+        "expected": 0.2777777777777778,
+        "rel_error": 0.008368833273907538,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 0.36253603551782904,
+        "auc0_inf": 0.47402495030863134,
+        "cmax": 0.00904825682672563,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.020494331306044167,
+        "half_life_h": 33.82140994058796
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 0.27803305294065034,
+        "auc0_inf": 0.28016318214132235,
+        "cmax": 0.0164969123295003,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06898210114901815,
+        "half_life_h": 10.048217856724579
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 0.19483966039960401,
+        "auc0_inf": 0.19565849033170765,
+        "cmax": 0.0131619533229393,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07724812816663373,
+        "half_life_h": 8.97299645972963
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 0.3469559402034321,
+        "auc0_inf": 0.3739610947869376,
+        "cmax": 0.0123183607775565,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.037280281929297665,
+        "half_life_h": 18.592863162207415
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 0.26609019495355196,
+        "auc0_inf": 0.2788363994924694,
+        "cmax": 0.0110005255356886,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0435464314825218,
+        "half_life_h": 15.917427834199303
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 0.22432883874844384,
+        "auc0_inf": 0.2281197967072009,
+        "cmax": 0.0109522069773557,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05828962608608457,
+        "half_life_h": 11.89143295474698
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 0.2718571668862778,
+        "auc0_inf": 0.31264302538130695,
+        "cmax": 0.00842457063499293,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.028710286957520204,
+        "half_life_h": 24.142816182420162
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 0.3320179786159448,
+        "auc0_inf": 0.35329816688392884,
+        "cmax": 0.0127853433336163,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.039656256434685844,
+        "half_life_h": 17.4788858777319
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 0.2664598203193338,
+        "auc0_inf": 0.27683096873579854,
+        "cmax": 0.0114387541007555,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.046431086470255956,
+        "half_life_h": 14.92851520939489
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 145,
+        "auc0_last": 0.11501462699347449,
+        "auc0_inf": 0.11502627331069643,
+        "cmax": 0.0111895597476968,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.13053988377628656,
+        "half_life_h": 5.3098498367581675
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 0.2669847716315501,
+        "auc0_inf": 0.2810667450247765,
+        "cmax": 0.0104454745417479,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04245260667408601,
+        "half_life_h": 16.32755288459253
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 0.24511287179927382,
+        "auc0_inf": 0.2491344804139491,
+        "cmax": 0.01281676153643,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05825654142819836,
+        "half_life_h": 11.898186256289426
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 0.3102498880671095,
+        "auc0_inf": 0.3207372394289926,
+        "cmax": 0.0136951786412372,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.048376946766942375,
+        "half_life_h": 14.328047280437229
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 0.277530528131217,
+        "auc0_inf": 0.34200431238347095,
+        "cmax": 0.00745945285520318,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.023630546505486016,
+        "half_life_h": 29.33267668604388
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 0.14270885735258274,
+        "auc0_inf": 0.14281794097438824,
+        "cmax": 0.0118423810436787,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10150336340655741,
+        "half_life_h": 6.828809975327044
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 0.25752126189955776,
+        "auc0_inf": 0.25964716454181525,
+        "cmax": 0.0157742509298343,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.06767997506348422,
+        "half_life_h": 10.241540129259343
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 0.28466153387699916,
+        "auc0_inf": 0.2955791901821473,
+        "cmax": 0.012274106128468,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.046625517567290053,
+        "half_life_h": 14.866262440081092
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 0.2330843485651052,
+        "auc0_inf": 0.236485889788487,
+        "cmax": 0.0123930332084093,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05991861938511356,
+        "half_life_h": 11.568143386363701
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 0.17780205478914476,
+        "auc0_inf": 0.18098514584201478,
+        "cmax": 0.00863759793218769,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05742833043050766,
+        "half_life_h": 12.06977767530091
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 0.26823546571056617,
+        "auc0_inf": 0.28535394831218175,
+        "cmax": 0.0103867154677326,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.039683723393332926,
+        "half_life_h": 17.46678792435081
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 0.2776267784070115,
+        "auc0_inf": 0.2913290595916703,
+        "cmax": 0.0113851827787899,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.043152841616213244,
+        "half_life_h": 16.06260803690662
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 0.29070446430205,
+        "auc0_inf": 0.2962785545147307,
+        "cmax": 0.0138680083972749,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05651404099627122,
+        "half_life_h": 12.265043665974602
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 0.18075709290178352,
+        "auc0_inf": 0.18089434998267373,
+        "cmax": 0.0143894389283726,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10193707571876054,
+        "half_life_h": 6.79975539490955
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 0.25639302903186706,
+        "auc0_inf": 0.2719474135791909,
+        "cmax": 0.00999707456173941,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.040392016327991165,
+        "half_life_h": 17.160499612880255
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 0.4040054051386814,
+        "auc0_inf": 0.42344770578705837,
+        "cmax": 0.0157789177197969,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.043851690215761074,
+        "half_life_h": 15.806624035458864
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 0.17385460812669712,
+        "auc0_inf": 0.17450252787687007,
+        "cmax": 0.0114132111032122,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0792718228532916,
+        "half_life_h": 8.7439288717096
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 0.22366225826884067,
+        "auc0_inf": 0.22892773585100187,
+        "cmax": 0.0109329527533421,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05321924615805074,
+        "half_life_h": 13.02437051628717
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 0.29636754487536376,
+        "auc0_inf": 0.3154048273350663,
+        "cmax": 0.0110026307117953,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.03984326630142476,
+        "half_life_h": 17.396846315663606
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 0.32101355209974236,
+        "auc0_inf": 0.3445453746116945,
+        "cmax": 0.0115156101506203,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.038105508249453024,
+        "half_life_h": 18.190209562941465
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 0.29979046079134397,
+        "auc0_inf": 0.31784390554829317,
+        "cmax": 0.0113939143900961,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.040653793408120364,
+        "half_life_h": 17.05000007260068
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 0.264684323868495,
+        "auc0_inf": 0.2701518195835391,
+        "cmax": 0.0135739047033338,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.054917360613819355,
+        "half_life_h": 12.621640457817675
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 0.2398093365082804,
+        "auc0_inf": 0.24126426444857074,
+        "cmax": 0.0143158946416726,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07253065880428444,
+        "half_life_h": 9.55660946676801
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 0.2116862063659403,
+        "auc0_inf": 0.2130523387866833,
+        "cmax": 0.0125141066477611,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07165434942063875,
+        "half_life_h": 9.673483691700321
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 0.20105800422231077,
+        "auc0_inf": 0.20176235136881318,
+        "cmax": 0.0141241908853113,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.07972805310049935,
+        "half_life_h": 8.693893223332754
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 0.31863905605380477,
+        "auc0_inf": 0.33007107178764034,
+        "cmax": 0.0136450942471796,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04767757058841582,
+        "half_life_h": 14.53822357149126
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 0.3802649167867047,
+        "auc0_inf": 0.4661434227183978,
+        "cmax": 0.0100974820477307,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.024077148996573428,
+        "half_life_h": 28.78859040406285
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 0.25244027449324113,
+        "auc0_inf": 0.26769617342341784,
+        "cmax": 0.00963888410727833,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04057350589011843,
+        "half_life_h": 17.0837388920034
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 0.3935897825914221,
+        "auc0_inf": 0.40069169672928107,
+        "cmax": 0.017923984262612,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.05791019973497402,
+        "half_life_h": 11.969345361130383
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 0.4505875390472741,
+        "auc0_inf": 0.5632298214013018,
+        "cmax": 0.0114431931306709,
+        "tmax_h": 6.0,
+        "terminal_ke_1_per_h": 0.02303760015744949,
+        "half_life_h": 30.08764696941785
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 0.3524526875088754,
+        "auc0_inf": 0.36887589157476935,
+        "cmax": 0.0132503426860733,
+        "tmax_h": 5.5,
+        "terminal_ke_1_per_h": 0.04468689926909075,
+        "half_life_h": 15.511194374575563
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 0.30969388297362593,
+        "auc0_inf": 0.32508802826966554,
+        "cmax": 0.0121843633742129,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.043308027311129926,
+        "half_life_h": 16.0050508784502
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 0.19699506849516926,
+        "auc0_inf": 0.2018276238651522,
+        "cmax": 0.00940075636672469,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.052736349159859586,
+        "half_life_h": 13.14363226887037
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 0.4106911819691317,
+        "auc0_inf": 0.4299397890991072,
+        "cmax": 0.0162023057160982,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04420412517107053,
+        "half_life_h": 15.68059944354643
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 0.17562797367201158,
+        "auc0_inf": 0.17808074123501286,
+        "cmax": 0.00986274033848047,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.060301487098726625,
+        "half_life_h": 11.494694640367872
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 0.14744447394458302,
+        "auc0_inf": 0.1474655935641315,
+        "cmax": 0.0130717463798094,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.12640698190758037,
+        "half_life_h": 5.4834564523241625
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 0.32872911718437087,
+        "auc0_inf": 0.3417454928897845,
+        "cmax": 0.0135179111888819,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04646228693704213,
+        "half_life_h": 14.918490376919708
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 0.3010417537599836,
+        "auc0_inf": 0.33373091148234063,
+        "cmax": 0.0100617316523225,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.03281607705640699,
+        "half_life_h": 21.122182866907174
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 0.24586169558101728,
+        "auc0_inf": 0.25134235597000676,
+        "cmax": 0.0115366014891319,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05431114276836979,
+        "half_life_h": 12.762522481180907
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 0.2512196863211223,
+        "auc0_inf": 0.25953903776374615,
+        "cmax": 0.011331831542724,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.04855807803876111,
+        "half_life_h": 14.274600819386754
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 0.3271870186865866,
+        "auc0_inf": 0.34243281157739497,
+        "cmax": 0.013781457240028,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.04386593757484025,
+        "half_life_h": 15.801490151153336
+      }
+    }
+  },
+  "raw_sha256": "bfbc433310a4541c1aebb65809d886b789145ead310dfed88f7a114677b48b6a",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

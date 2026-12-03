@@ -14,6 +14,11 @@ from typing import Any
 
 import yaml
 
+if __package__:
+    from .sample_clinical_timepoints import load_schedule_csv
+else:
+    from sample_clinical_timepoints import load_schedule_csv
+
 
 def _is_non_empty_string(value: Any) -> bool:
     return isinstance(value, str) and value.strip() != ""
@@ -38,6 +43,11 @@ def _validate_sampling(config: dict[str, Any], issues: list[str]) -> None:
         issues.append("Choose either sampling.times_h or sampling.schedule_csv.")
     if has_schedule and not _is_non_empty_string(sampling["schedule_csv"]):
         issues.append("sampling.schedule_csv must be a non-empty path")
+    elif has_schedule and not has_times:
+        try:
+            load_schedule_csv(Path(sampling["schedule_csv"]))
+        except (OSError, ValueError) as exc:
+            issues.append(f"sampling.schedule_csv: {exc}")
     if config.get("mode") == "demo_set" and "jitter_min" in sampling:
         issues.append("sampling.jitter_min is supported only in post_simulation mode")
     if not has_times and not has_schedule:

@@ -1,0 +1,1135 @@
+{
+  "slug": "triazolam",
+  "name": "Triazolam",
+  "pk": {
+    "id": "osp::triazolam",
+    "name": "Triazolam",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ce6ddb53-89ca-4edf-a519-553d34ce7938"
+      },
+      {
+        "id": "source_2",
+        "url": "https://go.drugbank.com/drugs/DB00897"
+      },
+      {
+        "id": "source_3",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1401197/"
+      },
+      {
+        "id": "source_4",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "1.5-5.5 hours",
+      "clearance": "526 mL/min",
+      "volume_of_distribution": null,
+      "bioavailability": "44%",
+      "elimination_route": "Hepatic CYP3A-mediated hydroxylation, then glucuronide conjugation; urinary excretion mainly as metabolites, with only small amounts of unchanged triazolam."
+    },
+    "pk_parsed": {
+      "half_life_h": 3.5,
+      "half_life_h_range": [
+        1.5,
+        5.5
+      ],
+      "clearance": {
+        "value": 31.560000000000002,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 159.36009421659492,
+        "unit": "L",
+        "derived_from": "clearance and half_life_h assuming ke=ln(2)/t1/2"
+      },
+      "bioavailability_frac": 0.44,
+      "bioavailability_frac_range": [
+        0.44,
+        0.44
+      ],
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "apparent",
+      "volume_basis": "apparent",
+      "clearance_basis_source": "confirmed",
+      "clearance_basis_note": "Apparent basis reviewed against PubMed source_3: the 526 mL/min estimate is explicitly oral clearance, so it is treated as CL/F rather than systemic CL. The volume is a fixture-derived apparent volume from the selected CL and half-life and is not a directly observed Vd."
+    },
+    "derived": {
+      "ke_1_per_h": 0.19804205158855578,
+      "CL_abs_L_per_h_at_70kg": 31.560000000000002,
+      "V_abs_L_at_70kg": 159.36009421659492,
+      "CL_apparent_L_per_h_at_70kg": 31.560000000000002,
+      "V_apparent_L_at_70kg": 159.36009421659492,
+      "CL_systemic_L_per_h_at_70kg": 13.886400000000002,
+      "V_systemic_L_at_70kg": 70.11844145530176,
+      "notes": [
+        "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
+        "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_3",
+        "source_field": "oral_clearance_mean",
+        "value_basis": "literature_reported",
+        "raw_value": 526,
+        "raw_unit": "mL/min",
+        "normalized_value": 31.56,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "526 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed Central source_3 reports mean oral clearance of 526 +/- 38 mL/min after a single oral dose in 54 healthy young men. This is an apparent oral clearance estimate and is therefore used with F1=1 in the apparent-basis fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PMC source_3, Abstract",
+        "exact_quote": "oral clearance, 526 +/- 38 (175-1892) ml min-1",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "526 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_3",
+        "source_field": "one_compartment_volume_derived_from_oral_CL_and_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": 31.56,
+        "raw_unit": "L/h",
+        "normalized_value": 159.36009421659492,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "CL_apparent / (ln(2) / selected_fixture_half_life)",
+          "assumptions": {
+            "selected_fixture_half_life_h": 3.5,
+            "source_inputs": [
+              "source_1",
+              "source_3"
+            ]
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Volume is not directly reported in the canonical sources. It is a transparent one-compartment fixture derivation from the source-mapped oral clearance in source_3 and the selected midpoint of the DailyMed half-life range in source_1; it must not be presented as an observed Vd.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "CL_apparent / (ln(2) / selected_fixture_half_life)",
+          "depends_on": [
+            "CL_abs_L_per_h_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "mean_plasma_elimination_half_life_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "1.5-5.5",
+        "raw_unit": "h",
+        "normalized_value": 3.5,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "midpoint of DailyMed reported range (1.5 to 5.5 h)",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports mean plasma elimination half-life of 1.5 to 5.5 h. The canonical value retains the midpoint as a check-only fixture target; it is not used to recalibrate CL or V.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "midpoint of DailyMed reported range (1.5 to 5.5 h) Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "source_correction_date": "2026-10-28",
+      "status": "clinical_hold",
+      "review_date": "2026-10-28",
+      "correction_notes": [
+        "DailyMed source_4 section 12.3 distinguishes CYP3A-mediated metabolism and glucuronide formation from the subsequent urinary excretion of metabolites. Urinary recovery does not mean renal clearance of unchanged triazolam.",
+        "No numeric PK parameter changes were made in this correction. The elimination-route description was corrected to distinguish hepatic metabolism from urinary recovery of metabolites."
+      ],
+      "reasons": [
+        "The apparent one-compartment volume is derived from oral CL/F and the selected 3.5 h midpoint of the label half-life range, rather than independently observed. Agreement of ln(2)*V/CL with this half-life is circular and does not independently validate the model.",
+        "The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men (source_3), whereas the selected half-life comes from a separate label range (source_1). These inputs are not a jointly estimated parameter set. The selected 0.25 mg single dose follows the adult label. Independent concentration-time qualification remains pending."
+      ]
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_triazolam",
+      "title": "Triazolam (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 0.25
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 0.25,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf",
+        "source_locator": "§2.1 Dosing Information; §2.2 Use in Geriatric Patients",
+        "source_context": "The usual adult tablet dose is 0.25 mg before bedtime. Geriatric adults start at 0.125 mg. In some adults, including those with low body weight, 0.125 mg may be sufficient.",
+        "selection_reason": "Use one 0.25 mg adult administration.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Triazolam tablet",
+        "source_quote": "The recommended dosage is 0.25 mg once daily before bedtime.",
+        "source_population": "Non-geriatric adults receiving short-term treatment for insomnia",
+        "context_ja": "米国ラベルの通常成人の就寝前1回量。高齢者の開始量は0.125 mgで、低体重などでは成人でも0.125 mgで足りる場合がある。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 31.560000000000002,
+        "V": 159.36009421659492,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.",
+        "The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2). Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.",
+        "DailyMed source_4 section12.3 distinguishes CYP3A-mediated metabolism and glucuronide formation from the subsequent urinary excretion of metabolites. Urinary recovery does not mean renal clearance of unchanged triazolam.",
+        "No numeric PK parameter changes were made in this correction. Apparent CL and derived one-compartment volume remain a fixture and do not establish clinical model validity."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ce6ddb53-89ca-4edf-a519-553d34ce7938",
+        "https://go.drugbank.com/drugs/DB00897",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC1401197/",
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf"
+      ],
+      "pk_summary_raw": {
+        "half_life": "1.5-5.5 hours",
+        "clearance": "526 mL/min",
+        "volume": null,
+        "bioavailability": "44%",
+        "elimination": "Hepatic CYP3A-mediated hydroxylation, then glucuronide conjugation; urinary excretion mainly as metabolites, with only small amounts of unchanged triazolam."
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "f6cdbf6bb3f2c10db5f1942e81c1f8841f0fc1f121a3639a5fa6072d360079ee",
+      "text": "id: osp::triazolam\nname: Triazolam\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ce6ddb53-89ca-4edf-a519-553d34ce7938\n- id: source_2\n  url: https://go.drugbank.com/drugs/DB00897\n- id: source_3\n  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC1401197/\n- id: source_4\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf\npk_raw:\n  half_life: 1.5-5.5 hours\n  clearance: 526 mL/min\n  volume_of_distribution: null\n  bioavailability: 44%\n  elimination_route: Hepatic CYP3A-mediated hydroxylation, then glucuronide conjugation;\n    urinary excretion mainly as metabolites, with only small amounts of unchanged\n    triazolam.\npk_parsed:\n  half_life_h: 3.5\n  half_life_h_range:\n  - 1.5\n  - 5.5\n  clearance:\n    value: 31.560000000000002\n    unit: L/h\n  volume:\n    value: 159.36009421659492\n    unit: L\n    derived_from: clearance and half_life_h assuming ke=ln(2)/t1/2\n  bioavailability_frac: 0.44\n  bioavailability_frac_range:\n  - 0.44\n  - 0.44\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: apparent\n  volume_basis: apparent\n  clearance_basis_source: confirmed\n  clearance_basis_note: 'Apparent basis reviewed against PubMed source_3: the 526\n    mL/min estimate is explicitly oral clearance, so it is treated as CL/F rather\n    than systemic CL. The volume is a fixture-derived apparent volume from the selected\n    CL and half-life and is not a directly observed Vd.'\nderived:\n  ke_1_per_h: 0.19804205158855578\n  CL_abs_L_per_h_at_70kg: 31.560000000000002\n  V_abs_L_at_70kg: 159.36009421659492\n  CL_apparent_L_per_h_at_70kg: 31.560000000000002\n  V_apparent_L_at_70kg: 159.36009421659492\n  CL_systemic_L_per_h_at_70kg: 13.886400000000002\n  V_systemic_L_at_70kg: 70.11844145530176\n  notes:\n  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).\n  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs\n    as apparent and set F1=1.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_3\n    source_field: oral_clearance_mean\n    value_basis: literature_reported\n    raw_value: 526\n    raw_unit: mL/min\n    normalized_value: 31.56\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 526 mL/min * 60 min/h / 1000 mL/L\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed Central source_3 reports mean oral clearance of 526 +/-\n      38 mL/min after a single oral dose in 54 healthy young men. This is an apparent\n      oral clearance estimate and is therefore used with F1=1 in the apparent-basis\n      fixture.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PMC source_3, Abstract\n    exact_quote: oral clearance, 526 +/- 38 (175-1892) ml min-1\n    selection:\n      rule: recorded_point_value\n      rationale: 526 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_3\n    source_field: one_compartment_volume_derived_from_oral_CL_and_half_life\n    value_basis: derived_from_reported\n    raw_value: 31.56\n    raw_unit: L/h\n    normalized_value: 159.36009421659492\n    normalized_unit: L\n    conversion:\n      method: derived_formula\n      formula: CL_apparent / (ln(2) / selected_fixture_half_life)\n      assumptions:\n        selected_fixture_half_life_h: 3.5\n        source_inputs:\n        - source_1\n        - source_3\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Volume is not directly reported in the canonical sources. It is\n      a transparent one-compartment fixture derivation from the source-mapped oral\n      clearance in source_3 and the selected midpoint of the DailyMed half-life range\n      in source_1; it must not be presented as an observed Vd.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: CL_apparent / (ln(2) / selected_fixture_half_life)\n      depends_on:\n      - CL_abs_L_per_h_at_70kg\n      - t_half_h\n  t_half_h:\n    source_id: source_1\n    source_field: mean_plasma_elimination_half_life_range\n    value_basis: derived_from_reported\n    raw_value: 1.5-5.5\n    raw_unit: h\n    normalized_value: 3.5\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: midpoint of DailyMed reported range (1.5 to 5.5 h)\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports mean plasma elimination half-life of\n      1.5 to 5.5 h. The canonical value retains the midpoint as a check-only fixture\n      target; it is not used to recalibrate CL or V.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: range_midpoint\n      rationale: midpoint of DailyMed reported range (1.5 to 5.5 h) Retained as an\n        explicit legacy fixture choice, not a jointly fitted or clinically qualified\n        parameter set.\nsimulation_validity:\n  source_correction_date: '2026-10-28'\n  status: clinical_hold\n  review_date: '2026-10-28'\n  correction_notes:\n  - DailyMed source_4 section 12.3 distinguishes CYP3A-mediated metabolism and glucuronide\n    formation from the subsequent urinary excretion of metabolites. Urinary recovery\n    does not mean renal clearance of unchanged triazolam.\n  - No numeric PK parameter changes were made in this correction. The elimination-route\n    description was corrected to distinguish hepatic metabolism from urinary recovery\n    of metabolites.\n  reasons:\n  - The apparent one-compartment volume is derived from oral CL/F and the selected 3.5 h midpoint of the\n    label half-life range, rather than independently observed. Agreement of ln(2)*V/CL with this half-life\n    is circular and does not independently validate the model.\n  - The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men (source_3), whereas\n    the selected half-life comes from a separate label range (source_1). These inputs are not a jointly\n    estimated parameter set. The selected 0.25 mg single dose follows the adult label. Independent concentration-time\n    qualification remains pending.\n"
+    },
+    "targets.yml": {
+      "sha256": "ac8fc4b8247f041b162ff389275344eb80911b8fe27d51b5676a69794046d1f5",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: triazolam_dose0.25mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 0.25\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 7.921419518377694\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 3.5\n    unit: h\n    summary: range_midpoint_fixture\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as Dose/CL_apparent for this apparent-basis oral fixture; it is not an independent literature\n  AUC.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK values.\n- 'AUC target provenance: computed as Dose/CL_apparent from the extracted oral CL/F used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical validity claim.\n  To validate against a literature AUC, replace targets.auc.value/unit/summary and add the source, raw\n  text, unit conversion, and derivation note.'\n- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged by validate_library\n  at the repository threshold. This is still a workflow-fixture label, not evidence of clinical model\n  validity.'\n- DailyMed source_4 section12.3 distinguishes CYP3A-mediated metabolism and glucuronide formation from\n  the subsequent urinary excretion of metabolites. Urinary recovery does not mean renal clearance of unchanged\n  triazolam.\n- No numeric PK parameter changes were made in this correction. Apparent CL and derived one-compartment\n  volume remain a fixture and do not establish clinical model validity.\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "1e91ab371d154a05ae1787cf545049aeec1ed238fd0fc21a25bb33d620a4462c",
+      "text": "version: 0.1\nstudy:\n  id: OSP_triazolam\n  title: Triazolam (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 0.25\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 0.25\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf\n    source_locator: §2.1 Dosing Information; §2.2 Use in Geriatric Patients\n    source_context: The usual adult tablet dose is 0.25 mg before bedtime. Geriatric adults\n      start at 0.125 mg. In some adults, including those with low body weight, 0.125 mg may be sufficient.\n    selection_reason: Use one 0.25 mg adult administration.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Triazolam tablet\n    source_quote: The recommended dosage is 0.25 mg once daily before bedtime.\n    source_population: Non-geriatric adults receiving short-term treatment for insomnia\n    context_ja: 米国ラベルの通常成人の就寝前1回量。高齢者の開始量は0.125 mgで、低体重などでは成人でも0.125 mgで足りる場合がある。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 31.560000000000002\n    V: 159.36009421659492\n    KA: 1.2\n    F1: 1.0\n    ALAG1: 0.5\n  notes:\n  - 'Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.'\n  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n  - DailyMed source_4 section12.3 distinguishes CYP3A-mediated metabolism and glucuronide\n    formation from the subsequent urinary excretion of metabolites. Urinary recovery\n    does not mean renal clearance of unchanged triazolam.\n  - No numeric PK parameter changes were made in this correction. Apparent CL and\n    derived one-compartment volume remain a fixture and do not establish clinical\n    model validity.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ce6ddb53-89ca-4edf-a519-553d34ce7938\n  - https://go.drugbank.com/drugs/DB00897\n  - https://pmc.ncbi.nlm.nih.gov/articles/PMC1401197/\n  - https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf\n  pk_summary_raw:\n    half_life: 1.5-5.5 hours\n    clearance: 526 mL/min\n    volume: null\n    bioavailability: 44%\n    elimination: Hepatic CYP3A-mediated hydroxylation, then glucuronide conjugation;\n      urinary excretion mainly as metabolites, with only small amounts of unchanged\n      triazolam.\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "source_correction_date": "2026-10-28",
+        "status": "clinical_hold",
+        "review_date": "2026-10-28",
+        "correction_notes": [
+          "DailyMed source_4 section 12.3 distinguishes CYP3A-mediated metabolism and glucuronide formation from the subsequent urinary excretion of metabolites. Urinary recovery does not mean renal clearance of unchanged triazolam.",
+          "No numeric PK parameter changes were made in this correction. The elimination-route description was corrected to distinguish hepatic metabolism from urinary recovery of metabolites."
+        ],
+        "reasons": [
+          "The apparent one-compartment volume is derived from oral CL/F and the selected 3.5 h midpoint of the label half-life range, rather than independently observed. Agreement of ln(2)*V/CL with this half-life is circular and does not independently validate the model.",
+          "The selected oral CL/F comes from a single 0.5 mg study in 54 healthy young men (source_3), whereas the selected half-life comes from a separate label range (source_1). These inputs are not a jointly estimated parameter set. The selected 0.25 mg single dose follows the adult label. Independent concentration-time qualification remains pending."
+        ]
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 3.5,
+        "implied_h": 3.5,
+        "ratio": 1.0,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/triazolam/spec_pk1_oral.yml",
+        "pk_path": "drugs/triazolam/pk.yml",
+        "targets_path": "drugs/triazolam/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 0.25,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5add318e-11b9-42f8-b052-0d8cebb32fcf",
+        "source_locator": "§2.1 Dosing Information; §2.2 Use in Geriatric Patients",
+        "source_context": "The usual adult tablet dose is 0.25 mg before bedtime. Geriatric adults start at 0.125 mg. In some adults, including those with low body weight, 0.125 mg may be sufficient.",
+        "selection_reason": "Use one 0.25 mg adult administration.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Triazolam tablet",
+        "source_quote": "The recommended dosage is 0.25 mg once daily before bedtime.",
+        "source_population": "Non-geriatric adults receiving short-term treatment for insomnia",
+        "context_ja": "米国ラベルの通常成人の就寝前1回量。高齢者の開始量は0.125 mgで、低体重などでは成人でも0.125 mgで足りる場合がある。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:42+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 31.560000000000002,
+        "V": 159.36009421659492,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "WARN",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 8.218111332390851,
+      "auc0_inf_geomean": 7.822646277459315,
+      "auc0_inf_median": 7.96966050925384,
+      "cmax_mean": 1.0631014371064795,
+      "cmax_geomean": 1.0493075952336632,
+      "cmax_median": 1.03001068296324,
+      "tmax_h_mean": 2.32,
+      "tmax_h_median": 2.0,
+      "half_life_h_mean": 5.2235882275989916,
+      "half_life_h_median": 3.8923454628804404,
+      "half_life_h_geomean": 3.15238888854485,
+      "half_life_h_harmonic": 1.7285584083994947,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / (CL/F)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 7.822646277459315,
+        "expected": 7.921419518377694,
+        "rel_error": 0.012469133933536167,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 5.2235882275989916,
+        "expected": 3.5,
+        "rel_error": 0.4924537793139976,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 5.2235882275989916,
+        "expected": 3.5,
+        "rel_error": 0.4924537793139976,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 5.2235882275989916,
+        "expected": 3.5,
+        "rel_error": 0.4924537793139976,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 7.822646277459315,
+        "expected": 7.921419518377693,
+        "rel_error": 0.012469133933536056,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [
+      "targets.t_half: observed=5.22359 h, expected=3.5 h, rel_error=0.492",
+      "pk_parsed.half_life_h: observed=5.22359 h, expected=3.5 h, rel_error=0.492",
+      "derived.ke_1_per_h implied half-life: observed=5.22359 h, expected=3.5 h, rel_error=0.492"
+    ],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 13.445637638191931,
+        "auc0_inf": 13.498667183158204,
+        "cmax": 0.874924590198378,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0784633677492792,
+        "half_life_h": 8.83402281144519
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 7.94537796248363,
+        "auc0_inf": 7.945377982533759,
+        "cmax": 1.42636991216997,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1754969442583132,
+        "half_life_h": 3.9496253538164456
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 129,
+        "auc0_last": 5.53320470569778,
+        "auc0_inf": 5.533204706396474,
+        "cmax": 1.15645809366935,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.6329198268985365,
+        "half_life_h": 0.424483290080729
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 10.639659734876586,
+        "auc0_inf": 10.640117068635757,
+        "cmax": 1.10572296969909,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14281043576855978,
+        "half_life_h": 4.853617152203551
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 7.918221547118059,
+        "auc0_inf": 7.91828029078026,
+        "cmax": 1.02605132411577,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16731379056331974,
+        "half_life_h": 4.1427976631587
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 6.4859889869792635,
+        "auc0_inf": 6.485990082382476,
+        "cmax": 0.907210371847397,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.21355026762184792,
+        "half_life_h": 3.2458267942204664
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 8.883208318671329,
+        "auc0_inf": 8.886863407724114,
+        "cmax": 0.825432167867924,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10990419937714879,
+        "half_life_h": 6.306830717007744
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 10.03644427111724,
+        "auc0_inf": 10.036658482401872,
+        "cmax": 1.20162875994724,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1520661086677304,
+        "half_life_h": 4.558196343897346
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 7.864759171349056,
+        "auc0_inf": 7.8647866556843375,
+        "cmax": 1.03251395392944,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17722460417546593,
+        "half_life_h": 3.9111227461040143
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 88,
+        "auc0_last": 3.2534242364065444,
+        "auc0_inf": 3.253424236543975,
+        "cmax": 0.837547890639581,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.0901065326394637,
+        "half_life_h": 0.3316324645350079
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 7.993857932111581,
+        "auc0_inf": 7.993943035973921,
+        "cmax": 0.929623694235986,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1624592547554613,
+        "half_life_h": 4.266590916001011
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 7.06597407975904,
+        "auc0_inf": 7.065974996209721,
+        "cmax": 1.15297806470542,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.22616174465075467,
+        "half_life_h": 3.0648294725101395
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 9.11233213901397,
+        "auc0_inf": 9.112350841433026,
+        "cmax": 1.2217869893119,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.18672338541550815,
+        "half_life_h": 3.712160525675519
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 9.720763939001339,
+        "auc0_inf": 9.737171242972993,
+        "cmax": 0.71157414673636,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09047668415616883,
+        "half_life_h": 7.661058614432937
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 114,
+        "auc0_last": 4.038894232286408,
+        "auc0_inf": 4.0388942323562365,
+        "cmax": 0.9577978324395,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.481176932536993,
+        "half_life_h": 0.27936225404578674
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 7.3402107807793655,
+        "auc0_inf": 7.340210925035188,
+        "cmax": 1.44456179298377,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.21416594448906068,
+        "half_life_h": 3.2364958033528546
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 8.396875564280323,
+        "auc0_inf": 8.396902971290844,
+        "cmax": 1.10977889410215,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.18023000905952635,
+        "half_life_h": 3.8459032664810704
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 6.70825671191659,
+        "auc0_inf": 6.708257239205053,
+        "cmax": 1.10592409945633,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.24221031384686142,
+        "half_life_h": 2.8617574931106806
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 5.145189041635944,
+        "auc0_inf": 5.145190131431126,
+        "cmax": 0.724337749193103,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.20864908241409807,
+        "half_life_h": 3.3220715497050777
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 8.103764851774182,
+        "auc0_inf": 8.103935668112799,
+        "cmax": 0.984439483769694,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.15185347991365994,
+        "half_life_h": 4.564578835822869
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 8.274005331105798,
+        "auc0_inf": 8.274074056931674,
+        "cmax": 1.05962503122864,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16510474890075955,
+        "half_life_h": 4.198226793443593
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 8.424433688558743,
+        "auc0_inf": 8.424435885905044,
+        "cmax": 1.15539484378324,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2056047459448731,
+        "half_life_h": 3.3712606067264246
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 108,
+        "auc0_last": 5.126090287322883,
+        "auc0_inf": 5.126090288090158,
+        "cmax": 1.12514176228173,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.3342950609180342,
+        "half_life_h": 0.5194856826368223
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 7.7256632976089765,
+        "auc0_inf": 7.725799373955762,
+        "cmax": 0.934756328216844,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.15416927730599994,
+        "half_life_h": 4.496013684906659
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 12.049323682577516,
+        "auc0_inf": 12.049416124564598,
+        "cmax": 1.35580074414845,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.168043659069129,
+        "half_life_h": 4.12480413958852
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 135,
+        "auc0_last": 4.9489550943433605,
+        "auc0_inf": 4.948955094580494,
+        "cmax": 0.946141377869978,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.5410301690721546,
+        "half_life_h": 0.44979468570513786
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 6.49317383412111,
+        "auc0_inf": 6.493177402017957,
+        "cmax": 1.00103809359633,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.20210004005923388,
+        "half_life_h": 3.4297231230473257
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 8.973137982000805,
+        "auc0_inf": 8.973332435045293,
+        "cmax": 0.976202591447115,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15271329228741948,
+        "half_life_h": 4.538879164856082
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 9.803705082181883,
+        "auc0_inf": 9.804046528833117,
+        "cmax": 1.02400122891099,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.14584563357627012,
+        "half_life_h": 4.7526083816384075
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 9.040050765583446,
+        "auc0_inf": 9.040206431832381,
+        "cmax": 1.02281440551876,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15529479947946356,
+        "half_life_h": 4.463428156534039
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 7.646831980364347,
+        "auc0_inf": 7.646834549425812,
+        "cmax": 1.27446801548659,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.20460151682798156,
+        "half_life_h": 3.387791015951792
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 6.849859497964711,
+        "auc0_inf": 6.849859506556299,
+        "cmax": 1.17084434410984,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.33561884826971067,
+        "half_life_h": 2.065280850981638
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 143,
+        "auc0_last": 6.049178953316107,
+        "auc0_inf": 6.04917895334295,
+        "cmax": 1.02590573093696,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 1.3572409655271542,
+        "half_life_h": 0.5107031088549011
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 5.699250405551362,
+        "auc0_inf": 5.699253785478976,
+        "cmax": 1.25916072846887,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.008999064660716982,
+        "half_life_h": 77.02435827422093
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 9.38412878688924,
+        "auc0_inf": 9.384153811693396,
+        "cmax": 1.19912085987907,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1789428114884366,
+        "half_life_h": 3.873568179656867
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 13.256955731457339,
+        "auc0_inf": 13.277498243639563,
+        "cmax": 0.930922493141284,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.09219119206746829,
+        "half_life_h": 7.518583554627207
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 7.612470711146241,
+        "auc0_inf": 7.612602562241646,
+        "cmax": 0.872132686286378,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15558800222752822,
+        "half_life_h": 4.455016907706696
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 11.404420988480991,
+        "auc0_inf": 11.404423570114092,
+        "cmax": 1.3846961379103,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.20753567034105025,
+        "half_life_h": 3.3398941946744554
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 16.01398473597227,
+        "auc0_inf": 16.048098336887687,
+        "cmax": 1.02750741199704,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.08819853452730708,
+        "half_life_h": 7.8589421499440055
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 10.503671622156263,
+        "auc0_inf": 10.503745334585824,
+        "cmax": 1.06973315986474,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.17096327824525126,
+        "half_life_h": 4.054362946676816
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 9.247575051054985,
+        "auc0_inf": 9.24765462962965,
+        "cmax": 1.06633052850011,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.16565285862836276,
+        "half_life_h": 4.184335762747085
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 5.729863858165352,
+        "auc0_inf": 5.7298673448265145,
+        "cmax": 0.844988996766102,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.20452721619879632,
+        "half_life_h": 3.3890217323753147
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 12.233300303868443,
+        "auc0_inf": 12.233385776639652,
+        "cmax": 1.39506002980452,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.16877390789295532,
+        "half_life_h": 4.10695698887042
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 5.0319045450380795,
+        "auc0_inf": 5.031904970208777,
+        "cmax": 0.931691085378225,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2261729063691984,
+        "half_life_h": 3.0646782220168802
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 93,
+        "auc0_last": 4.181249013690548,
+        "auc0_inf": 4.1812490137982605,
+        "cmax": 0.926839194906688,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.2958241591121045,
+        "half_life_h": 0.30191649382591024
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 9.721754290067906,
+        "auc0_inf": 9.721789477793802,
+        "cmax": 1.15739599882554,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1834074834167705,
+        "half_life_h": 3.77927425668262
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 9.488339160561443,
+        "auc0_inf": 9.489644308310316,
+        "cmax": 0.951012917561171,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.125564463213637,
+        "half_life_h": 5.520249621747004
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 7.145048544233117,
+        "auc0_inf": 7.145051597063274,
+        "cmax": 0.984181538581354,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2141617767330004,
+        "half_life_h": 3.2365587880983315
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 7.366491717579457,
+        "auc0_inf": 7.3665052212753235,
+        "cmax": 1.0459866556091,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1917325671425374,
+        "half_life_h": 3.615177071324807
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 9.717064259070021,
+        "auc0_inf": 9.717130624012148,
+        "cmax": 1.29951415328967,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16600129811846998,
+        "half_life_h": 4.175552772275719
+      }
+    }
+  },
+  "raw_sha256": "becbe96ec964d7695f4dbc54c1daec4827bb12df3bba77958791afd4d137fcb3",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

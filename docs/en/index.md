@@ -35,6 +35,7 @@ lang_pair: /
 <section class="frame resources">
   <h2>Features and evidence</h2>
   <div class="link-list">
+    <a href="{{ '/samples/' | relative_url }}">Explore simulated concentrations and sampling data for 37 drugs (50 subjects each, Japanese viewer) <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/process-flow/' | relative_url }}">View the workflow diagrams <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/features/' | relative_url }}">Compare features and choose an entry point <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/dose-sources/' | relative_url }}">Dose, route and source for each drug <span aria-hidden="true">→</span></a>

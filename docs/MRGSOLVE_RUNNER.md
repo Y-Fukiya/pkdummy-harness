@@ -111,7 +111,7 @@ runnerをサブプロセスで呼び出してから同じDM/EX/PC、トラフ、
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
+  harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 この経路では、mrgsolveの `EVID=1` 行を `raw/dosing_events.csv` に抽出し、EXとPopPKの

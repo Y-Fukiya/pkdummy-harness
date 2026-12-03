@@ -1,0 +1,1123 @@
+{
+  "slug": "cimetidine",
+  "name": "Cimetidine",
+  "pk": {
+    "id": "osp::cimetidine",
+    "name": "Cimetidine",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=496e258d-a5fd-42da-9a86-73afc8be359b"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/7363531/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "2 hours",
+      "clearance": "500 mL/min",
+      "volume_of_distribution": "0.8 L/kg",
+      "bioavailability": "about 60% in the selected ulcer-patient IV/oral study; 60-70% retained as broader context",
+      "elimination_route": "腎排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 2.0,
+      "half_life_h_range": [
+        2.0,
+        2.0
+      ],
+      "clearance": {
+        "value": 29.7,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 0.8,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 0.6,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "Systemic basis and parsed clearance reviewed against PubMed source_2: the IV/oral bioavailability study reports plasma clearance of 495 mL/min and Vss about 0.8 L/kg. pk_raw retains the original 500 mL/min summary text, while pk_parsed and derived use the exact source value 495 mL/min = 29.7 L/h."
+    },
+    "derived": {
+      "ke_1_per_h": 0.5303571428571429,
+      "CL_abs_L_per_h_at_70kg": 29.7,
+      "V_abs_L_at_70kg": 56.0,
+      "CL_apparent_L_per_h_at_70kg": 49.5,
+      "V_apparent_L_at_70kg": 93.33333333333333,
+      "CL_systemic_L_per_h_at_70kg": 29.7,
+      "V_systemic_L_at_70kg": 56.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_2",
+        "source_field": "plasma_clearance",
+        "value_basis": "literature_reported",
+        "raw_value": 495,
+        "raw_unit": "mL/min",
+        "normalized_value": 29.7,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "495 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports plasma clearance of 495 mL/min after the IV/oral bioavailability study. The canonical parsed value corrects the legacy rounded 500 mL/min summary to the source value and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "the plasma clearance value of 495 ml/min",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "495 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_2",
+        "source_field": "apparent_volume_of_distribution_at_steady_state",
+        "value_basis": "literature_reported",
+        "raw_value": 0.8,
+        "raw_unit": "L/kg",
+        "normalized_value": 56.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs",
+          "assumptions": {
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports an apparent volume of distribution at steady state of about 0.8 L/kg after an IV/oral bioavailability study. The value is scaled to the repository's explicit 70 kg fixture reference and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "The volume of distribution at steady-state was about 80% of body weight",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_2",
+        "source_field": "absolute_oral_bioavailability",
+        "value_basis": "literature_reported",
+        "raw_value": 60,
+        "raw_unit": "percent",
+        "normalized_value": 0.6,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "60 percent / 100",
+          "assumptions": {
+            "population_context": "gastric_and_duodenal_ulcer_patients",
+            "dose_context": "200 mg IV and oral"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports about 60% absolute bioavailability in 6 gastric and 6 duodenal ulcer patients aged 28 to 64 years after 200 mg IV and oral dosing. The selected F follows this primary-study context; the broader 60-70% summary is not treated as a single observed value.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "Bioavailability was not complete, but was about 60%",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "60 percent / 100"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "terminal_half_life",
+        "value_basis": "label_reported",
+        "raw_value": 2.0,
+        "raw_unit": "h",
+        "normalized_value": 2.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.half_life_h",
+          "assumptions": {}
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports cimetidine half-life as approximately 2 h. Canonical t_half_h remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Pharmacokinetics section",
+        "exact_quote": "The half-life of cimetidine is approximately 2 hours.",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.half_life_h"
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_cimetidine",
+      "title": "Cimetidine (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 200
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://pubmed.ncbi.nlm.nih.gov/7363531/",
+        "source_locator": "Abstract, first sentence (PMID 7363531)",
+        "source_context": "Six gastric-ulcer and six duodenal-ulcer patients received 200 mg IV and orally.",
+        "selection_reason": "Use the study oral dose.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics and bioavailability of cimetidine in gastric and duodenal ulcer patients",
+        "source_quote": "200 mg given intravenously and orally",
+        "source_population": "Six gastric ulcer patients and six duodenal ulcer patients, aged 28–64 years.",
+        "context_ja": "ヒトPK原著。胃・十二指腸潰瘍患者で静注と経口各200 mgを比較した試験の経口投与量を採用。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 29.7,
+        "V": 56.0,
+        "KA": 1.2,
+        "F1": 0.6,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=496e258d-a5fd-42da-9a86-73afc8be359b",
+        "https://pubmed.ncbi.nlm.nih.gov/7363531/"
+      ],
+      "pk_summary_raw": {
+        "half_life": "2 hours",
+        "clearance": "500 mL/min (legacy summary; canonical parsed value follows source_2 at 495 mL/min)",
+        "volume": "0.8 L/kg",
+        "bioavailability": "60-70%",
+        "elimination": "腎排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "95f19efd5afad040397389cbf54313d3bdb2ce726075860eebb7edfbde3a4186",
+      "text": "id: osp::cimetidine\nname: Cimetidine\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=496e258d-a5fd-42da-9a86-73afc8be359b\n- id: source_2\n  url: https://pubmed.ncbi.nlm.nih.gov/7363531/\npk_raw:\n  half_life: 2 hours\n  clearance: 500 mL/min\n  volume_of_distribution: 0.8 L/kg\n  bioavailability: about 60% in the selected ulcer-patient IV/oral study; 60-70% retained\n    as broader context\n  elimination_route: 腎排泄\npk_parsed:\n  half_life_h: 2.0\n  half_life_h_range:\n  - 2.0\n  - 2.0\n  clearance:\n    value: 29.7\n    unit: L/h\n  volume:\n    value: 0.8\n    unit: L/kg\n  bioavailability_frac: 0.6\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: 'Systemic basis and parsed clearance reviewed against PubMed\n    source_2: the IV/oral bioavailability study reports plasma clearance of 495 mL/min\n    and Vss about 0.8 L/kg. pk_raw retains the original 500 mL/min summary text, while\n    pk_parsed and derived use the exact source value 495 mL/min = 29.7 L/h.'\nderived:\n  ke_1_per_h: 0.5303571428571429\n  CL_abs_L_per_h_at_70kg: 29.7\n  V_abs_L_at_70kg: 56.0\n  CL_apparent_L_per_h_at_70kg: 49.5\n  V_apparent_L_at_70kg: 93.33333333333333\n  CL_systemic_L_per_h_at_70kg: 29.7\n  V_systemic_L_at_70kg: 56.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_2\n    source_field: plasma_clearance\n    value_basis: literature_reported\n    raw_value: 495\n    raw_unit: mL/min\n    normalized_value: 29.7\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 495 mL/min * 60 min/h / 1000 mL/L\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports plasma clearance of 495 mL/min after the\n      IV/oral bioavailability study. The canonical parsed value corrects the legacy\n      rounded 500 mL/min summary to the source value and is not recalibrated to force\n      agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract\n    exact_quote: the plasma clearance value of 495 ml/min\n    selection:\n      rule: recorded_point_value\n      rationale: 495 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_2\n    source_field: apparent_volume_of_distribution_at_steady_state\n    value_basis: literature_reported\n    raw_value: 0.8\n    raw_unit: L/kg\n    normalized_value: 56.0\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs\n      assumptions:\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports an apparent volume of distribution at steady\n      state of about 0.8 L/kg after an IV/oral bioavailability study. The value is\n      scaled to the repository's explicit 70 kg fixture reference and is not recalibrated\n      to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract\n    exact_quote: The volume of distribution at steady-state was about 80% of body\n      weight\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs\n  bioavailability_frac:\n    source_id: source_2\n    source_field: absolute_oral_bioavailability\n    value_basis: literature_reported\n    raw_value: 60\n    raw_unit: percent\n    normalized_value: 0.6\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 60 percent / 100\n      assumptions:\n        population_context: gastric_and_duodenal_ulcer_patients\n        dose_context: 200 mg IV and oral\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports about 60% absolute bioavailability in 6\n      gastric and 6 duodenal ulcer patients aged 28 to 64 years after 200 mg IV and\n      oral dosing. The selected F follows this primary-study context; the broader\n      60-70% summary is not treated as a single observed value.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: Bioavailability was not complete, but was about 60%\n    selection:\n      rule: recorded_point_value\n      rationale: 60 percent / 100\n  t_half_h:\n    source_id: source_1\n    source_field: terminal_half_life\n    value_basis: label_reported\n    raw_value: 2.0\n    raw_unit: h\n    normalized_value: 2.0\n    normalized_unit: h\n    conversion:\n      method: direct\n      formula: pk_parsed.half_life_h\n      assumptions: {}\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports cimetidine half-life as approximately\n      2 h. Canonical t_half_h remains a check target only. CL and V are not jointly\n      calibrated to match terminal half-life in this deterministic one-compartment\n      fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Pharmacokinetics section\n    exact_quote: The half-life of cimetidine is approximately 2 hours.\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.half_life_h\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "d3acfc9e6d13735459b7ca9fa4f384835f1cd6682fe8c7a7a89891c87d9d9c9a",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: cimetidine_dose200mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 200\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 4040.4040404040406\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    bioavailability_frac: 0.6\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 2.0\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as F*Dose/CL_systemic for this systemic-basis oral fixture; it is not an independent literature AUC.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- The consistency target uses the selected oral bioavailability and systemic clearance,\n  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h\n  beyond the library warning threshold. t_half WARN/FAILED in demo validation may\n  be expected and this drug can be used as a stress-test fixture.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: t_half is retained as a check target only. CL/V are used for one-compartment\n    fixture generation and are not jointly calibrated to match literature terminal\n    half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "eeb03a6478bb78aa60c033d734ad762d72462147d01ae3a82669ec45542a6720",
+      "text": "version: 0.1\nstudy:\n  id: OSP_cimetidine\n  title: Cimetidine (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 200\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 200\n    source_unit: mg\n    source_url: https://pubmed.ncbi.nlm.nih.gov/7363531/\n    source_locator: Abstract, first sentence (PMID 7363531)\n    source_context: Six gastric-ulcer and six duodenal-ulcer patients received 200 mg IV and orally.\n    selection_reason: Use the study oral dose.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Pharmacokinetics and bioavailability of cimetidine in gastric and duodenal ulcer patients\n    source_quote: 200 mg given intravenously and orally\n    source_population: Six gastric ulcer patients and six duodenal ulcer patients, aged 28–64 years.\n    context_ja: ヒトPK原著。胃・十二指腸潰瘍患者で静注と経口各200 mgを比較した試験の経口投与量を採用。\n    evidence_kind: human_PK_study\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 29.7\n    V: 56.0\n    KA: 1.2\n    F1: 0.6\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch\n    for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=496e258d-a5fd-42da-9a86-73afc8be359b\n  - https://pubmed.ncbi.nlm.nih.gov/7363531/\n  pk_summary_raw:\n    half_life: 2 hours\n    clearance: 500 mL/min (legacy summary; canonical parsed value follows source_2 at 495 mL/min)\n    volume: 0.8 L/kg\n    bioavailability: 60-70%\n    elimination: 腎排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 2.0,
+        "implied_h": 1.306944178833567,
+        "ratio": 0.6534720894167835,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/cimetidine/spec_pk1_oral.yml",
+        "pk_path": "drugs/cimetidine/pk.yml",
+        "targets_path": "drugs/cimetidine/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://pubmed.ncbi.nlm.nih.gov/7363531/",
+        "source_locator": "Abstract, first sentence (PMID 7363531)",
+        "source_context": "Six gastric-ulcer and six duodenal-ulcer patients received 200 mg IV and orally.",
+        "selection_reason": "Use the study oral dose.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics and bioavailability of cimetidine in gastric and duodenal ulcer patients",
+        "source_quote": "200 mg given intravenously and orally",
+        "source_population": "Six gastric ulcer patients and six duodenal ulcer patients, aged 28–64 years.",
+        "context_ja": "ヒトPK原著。胃・十二指腸潰瘍患者で静注と経口各200 mgを比較した試験の経口投与量を採用。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:30+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 29.7,
+        "V": 56.0,
+        "KA": 1.2,
+        "F1": 0.6,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "FAILED",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 4157.185161296609,
+      "auc0_inf_geomean": 3952.54144654286,
+      "auc0_inf_median": 4027.3361514859357,
+      "cmax_mean": 1086.044121688436,
+      "cmax_geomean": 1070.8292754986312,
+      "cmax_median": 1078.674325502285,
+      "tmax_h_mean": 1.77,
+      "tmax_h_median": 1.5,
+      "half_life_h_mean": 5.959320074317415,
+      "half_life_h_median": 0.4346947006749971,
+      "half_life_h_geomean": 0.7795599116496972,
+      "half_life_h_harmonic": 0.43462887343180406,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.6)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 3952.54144654286,
+        "expected": 4040.4040404040406,
+        "rel_error": 0.02174599198064225,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 5.959320074317415,
+        "expected": 2.0,
+        "rel_error": 1.9796600371587076,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 5.959320074317415,
+        "expected": 2.0,
+        "rel_error": 1.9796600371587076,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 5.959320074317415,
+        "expected": 1.306944178833567,
+        "rel_error": 3.5597357338061992,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 3952.54144654286,
+        "expected": 4040.4040404040406,
+        "rel_error": 0.02174599198064225,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [
+      "targets.t_half: observed=5.95932 h, expected=2 h, rel_error=1.98",
+      "pk_parsed.half_life_h: observed=5.95932 h, expected=2 h, rel_error=1.98",
+      "derived.ke_1_per_h implied half-life: observed=5.95932 h, expected=1.30694 h, rel_error=3.56"
+    ],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 6862.953791541758,
+        "auc0_inf": 6862.956298004612,
+        "cmax": 992.136107135942,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.21008089485878223,
+        "half_life_h": 3.2994298745056443
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 81,
+        "auc0_last": 4001.9139135641967,
+        "auc0_inf": 4001.913913564679,
+        "cmax": 1425.07789135083,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.211930595207292,
+        "half_life_h": 0.31336750893623166
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 69,
+        "auc0_last": 2768.97763690536,
+        "auc0_inf": 2768.9776369054457,
+        "cmax": 1169.4019598992,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 4.295066081971761,
+        "half_life_h": 0.16138219234143614
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 5399.15821871711,
+        "auc0_inf": 5399.158218717421,
+        "cmax": 1161.73599262216,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.1332993972517684,
+        "half_life_h": 0.324917909531543
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 113,
+        "auc0_last": 4000.342626313307,
+        "auc0_inf": 4000.342626313484,
+        "cmax": 1113.88115416533,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 3.83497190175013,
+        "half_life_h": 0.18074374423541936
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 97,
+        "auc0_last": 3285.9431750309773,
+        "auc0_inf": 3285.9431750311733,
+        "cmax": 866.911616511907,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.47937448524722,
+        "half_life_h": 0.2795653438737517
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 4499.508126402821,
+        "auc0_inf": 4499.508130373733,
+        "cmax": 950.297334101373,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2912046708559384,
+        "half_life_h": 2.380274940379825
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 5074.89716003392,
+        "auc0_inf": 5074.897160501763,
+        "cmax": 1316.22661815748,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.13267412305193105,
+        "half_life_h": 5.224433858052598
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 115,
+        "auc0_last": 3977.3161164728926,
+        "auc0_inf": 3977.31611647433,
+        "cmax": 1084.15905473005,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.4593893047554118,
+        "half_life_h": 0.4749570099639137
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 56,
+        "auc0_last": 1628.8741335642778,
+        "auc0_inf": 1628.8741335648065,
+        "cmax": 722.375591969626,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.049332449394818,
+        "half_life_h": 0.3382307154530425
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 121,
+        "auc0_last": 4052.7583894066534,
+        "auc0_inf": 4052.758389407192,
+        "cmax": 959.368845158074,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.3082464727435337,
+        "half_life_h": 0.30029166674565955
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 94,
+        "auc0_last": 3559.5822112749643,
+        "auc0_inf": 3559.582211275304,
+        "cmax": 1205.79276920138,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.313014773581216,
+        "half_life_h": 0.29967261276362406
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 4608.463861939527,
+        "auc0_inf": 4608.463862844396,
+        "cmax": 1268.2111537052,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.005077756482474882,
+        "half_life_h": 136.5065817851327
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 4948.320648077202,
+        "auc0_inf": 4948.320837146142,
+        "cmax": 793.791268798743,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.24132782166384636,
+        "half_life_h": 2.872222422516428
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 57,
+        "auc0_last": 2021.3014770218967,
+        "auc0_inf": 2021.3014770232107,
+        "cmax": 901.189023924526,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.5912378829059755,
+        "half_life_h": 0.4356024878531016
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 143,
+        "auc0_last": 3670.2254478929444,
+        "auc0_inf": 3670.225447897536,
+        "cmax": 1495.04656568899,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.009268935778191434,
+        "half_life_h": 74.78174378884228
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 117,
+        "auc0_last": 4245.815395355892,
+        "auc0_inf": 4245.815395356425,
+        "cmax": 1166.96270716852,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.7867883556065465,
+        "half_life_h": 0.38792908985834995
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 80,
+        "auc0_last": 3380.5579929393957,
+        "auc0_inf": 3380.5579929553865,
+        "cmax": 1142.83633337414,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.898986381638517,
+        "half_life_h": 0.3650090317982543
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 98,
+        "auc0_last": 2605.907753271442,
+        "auc0_inf": 2605.9077532715737,
+        "cmax": 697.45853667439,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.552071872014846,
+        "half_life_h": 0.2716017476469852
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 4094.833169740821,
+        "auc0_inf": 4094.833169786253,
+        "cmax": 1090.51866884847,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.11404115209718668,
+        "half_life_h": 6.078044353403588
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 121,
+        "auc0_last": 4181.260659474399,
+        "auc0_inf": 4181.260659474519,
+        "cmax": 1147.77595548122,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.5957249282560753,
+        "half_life_h": 0.4343776100041673
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 99,
+        "auc0_last": 4268.6005473108125,
+        "auc0_inf": 4268.600547312344,
+        "cmax": 1112.0323217331,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4335078437726558,
+        "half_life_h": 0.4835321854505831
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 61,
+        "auc0_last": 2577.346470902544,
+        "auc0_inf": 2577.3464709029236,
+        "cmax": 1017.21055202397,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.3624692186240175,
+        "half_life_h": 0.29339945472968226
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 3906.6794533244392,
+        "auc0_inf": 3906.6794533280167,
+        "cmax": 1018.17156705531,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.23532719722743067,
+        "half_life_h": 2.9454614202116938
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 126,
+        "auc0_last": 6115.758453010951,
+        "auc0_inf": 6115.758453011291,
+        "cmax": 1346.05614405147,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.2062860565039664,
+        "half_life_h": 0.31416922502709893
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 72,
+        "auc0_last": 2492.8039608852505,
+        "auc0_inf": 2492.8039608868503,
+        "cmax": 907.027530325236,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.3167259302169043,
+        "half_life_h": 0.5264172024361692
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 90,
+        "auc0_last": 3271.3587918361322,
+        "auc0_inf": 3271.358791837134,
+        "cmax": 1071.42184015291,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 3.255858614835912,
+        "half_life_h": 0.212892285126109
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 120,
+        "auc0_last": 4552.5317478643865,
+        "auc0_inf": 4552.531747867147,
+        "cmax": 1012.36045045352,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.467332946865863,
+        "half_life_h": 0.2809297308011947
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 142,
+        "auc0_last": 4975.892503474699,
+        "auc0_inf": 4975.892503475008,
+        "cmax": 1062.2527748544,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.052436407026221,
+        "half_life_h": 0.3377191995752246
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 131,
+        "auc0_last": 4583.570657994779,
+        "auc0_inf": 4583.570658054351,
+        "cmax": 1065.83621433319,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.15731083478917185,
+        "half_life_h": 4.406226573579003
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 87,
+        "auc0_last": 3834.6284888558307,
+        "auc0_inf": 3834.628488860597,
+        "cmax": 1382.42969972861,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.430545099319687,
+        "half_life_h": 0.2851817811378847
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 79,
+        "auc0_last": 3458.933013669501,
+        "auc0_inf": 3458.9330136706667,
+        "cmax": 1116.06329149147,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.513036093734673,
+        "half_life_h": 0.45811675176170386
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 79,
+        "auc0_last": 3054.963713339521,
+        "auc0_inf": 3054.963713341772,
+        "cmax": 978.654512705065,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.2160326069387182,
+        "half_life_h": 0.5700070677421205
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 70,
+        "auc0_last": 2844.536527620242,
+        "auc0_inf": 2844.536527620448,
+        "cmax": 1252.27601340356,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.7288328990837627,
+        "half_life_h": 0.2540086572514856
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 114,
+        "auc0_last": 4753.546219241818,
+        "auc0_inf": 4753.546219243919,
+        "cmax": 1213.75696511107,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.2639118167583554,
+        "half_life_h": 0.5484141942257563
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 6754.3322102107195,
+        "auc0_inf": 6754.332419036119,
+        "cmax": 1000.32624995354,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.24676252210099925,
+        "half_life_h": 2.808964565033267
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 131,
+        "auc0_last": 3858.2549060236565,
+        "auc0_inf": 3858.25490602369,
+        "cmax": 914.144853107056,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 3.5145242864816844,
+        "half_life_h": 0.19722361379776954
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 106,
+        "auc0_last": 5791.369470700569,
+        "auc0_inf": 5791.3694707043915,
+        "cmax": 1235.68647783467,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.2030587210280252,
+        "half_life_h": 0.5761540716546607
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 8169.694592607829,
+        "auc0_inf": 8169.695200822901,
+        "cmax": 1073.18959627452,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.23619340139597433,
+        "half_life_h": 2.934659378556878
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 128,
+        "auc0_last": 5339.584476362804,
+        "auc0_inf": 5339.584476362916,
+        "cmax": 998.312363537354,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 2.833745225213878,
+        "half_life_h": 0.24460462231837715
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 128,
+        "auc0_last": 4690.362581358047,
+        "auc0_inf": 4690.362581358251,
+        "cmax": 1087.88400861466,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.2323325360280535,
+        "half_life_h": 0.3105035514974166
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 102,
+        "auc0_last": 2892.9755719286054,
+        "auc0_inf": 2892.975571929656,
+        "cmax": 881.201054104029,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.593398602864319,
+        "half_life_h": 0.4350117913458269
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 126,
+        "auc0_last": 6207.803130854467,
+        "auc0_inf": 6207.803130854636,
+        "cmax": 1393.81223165966,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.5280353764833663,
+        "half_life_h": 0.2741841300987451
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 97,
+        "auc0_last": 2513.2106361727333,
+        "auc0_inf": 2513.2106361727438,
+        "cmax": 981.118067497372,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.7474434662742055,
+        "half_life_h": 0.3966635796452015
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 73,
+        "auc0_last": 2105.1957299767505,
+        "auc0_inf": 2105.195729978144,
+        "cmax": 772.596578896615,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.6939476894210443,
+        "half_life_h": 0.4091904283046948
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 120,
+        "auc0_last": 4931.159416094773,
+        "auc0_inf": 4931.159416095719,
+        "cmax": 1157.23667904102,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.404291565671084,
+        "half_life_h": 0.4935920698410686
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 4808.710180202441,
+        "auc0_inf": 4808.710180244417,
+        "cmax": 1050.15354717669,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.7845908897734297,
+        "half_life_h": 0.8834504575500601
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 103,
+        "auc0_last": 3618.432188810092,
+        "auc0_inf": 3618.432188810932,
+        "cmax": 963.888836192745,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.488499430959532,
+        "half_life_h": 0.465668421594976
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 3717.204290701257,
+        "auc0_inf": 3717.204290707293,
+        "cmax": 1123.90542948954,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.05524072751659048,
+        "half_life_h": 12.547756188615944
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 4900.9027103991075,
+        "auc0_inf": 4900.902710426767,
+        "cmax": 1442.0450849519,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.02533291807283078,
+        "half_life_h": 27.361521423121662
+      }
+    }
+  },
+  "raw_sha256": "d15d2ec608ff6cdb88fae7718694e1ddbd581d9f2204d6a4eaabcf6a25de754f",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

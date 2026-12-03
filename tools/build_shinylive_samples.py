@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Build an auditable, precomputed mrgsolve result bundle for the R viewer."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from decimal import Decimal
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_TIMES = (0, 0.5, 1, 2, 4, 8, 12, 24, 48, 72)
+PROFILE_FIELDS = ("TIME_H", "N", "IPRED_MEDIAN", "IPRED_P05", "IPRED_P95")
+SAMPLE_FIELDS = ("ID", "TIME_H", "IPRED", "DV", "CONC_UNIT", "DOSE_MG", "ROUTE", "WT", "AGE", "SEX")
+
+
+def sampling_override(spec: dict) -> list[str]:
+    """Extend a non-divisible horizon to the next grid point, without editing PK."""
+    end = float(spec["sampling"]["t_end_h"])
+    dt = float(spec["sampling"]["dt_h"])
+    if math.isclose(end / dt, round(end / dt), abs_tol=1e-8, rel_tol=0):
+        return []
+    return ["--t-end-h", str(math.ceil(end / dt) * dt)]
+
+
+def display_route(spec: dict, runner_route: str) -> str:
+    # The runner uses its oral equation for the sublingual fixture as well.
+    if spec["regimen"]["route"] in {"sl", "sublingual"}:
+        return "sublingual"
+    return runner_route
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_json(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def write_csv(path: Path, rows: list[dict], fields: tuple[str, ...]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def summarize_csv(path: Path, max_times: int = 201) -> tuple[list[dict], list[dict]]:
+    """Summarize observations only; sampled values retain their original CSV text.
+
+    Quantiles use linear interpolation (R quantile type 7). Display thinning
+    selects existing time points and retains both endpoints; it is not a new
+    simulation or an NCA integration grid.
+    """
+    if max_times < 2:
+        raise ValueError("max_times must be at least 2")
+    by_time: dict[float, list[float]] = defaultdict(list)
+    samples = []
+    with path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            if row["EVID"] != "0":
+                continue
+            time = float(row["TIME_H"])
+            value = float(row["IPRED"])
+            if not math.isfinite(time) or not math.isfinite(value):
+                raise ValueError(f"Non-finite observation in {path}")
+            by_time[time].append(value)
+            if time in SAMPLE_TIMES:
+                samples.append({key: row[key] for key in SAMPLE_FIELDS})
+    times = sorted(by_time)
+    if not times:
+        raise ValueError(f"No observations in {path}")
+    if len(times) > max_times:
+        times = [times[round(i * (len(times) - 1) / (max_times - 1))] for i in range(max_times)]
+    profiles = []
+    for time in times:
+        values = sorted(by_time[time])
+
+        def quantile(p: float) -> float:
+            position = (len(values) - 1) * p
+            low = math.floor(position)
+            high = math.ceil(position)
+            return values[low] + (position - low) * (values[high] - values[low])
+
+        profiles.append({"TIME_H": time, "N": len(values), "IPRED_MEDIAN": statistics.median(values),
+                         "IPRED_P05": quantile(0.05), "IPRED_P95": quantile(0.95)})
+    return profiles, samples
+
+
+def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, seed: int) -> None:
+    from tools.validate_simulation import validate_simulation
+
+    ledger = root / "docs/parameters/DOSE_CITATIONS.csv"
+    if not ledger.is_file():
+        raise ValueError("Select a source checkout containing docs/parameters/DOSE_CITATIONS.csv with --root.")
+    specs = sorted((root / "drugs").glob("*/spec_pk1_*.yml"))
+    with (root / "INDEX.csv").open(newline="", encoding="utf-8") as handle:
+        expected = {row["slug"] for row in csv.DictReader(handle)}
+    if {p.parent.name for p in specs} != expected or len(specs) != len(expected):
+        raise ValueError("Each catalog drug must have exactly one spec")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    runtime = subprocess.run(
+        ["Rscript", "-e", 'cat(R.version.string, as.character(packageVersion("mrgsolve")), as.character(packageVersion("yaml")), sep=" / ")'],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    # Only replace a complete bundle, so failed simulation cannot publish partial data.
+    with tempfile.TemporaryDirectory(prefix="samples-", dir=destination.parent) as temporary:
+        stage = Path(temporary) / "data"
+        stage.mkdir()
+        shutil.copyfile(root / "tools/mrgsolve_runner.R", stage / "mrgsolve_runner.R.txt")
+        shutil.copyfile(ledger, stage / "DOSE_CITATIONS.csv")
+        catalog = []
+        for index, spec_path in enumerate(specs, 1):
+            slug = spec_path.parent.name
+            print(f"[{index}/{len(specs)}] {slug}", flush=True)
+            raw = run_dir / slug / "sim_full.csv"
+            raw.parent.mkdir(parents=True, exist_ok=True)
+            spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+            override = sampling_override(spec)
+            command = ["Rscript", str(root / "tools/mrgsolve_runner.R"), "--spec", str(spec_path),
+                       "--out", str(raw), "--n-subjects", str(subjects), "--seed", str(seed), *override]
+            request = {"spec_sha256": sha256(spec_path), "runner_sha256": sha256(root / "tools/mrgsolve_runner.R"),
+                       "subjects": subjects, "seed": seed, "sampling_override": override, "runtime": runtime}
+            receipt = raw.parent / "request.json"
+            cached = json.loads(receipt.read_text()) if receipt.exists() else {}
+            if not (cached.get("request") == request and raw.exists() and cached.get("raw_sha256") == sha256(raw)
+                    and Path(f"{raw}.manifest.yml").exists()):
+                completed = subprocess.run(command, cwd=root, capture_output=True, text=True)
+                (raw.parent / "run.log").write_text(completed.stdout + completed.stderr, encoding="utf-8")
+                if completed.returncode:
+                    raise RuntimeError(f"mrgsolve failed for {slug}: {completed.stdout}{completed.stderr}")
+                write_json(receipt, {"request": request, "raw_sha256": sha256(raw)})
+            pk_path = spec_path.parent / "pk.yml"
+            targets_path = spec_path.parent / "targets.yml"
+            pk = yaml.safe_load(pk_path.read_text(encoding="utf-8"))
+            manifest = yaml.safe_load(Path(f"{raw}.manifest.yml").read_text(encoding="utf-8"))
+            validation = validate_simulation(raw, pk_path, targets_path)
+            profiles, samples = summarize_csv(raw)
+            folder = stage / slug
+            folder.mkdir()
+            write_csv(folder / "profiles.csv", profiles, PROFILE_FIELDS)
+            write_csv(folder / "samples.csv", samples, SAMPLE_FIELDS)
+            inputs = {}
+            for source in (pk_path, targets_path, spec_path):
+                text = source.read_bytes().decode("utf-8")
+                inputs[source.name] = {"sha256": sha256(source), "text": text}
+            # Remove machine-specific paths; keep numerical settings unchanged.
+            for key in ("spec", "output", "model_code"):
+                manifest.pop(key, None)
+            context = manifest.get("fixture_context", {}).get("context_source", {})
+            for key, source in (("spec_path", spec_path), ("pk_path", pk_path), ("targets_path", targets_path)):
+                if key in context:
+                    context[key] = source.relative_to(root).as_posix()
+            metadata = {"slug": slug, "name": pk["name"], "pk": pk, "spec": spec,
+                        "inputs": inputs, "run": manifest, "validation": asdict(validation),
+                        "raw_sha256": sha256(raw), "display_grid_points": len(profiles),
+                        "sampling_override": override}
+            write_json(folder / "metadata.json", metadata)
+            catalog.append({"slug": slug, "name": pk["name"], "route": display_route(spec, manifest["route"]),
+                            "subjects": manifest["counts"]["subjects"],
+                            "concentration_unit": manifest["units"]["concentration"],
+                            "validation_status": validation.status,
+                            "t_end_h": profiles[-1]["TIME_H"]})
+        write_json(stage / "catalog.json", catalog)
+        files = {p.relative_to(stage).as_posix(): sha256(p) for p in sorted(stage.rglob("*")) if p.is_file()}
+        write_json(stage / "manifest.json", {
+            "schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
+            "engine": "mrgsolve", "drug_count": len(catalog), "subjects_per_drug": subjects,
+            "seed": seed, "sample_times_h": SAMPLE_TIMES, "files": files,
+            "profile_summary": "IPRED median and 5th/95th percentiles (R type 7), all subjects; at most 201 original grid points including endpoints.",
+            "sampling_policy": "If t_end_h is not a multiple of dt_h, extend the runtime horizon to the next grid point. Record the override; never edit the source spec or PK values.",
+            "scope": "Single-dose synthetic fixtures; not clinical observations. Browser displays precomputed runs; no mrgsolve compilation in webR.",
+        })
+        check_bundle(stage, root)
+        backup = stage.parent / "previous"
+        if destination.exists():
+            destination.rename(backup)
+        try:
+            stage.rename(destination)
+        except OSError:
+            if backup.exists():
+                backup.rename(destination)
+            raise
+
+
+def check_bundle(data: Path, source_root: Path | None = None) -> None:
+    manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
+    catalog = json.loads((data / "catalog.json").read_text(encoding="utf-8"))
+    slugs = [item["slug"] for item in catalog]
+    if len(slugs) != manifest["drug_count"] or len(set(slugs)) != len(slugs):
+        raise ValueError("Catalog count or unique slug mismatch")
+    actual = {p.relative_to(data).as_posix() for p in data.rglob("*") if p.is_file()} - {"manifest.json"}
+    if actual != set(manifest["files"]):
+        raise ValueError("Bundle file inventory mismatch")
+    for name, digest in manifest["files"].items():
+        if sha256(data / name) != digest:
+            raise ValueError(f"Bundle checksum mismatch: {name}")
+    ledger = data / "DOSE_CITATIONS.csv"
+    if source_root is not None and ledger.read_bytes() != (source_root / "docs/parameters/DOSE_CITATIONS.csv").read_bytes():
+        raise ValueError("The snapshot dose ledger differs from the source checkout")
+    with ledger.open(newline="", encoding="utf-8") as handle:
+        doses = defaultdict(set)
+        for row in csv.DictReader(handle):
+            doses[row["drug"]].add(Decimal(row["dose_per_event_mg"]))
+    if set(doses) != set(slugs):
+        raise ValueError("Dose ledger and sample drug lists differ")
+    for slug in slugs:
+        metadata = json.loads((data / slug / "metadata.json").read_text(encoding="utf-8"))
+        canonical = {}
+        if source_root is not None:
+            folder = source_root / "drugs" / slug
+            specs = list(folder.glob("spec_pk1_*.yml"))
+            if len(specs) != 1:
+                raise ValueError(f"Expected one simulation spec in {folder}")
+            canonical = {p.name: p for p in (folder / "pk.yml", folder / "targets.yml", specs[0])}
+            if set(canonical) != set(metadata["inputs"]):
+                raise ValueError(f"Source input list differs from the checkout: {slug}")
+        for name, source in metadata["inputs"].items():
+            if canonical and sha256(canonical[name]) != source["sha256"]:
+                raise ValueError(f"Source input differs from the checkout: {slug}/{name}")
+            if hashlib.sha256(source["text"].encode()).hexdigest() != source["sha256"]:
+                raise ValueError(f"Source checksum mismatch: {slug}/{name}")
+        with (data / slug / "samples.csv").open(newline="", encoding="utf-8") as handle:
+            samples = list(csv.DictReader(handle))
+        if {Decimal(row["DOSE_MG"]) for row in samples} != doses[slug]:
+            raise ValueError(f"Sample dose differs from the dose ledger: {slug}")
+        ids = {row["ID"] for row in samples}
+        if len(ids) != manifest["subjects_per_drug"]:
+            raise ValueError(f"Subject count mismatch: {slug}")
+        if {row["CONC_UNIT"] for row in samples} != {metadata["run"]["units"]["concentration"]}:
+            raise ValueError(f"Concentration unit mismatch: {slug}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, help="Source checkout with the current dose ledger, R runner and PK validator")
+    parser.add_argument("--out", type=Path, default=Path("shiny/samples/data"))
+    parser.add_argument("--run-dir", type=Path, default=Path("outputs/pages_samples"))
+    parser.add_argument("--subjects", type=int, default=50)
+    parser.add_argument("--seed", type=int, default=20261028)
+    parser.add_argument("--check", action="store_true", help="Check the published snapshot without R or network")
+    args = parser.parse_args()
+    if args.check:
+        check_bundle(args.out, args.root)
+    else:
+        if args.subjects < 1:
+            parser.error("--subjects must be positive")
+        source_root = (args.root or ROOT).resolve()
+        sys.path.insert(0, str(source_root))
+        build_bundle(source_root, args.out.resolve(), args.run_dir.resolve(), args.subjects, args.seed)
+    print(f"Shinylive sample bundle: OK ({args.out})")
+
+
+if __name__ == "__main__":
+    main()

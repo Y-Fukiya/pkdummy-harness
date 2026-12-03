@@ -325,3 +325,46 @@ def test_demo_set_uses_schedule_and_thresholds(tmp_path: Path) -> None:
     stopped = tmp_path / "stopped" / "iv_demo" / "workflow"
     assert not (stopped / "analysis_inputs").exists()
     assert yaml.safe_load((stopped / "MANIFEST.yml").read_text(encoding="utf-8"))["settings"]["schedule_csv"] == str(schedule)
+
+
+def test_cli_rejects_duplicate_csv_then_preserves_fractional_visits(tmp_path: Path) -> None:
+    schedule = tmp_path / "visits.csv"
+    output = tmp_path / "fixture"
+    config = tmp_path / "config.yml"
+    write_demo_drug(tmp_path / "drugs", "iv_demo")
+    write_yaml(config, {
+        "version": "0.1", "mode": "demo_set", "drugs": ["iv_demo"],
+        "drugs_dir": str(tmp_path / "drugs"), "out_dir": str(output),
+        "simulation": {"n_subjects": 2}, "sampling": {"schedule_csv": str(schedule)},
+    })
+    visits = "NOMTIME_H,TPT,TPTNUM\n2,Visit A,2.5\n6,Visit B,2.9\n"
+
+    def cli(command: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-m", "tools.pk_fixture_cli", command, str(config)],
+            cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+
+    schedule.write_text(visits + "2,Visit A,2.5\n", encoding="utf-8")
+    for command in ("validate-config", "run"):
+        result = cli(command)
+        assert result.returncode != 0, result.stdout
+        assert "duplicate NOMTIME_H" in result.stdout
+        assert not output.exists()
+
+    schedule.write_text(visits, encoding="utf-8")
+    for command in ("validate-config", "run"):
+        result = cli(command)
+        assert result.returncode == 0, result.stdout
+    workflow = output / "iv_demo" / "workflow"
+    samples = read_csv(workflow / "raw" / "clinical_samples.csv")
+    pc = read_csv(workflow / "sdtm_like" / "PC.csv")
+    poppk = read_csv(workflow / "analysis_inputs" / "POPPK_INPUT.csv")
+    assert len(poppk) == 6
+    observations = [row for row in poppk if row["EVID"] == "0"]
+    expected = sorted((subject, timepoint) for subject in ("1", "2") for timepoint in ("2.5", "2.9"))
+    assert sorted((row["ID"], row["TPTNUM"]) for row in samples) == expected
+    assert sorted((row["ID"], row["TPTNUM"]) for row in observations) == expected
+    assert sorted((row["USUBJID"], row["PCTPTNUM"]) for row in pc) == sorted(
+        (row["USUBJID"], row["TPTNUM"]) for row in samples
+    )

@@ -58,7 +58,8 @@ def check(root: Path, base_path: str) -> list[str]:
     read = lru_cache(maxsize=None)(Page)
     english_routes = {
         page_route(root, file) for file in root.rglob("*.html")
-        if file.is_relative_to(root / "en") or read(file).lang == "en"
+        if file.relative_to(root).parts[0] not in {"samples", "shinylive"}
+        and (file.is_relative_to(root / "en") or read(file).lang == "en")
     }
     routes = core | english_routes
     errors = []

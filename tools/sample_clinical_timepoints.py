@@ -14,6 +14,7 @@ import math
 import random
 import sys
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -25,7 +26,7 @@ Method = Literal["exact", "nearest", "linear", "log-linear"]
 class SchedulePoint:
     nominal_time_h: float
     tpt: str
-    tptnum: int
+    tptnum: Decimal | int
 
 
 @dataclass(frozen=True)
@@ -115,13 +116,26 @@ def load_schedule_csv(path: Path) -> list[SchedulePoint]:
         if "NOMTIME_H" not in reader.fieldnames:
             raise ValueError("Schedule CSV must contain NOMTIME_H.")
         points: list[SchedulePoint] = []
+        times: set[float] = set()
+        numbers: set[Decimal] = set()
         for i, row in enumerate(reader, start=1):
             nominal = _to_float(row.get("NOMTIME_H"))
-            if nominal is None:
+            if nominal is None or not math.isfinite(nominal) or nominal < 0:
                 raise ValueError(f"Schedule row {i} has invalid NOMTIME_H: {row.get('NOMTIME_H')!r}")
             tpt = (row.get("TPT") or _default_tpt(nominal)).strip()
             tptnum_raw = row.get("TPTNUM")
-            tptnum = int(float(tptnum_raw)) if tptnum_raw not in (None, "") else i
+            try:
+                tptnum = Decimal(tptnum_raw) if tptnum_raw not in (None, "") else Decimal(i)
+            except InvalidOperation as exc:
+                raise ValueError(f"Schedule row {i} has invalid TPTNUM: {tptnum_raw!r}") from exc
+            if not tptnum.is_finite():
+                raise ValueError(f"Schedule row {i} has invalid TPTNUM: {tptnum_raw!r}")
+            if nominal in times:
+                raise ValueError(f"Schedule row {i} has duplicate NOMTIME_H: {nominal}")
+            if tptnum in numbers:
+                raise ValueError(f"Schedule row {i} has duplicate TPTNUM: {tptnum}")
+            times.add(nominal)
+            numbers.add(tptnum)
             points.append(SchedulePoint(nominal_time_h=nominal, tpt=tpt, tptnum=tptnum))
     if not points:
         raise ValueError(f"Schedule CSV has no rows: {path}")

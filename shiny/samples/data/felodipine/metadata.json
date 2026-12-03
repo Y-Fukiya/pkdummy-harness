@@ -1,0 +1,1294 @@
+{
+  "slug": "felodipine",
+  "name": "Felodipine",
+  "pk": {
+    "id": "osp::felodipine",
+    "name": "Felodipine",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/1782737/"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/3327676/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "24-25 hours",
+      "clearance": "1-1.5 L/min",
+      "volume_of_distribution": "10 L/kg",
+      "bioavailability": "15%",
+      "elimination_route": "肝代謝"
+    },
+    "pk_parsed": {
+      "half_life_h": 24.5,
+      "half_life_h_range": [
+        24.0,
+        25.0
+      ],
+      "clearance": {
+        "value": 90.0,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 10.0,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 0.15,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "Systemic basis reviewed against PubMed source_2: mean total clearance from blood is reported after intravenous dosing, while oral systemic availability is reported separately. The fixture uses the selected upper bound of the reported clearance range as a systemic reference and remains a one-compartment workflow fixture, not a clinical PK model."
+    },
+    "derived": {
+      "ke_1_per_h": 0.12857142857142856,
+      "CL_abs_L_per_h_at_70kg": 90.0,
+      "V_abs_L_at_70kg": 700.0,
+      "CL_apparent_L_per_h_at_70kg": 600.0,
+      "V_apparent_L_at_70kg": 4666.666666666667,
+      "CL_systemic_L_per_h_at_70kg": 90.0,
+      "V_systemic_L_at_70kg": 700.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_2",
+        "source_field": "mean_total_clearance_from_blood",
+        "value_basis": "derived_from_reported",
+        "raw_value": "1-1.5",
+        "raw_unit": "L/min",
+        "normalized_value": 90.0,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "upper bound of reported clearance range (1.5 L/min) * 60 min/h",
+          "assumptions": {
+            "range_summary": "upper_bound",
+            "clearance_matrix": "blood",
+            "plasma_conversion": "not_established"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports mean total clearance from blood of 1 to 1.5 L/min after intravenous dosing; this supports a systemic CL interpretation. Clearance is used as a deterministic fixture model parameter and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "Mean total clearance from the blood is 1 to 1.5 L/min",
+        "selection": {
+          "rule": "upper_bound",
+          "rationale": "upper bound of reported clearance range (1.5 L/min) * 60 min/h Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_2",
+        "source_field": "volume_of_distribution",
+        "value_basis": "derived_from_reported",
+        "raw_value": 10.0,
+        "raw_unit": "L/kg",
+        "normalized_value": 700.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs",
+          "assumptions": {
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports felodipine volume of distribution of about 10 L/kg. Volume is retained as the one-compartment fixture volume and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "The volume of distribution of felodipine is about 10 L/kg",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_2",
+        "source_field": "oral_systemic_bioavailability",
+        "value_basis": "literature_reported",
+        "raw_value": 15,
+        "raw_unit": "percent",
+        "normalized_value": 0.15,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "15 percent / 100",
+          "assumptions": {
+            "population_context": "clinical_pharmacokinetic_summary",
+            "route_context": "oral"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports that first-pass degradation reduces the amount reaching systemic circulation to about 15%. The fixture uses this oral systemic availability with IV-derived systemic CL/V.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "the amount reaching the systemic circulation is reduced to about 15%",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "15 percent / 100"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_2",
+        "source_field": "mean_elimination_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": "approximately 25",
+        "raw_unit": "h",
+        "normalized_value": 24.5,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "fixture midpoint of local 24-25 h range, source-confirmed as approximately 25 h",
+          "assumptions": {
+            "source_precision": "approximate",
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 reports felodipine mean elimination half-life of approximately 25 h. Canonical t_half_h retains the fixture midpoint of the local 24-25 h range and remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "The mean elimination half-life of felodipine is approximately 25h.",
+        "selection": {
+          "rule": "legacy_fixture_value",
+          "rationale": "fixture midpoint of local 24-25 h range, source-confirmed as approximately 25 h Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set. The source reports approximately 25 h, not an exact 24.5 h; 24-25 h is the older local summary."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "clinical_hold",
+      "reasons": [
+        "The source reports blood clearance, but this fixture projects plasma concentrations without a verified blood-to-plasma conversion."
+      ]
+    },
+    "fixture_limitations": [
+      {
+        "code": "blood_plasma_matrix_unresolved",
+        "statement": "The source review reports total blood clearance 1-1.5 L/min, whereas the fixture is interpreted as plasma concentration. The retained 90 L/h is the upper blood-clearance bound, not a verified plasma clearance. No blood/plasma ratio has been established for conversion.",
+        "source_id": "source_2",
+        "source_locator": "Abstract, total clearance from blood and three-phase plasma decline",
+        "checked_date": "2026-10-28"
+      }
+    ]
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_felodipine",
+      "title": "Felodipine (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 5
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 5,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2e4298cf-02e9-49c7-9803-887161e1989a",
+        "source_locator": "Dosage and Administration, first paragraph",
+        "source_context": "Adults start extended-release tablets at 5 mg once daily, without food or with a light meal.",
+        "selection_reason": "Use one 5 mg administration. The existing first-order absorption remains an approximation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "FELODIPINE tablet, film coated, extended release",
+        "source_quote": "The recommended starting dose is 5 mg once a day.",
+        "source_population": "Adults starting extended-release felodipine for hypertension.",
+        "context_ja": "米国添付文書による成人高血圧に対する徐放錠の一般的な開始量は1回5 mg、1日1回。空腹時または軽食とともに毎回同じ条件で服用する。単純モデルは徐放特性を検証していない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 147.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 90.0,
+        "V": 700.0,
+        "KA": 1.2,
+        "F1": 0.15,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://pubmed.ncbi.nlm.nih.gov/1782737/",
+        "https://pubmed.ncbi.nlm.nih.gov/3327676/"
+      ],
+      "pk_summary_raw": {
+        "half_life": "24-25 hours",
+        "clearance": "1-1.5 L/min",
+        "volume": "10 L/kg",
+        "bioavailability": "15%",
+        "elimination": "肝代謝"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "04bc2925118983dc53a63ce7492a6f3882cada68e522cdb727ca8b2b3964baf4",
+      "text": "id: osp::felodipine\nname: Felodipine\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://pubmed.ncbi.nlm.nih.gov/1782737/\n- id: source_2\n  url: https://pubmed.ncbi.nlm.nih.gov/3327676/\npk_raw:\n  half_life: 24-25 hours\n  clearance: 1-1.5 L/min\n  volume_of_distribution: 10 L/kg\n  bioavailability: 15%\n  elimination_route: 肝代謝\npk_parsed:\n  half_life_h: 24.5\n  half_life_h_range:\n  - 24.0\n  - 25.0\n  clearance:\n    value: 90.0\n    unit: L/h\n  volume:\n    value: 10.0\n    unit: L/kg\n  bioavailability_frac: 0.15\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: 'Systemic basis reviewed against PubMed source_2: mean total\n    clearance from blood is reported after intravenous dosing, while oral systemic\n    availability is reported separately. The fixture uses the selected upper bound\n    of the reported clearance range as a systemic reference and remains a one-compartment\n    workflow fixture, not a clinical PK model.'\nderived:\n  ke_1_per_h: 0.12857142857142856\n  CL_abs_L_per_h_at_70kg: 90.0\n  V_abs_L_at_70kg: 700.0\n  CL_apparent_L_per_h_at_70kg: 600.0\n  V_apparent_L_at_70kg: 4666.666666666667\n  CL_systemic_L_per_h_at_70kg: 90.0\n  V_systemic_L_at_70kg: 700.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_2\n    source_field: mean_total_clearance_from_blood\n    value_basis: derived_from_reported\n    raw_value: 1-1.5\n    raw_unit: L/min\n    normalized_value: 90.0\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: upper bound of reported clearance range (1.5 L/min) * 60 min/h\n      assumptions:\n        range_summary: upper_bound\n        clearance_matrix: blood\n        plasma_conversion: not_established\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports mean total clearance from blood of 1 to\n      1.5 L/min after intravenous dosing; this supports a systemic CL interpretation.\n      Clearance is used as a deterministic fixture model parameter and is not recalibrated\n      to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract\n    exact_quote: Mean total clearance from the blood is 1 to 1.5 L/min\n    selection:\n      rule: upper_bound\n      rationale: upper bound of reported clearance range (1.5 L/min) * 60 min/h Retained\n        as an explicit legacy fixture choice, not a jointly fitted or clinically qualified\n        parameter set.\n  V_abs_L_at_70kg:\n    source_id: source_2\n    source_field: volume_of_distribution\n    value_basis: derived_from_reported\n    raw_value: 10.0\n    raw_unit: L/kg\n    normalized_value: 700.0\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs\n      assumptions:\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports felodipine volume of distribution of about\n      10 L/kg. Volume is retained as the one-compartment fixture volume and is not\n      recalibrated to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract\n    exact_quote: The volume of distribution of felodipine is about 10 L/kg\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.volume.value * pk_parsed.weight_ref_kg_for_abs\n  bioavailability_frac:\n    source_id: source_2\n    source_field: oral_systemic_bioavailability\n    value_basis: literature_reported\n    raw_value: 15\n    raw_unit: percent\n    normalized_value: 0.15\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 15 percent / 100\n      assumptions:\n        population_context: clinical_pharmacokinetic_summary\n        route_context: oral\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports that first-pass degradation reduces the\n      amount reaching systemic circulation to about 15%. The fixture uses this oral\n      systemic availability with IV-derived systemic CL/V.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: the amount reaching the systemic circulation is reduced to about\n      15%\n    selection:\n      rule: recorded_point_value\n      rationale: 15 percent / 100\n  t_half_h:\n    source_id: source_2\n    source_field: mean_elimination_half_life\n    value_basis: derived_from_reported\n    raw_value: approximately 25\n    raw_unit: h\n    normalized_value: 24.5\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: fixture midpoint of local 24-25 h range, source-confirmed as approximately\n        25 h\n      assumptions:\n        source_precision: approximate\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 reports felodipine mean elimination half-life of\n      approximately 25 h. Canonical t_half_h retains the fixture midpoint of the local\n      24-25 h range and remains a check target only. CL and V are not jointly calibrated\n      to match terminal half-life in this deterministic one-compartment fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: The mean elimination half-life of felodipine is approximately 25h.\n    selection:\n      rule: legacy_fixture_value\n      rationale: fixture midpoint of local 24-25 h range, source-confirmed as approximately\n        25 h Retained as an explicit legacy fixture choice, not a jointly fitted or\n        clinically qualified parameter set. The source reports approximately 25 h,\n        not an exact 24.5 h; 24-25 h is the older local summary.\nsimulation_validity:\n  status: clinical_hold\n  reasons:\n  - The source reports blood clearance, but this fixture projects plasma concentrations\n    without a verified blood-to-plasma conversion.\nfixture_limitations:\n- code: blood_plasma_matrix_unresolved\n  statement: The source review reports total blood clearance 1-1.5 L/min, whereas\n    the fixture is interpreted as plasma concentration. The retained 90 L/h is the\n    upper blood-clearance bound, not a verified plasma clearance. No blood/plasma\n    ratio has been established for conversion.\n  source_id: source_2\n  source_locator: Abstract, total clearance from blood and three-phase plasma decline\n  checked_date: '2026-10-28'\n"
+    },
+    "targets.yml": {
+      "sha256": "003bb2bbbb628b474d8129d9b99cddbdbc186a9a5b90f136e5c443a3a2d761ee",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: felodipine_dose5mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 5\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 8.333333333333332\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    bioavailability_frac: 0.15\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 24.5\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 6.125\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as F*Dose/CL_systemic for this systemic-basis oral fixture; it is not an independent literature AUC.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- The consistency target uses the selected oral bioavailability and systemic clearance,\n  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h\n  beyond the library warning threshold. t_half WARN/FAILED in demo validation may\n  be expected and this drug can be used as a stress-test fixture.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: t_half is retained as a check target only. CL/V are used for one-compartment\n    fixture generation and are not jointly calibrated to match literature terminal\n    half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "13def877622ddf2b083ff234e6799e24f24ec8d150e38229e86a7fc3238f3234",
+      "text": "version: 0.1\nstudy:\n  id: OSP_felodipine\n  title: Felodipine (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 5\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 5\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2e4298cf-02e9-49c7-9803-887161e1989a\n    source_locator: Dosage and Administration, first paragraph\n    source_context: Adults start extended-release tablets at 5 mg once daily, without food or with a light\n      meal.\n    selection_reason: Use one 5 mg administration. The existing first-order absorption remains an approximation.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: FELODIPINE tablet, film coated, extended release\n    source_quote: The recommended starting dose is 5 mg once a day.\n    source_population: Adults starting extended-release felodipine for hypertension.\n    context_ja: 米国添付文書による成人高血圧に対する徐放錠の一般的な開始量は1回5 mg、1日1回。空腹時または軽食とともに毎回同じ条件で服用する。単純モデルは徐放特性を検証していない。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 147.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 90.0\n    V: 700.0\n    KA: 1.2\n    F1: 0.15\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch\n    for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://pubmed.ncbi.nlm.nih.gov/1782737/\n  - https://pubmed.ncbi.nlm.nih.gov/3327676/\n  pk_summary_raw:\n    half_life: 24-25 hours\n    clearance: 1-1.5 L/min\n    volume: 10 L/kg\n    bioavailability: 15%\n    elimination: 肝代謝\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "clinical_hold",
+        "reasons": [
+          "The source reports blood clearance, but this fixture projects plasma concentrations without a verified blood-to-plasma conversion."
+        ]
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 24.5,
+        "implied_h": 5.391144737688464,
+        "ratio": 0.22004672398728423,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/felodipine/spec_pk1_oral.yml",
+        "pk_path": "drugs/felodipine/pk.yml",
+        "targets_path": "drugs/felodipine/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 5,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2e4298cf-02e9-49c7-9803-887161e1989a",
+        "source_locator": "Dosage and Administration, first paragraph",
+        "source_context": "Adults start extended-release tablets at 5 mg once daily, without food or with a light meal.",
+        "selection_reason": "Use one 5 mg administration. The existing first-order absorption remains an approximation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "FELODIPINE tablet, film coated, extended release",
+        "source_quote": "The recommended starting dose is 5 mg once a day.",
+        "source_population": "Adults starting extended-release felodipine for hypertension.",
+        "context_ja": "米国添付文書による成人高血圧に対する徐放錠の一般的な開始量は1回5 mg、1日1回。空腹時または軽食とともに毎回同じ条件で服用する。単純モデルは徐放特性を検証していない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:48+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0,
+        72.5,
+        73.0,
+        73.5,
+        74.0,
+        74.5,
+        75.0,
+        75.5,
+        76.0,
+        76.5,
+        77.0,
+        77.5,
+        78.0,
+        78.5,
+        79.0,
+        79.5,
+        80.0,
+        80.5,
+        81.0,
+        81.5,
+        82.0,
+        82.5,
+        83.0,
+        83.5,
+        84.0,
+        84.5,
+        85.0,
+        85.5,
+        86.0,
+        86.5,
+        87.0,
+        87.5,
+        88.0,
+        88.5,
+        89.0,
+        89.5,
+        90.0,
+        90.5,
+        91.0,
+        91.5,
+        92.0,
+        92.5,
+        93.0,
+        93.5,
+        94.0,
+        94.5,
+        95.0,
+        95.5,
+        96.0,
+        96.5,
+        97.0,
+        97.5,
+        98.0,
+        98.5,
+        99.0,
+        99.5,
+        100.0,
+        100.5,
+        101.0,
+        101.5,
+        102.0,
+        102.5,
+        103.0,
+        103.5,
+        104.0,
+        104.5,
+        105.0,
+        105.5,
+        106.0,
+        106.5,
+        107.0,
+        107.5,
+        108.0,
+        108.5,
+        109.0,
+        109.5,
+        110.0,
+        110.5,
+        111.0,
+        111.5,
+        112.0,
+        112.5,
+        113.0,
+        113.5,
+        114.0,
+        114.5,
+        115.0,
+        115.5,
+        116.0,
+        116.5,
+        117.0,
+        117.5,
+        118.0,
+        118.5,
+        119.0,
+        119.5,
+        120.0,
+        120.5,
+        121.0,
+        121.5,
+        122.0,
+        122.5,
+        123.0,
+        123.5,
+        124.0,
+        124.5,
+        125.0,
+        125.5,
+        126.0,
+        126.5,
+        127.0,
+        127.5,
+        128.0,
+        128.5,
+        129.0,
+        129.5,
+        130.0,
+        130.5,
+        131.0,
+        131.5,
+        132.0,
+        132.5,
+        133.0,
+        133.5,
+        134.0,
+        134.5,
+        135.0,
+        135.5,
+        136.0,
+        136.5,
+        137.0,
+        137.5,
+        138.0,
+        138.5,
+        139.0,
+        139.5,
+        140.0,
+        140.5,
+        141.0,
+        141.5,
+        142.0,
+        142.5,
+        143.0,
+        143.5,
+        144.0,
+        144.5,
+        145.0,
+        145.5,
+        146.0,
+        146.5,
+        147.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 14750,
+      "dose_rows": 50,
+      "output_rows": 14800
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 90.0,
+        "V": 700.0,
+        "KA": 1.2,
+        "F1": 0.15,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "FAILED",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 8.660418616873084,
+      "auc0_inf_geomean": 8.245646117229354,
+      "auc0_inf_median": 8.400401101079172,
+      "cmax_mean": 0.7930104709313109,
+      "cmax_geomean": 0.7822996165116745,
+      "cmax_median": 0.764249708197797,
+      "tmax_h_mean": 2.67,
+      "tmax_h_median": 2.5,
+      "half_life_h_mean": 7.773812619063014,
+      "half_life_h_median": 6.906400819500807,
+      "half_life_h_geomean": 5.686334760980918,
+      "half_life_h_harmonic": 2.7535129886897245,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.15)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 8.245646117229354,
+        "expected": 8.333333333333332,
+        "rel_error": 0.010522465932477375,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 7.773812619063014,
+        "expected": 24.5,
+        "rel_error": 0.68270152575253,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 7.773812619063014,
+        "expected": 24.5,
+        "rel_error": 0.68270152575253,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 7.773812619063014,
+        "expected": 5.391144737688464,
+        "rel_error": 0.4419595461271469,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 8.245646117229354,
+        "expected": 8.333333333333334,
+        "rel_error": 0.010522465932477586,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [
+      "derived.ke_1_per_h implied half-life: observed=7.77381 h, expected=5.39114 h, rel_error=0.442"
+    ],
+    "failures": [
+      "targets.t_half: observed=7.77381 h, expected=24.5 h, rel_error=0.683",
+      "pk_parsed.half_life_h: observed=7.77381 h, expected=24.5 h, rel_error=0.683"
+    ],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 295,
+        "auc0_last": 14.20164368332494,
+        "auc0_inf": 14.210178957756794,
+        "cmax": 0.628196646884546,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.050950273057384976,
+        "half_life_h": 13.604385981980075
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 295,
+        "auc0_last": 8.380525428347047,
+        "auc0_inf": 8.380525428347047,
+        "cmax": 1.064629779903,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": null,
+        "half_life_h": null
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 295,
+        "auc0_last": 5.844089526699617,
+        "auc0_inf": 5.844089526769577,
+        "cmax": 0.867058653687409,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.0895418858683108,
+        "half_life_h": 7.741038440706469
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 295,
+        "auc0_last": 11.205461500790951,
+        "auc0_inf": 11.205477312084662,
+        "cmax": 0.820716730208109,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09224060089774078,
+        "half_life_h": 7.5145562129238295
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 295,
+        "auc0_last": 8.346666592552202,
+        "auc0_inf": 8.346667807518205,
+        "cmax": 0.745820474095145,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10690896806685224,
+        "half_life_h": 6.483526995850404
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 295,
+        "auc0_last": 6.832912585135546,
+        "auc0_inf": 6.832912585215987,
+        "cmax": 0.693372100948106,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.6981237373241029,
+        "half_life_h": 0.9928715262093326
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 295,
+        "auc0_last": 9.36309941871975,
+        "auc0_inf": 9.363380467281344,
+        "cmax": 0.588809823861922,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.0713617640771318,
+        "half_life_h": 9.713145260965703
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 295,
+        "auc0_last": 10.577764181824882,
+        "auc0_inf": 10.577770417340746,
+        "cmax": 0.872523120071316,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09684175046422183,
+        "half_life_h": 7.157524283041831
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 295,
+        "auc0_last": 8.288549067788535,
+        "auc0_inf": 8.288549637593224,
+        "cmax": 0.765410398352054,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09669923431551908,
+        "half_life_h": 7.1680731028157005
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 121,
+        "auc0_last": 3.4359628008349694,
+        "auc0_inf": 3.435962801003659,
+        "cmax": 0.666380650239158,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.221754545174928,
+        "half_life_h": 0.31198188929793363
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 295,
+        "auc0_last": 8.420275009386307,
+        "auc0_inf": 8.420276773811297,
+        "cmax": 0.690669613118593,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10716540050706591,
+        "half_life_h": 6.468012784725635
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 295,
+        "auc0_last": 7.452683451093025,
+        "auc0_inf": 7.4526834539994296,
+        "cmax": 0.851372900629532,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.3024124885789412,
+        "half_life_h": 2.2920587169435214
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 295,
+        "auc0_last": 9.603230614590156,
+        "auc0_inf": 9.603230852164321,
+        "cmax": 0.911106734434896,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12873486408962975,
+        "half_life_h": 5.384300402704832
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 295,
+        "auc0_last": 10.249394698867654,
+        "auc0_inf": 10.251376263124053,
+        "cmax": 0.513882189550026,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.05870691529305638,
+        "half_life_h": 11.80690855753288
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 192,
+        "auc0_last": 4.265807266301441,
+        "auc0_inf": 4.265807266351777,
+        "cmax": 0.744006894187221,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.3982473977433258,
+        "half_life_h": 0.49572570753833456
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 295,
+        "auc0_last": 7.7539217266873095,
+        "auc0_inf": 7.7539217266873095,
+        "cmax": 1.05403650533666,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": null,
+        "half_life_h": null
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 295,
+        "auc0_last": 8.84959603222011,
+        "auc0_inf": 8.849596394544818,
+        "cmax": 0.82159858984074,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1228321890757691,
+        "half_life_h": 5.643041826213625
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 295,
+        "auc0_last": 7.074876508317843,
+        "auc0_inf": 7.074876517306441,
+        "cmax": 0.81748899909974,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.08031425586785801,
+        "half_life_h": 8.63043768593696
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 295,
+        "auc0_last": 5.4207229916370085,
+        "auc0_inf": 5.4207231526730935,
+        "cmax": 0.550538889731742,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.027670344994103147,
+        "half_life_h": 25.050182088718536
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 295,
+        "auc0_last": 8.54205826934791,
+        "auc0_inf": 8.54206318543008,
+        "cmax": 0.710398763560528,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.09742134875807729,
+        "half_life_h": 7.114941328529655
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 295,
+        "auc0_last": 8.721202709152545,
+        "auc0_inf": 8.721204150241835,
+        "cmax": 0.771756007315177,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10690250982362848,
+        "half_life_h": 6.483918681642965
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 291,
+        "auc0_last": 8.87477952288906,
+        "auc0_inf": 8.874779522982214,
+        "cmax": 0.881282652517114,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 1.4002628976415359,
+        "half_life_h": 0.49501217359069766
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 276,
+        "auc0_last": 5.408861767769081,
+        "auc0_inf": 5.4088617685347,
+        "cmax": 0.872601887392743,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05348034793144407,
+        "half_life_h": 12.960782929992972
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 295,
+        "auc0_last": 8.142216610359467,
+        "auc0_inf": 8.142220260903882,
+        "cmax": 0.68064814574867,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10022282463759424,
+        "half_life_h": 6.916061117478635
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 295,
+        "auc0_last": 12.68902352465445,
+        "auc0_inf": 12.689025224830978,
+        "cmax": 1.01995385381394,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.10649333731640098,
+        "half_life_h": 6.508831425768399
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 285,
+        "auc0_last": 5.2199541806763206,
+        "auc0_inf": 5.2199541806763206,
+        "cmax": 0.719848760252872,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": null,
+        "half_life_h": null
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 295,
+        "auc0_last": 6.8483865763399105,
+        "auc0_inf": 6.848386634923867,
+        "cmax": 0.735422462740616,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10101357460076699,
+        "half_life_h": 6.861921116042579
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 295,
+        "auc0_last": 9.450489163792247,
+        "auc0_inf": 9.450494321917736,
+        "cmax": 0.727798011229179,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10036301087576405,
+        "half_life_h": 6.906400819500807
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 295,
+        "auc0_last": 10.324545554733639,
+        "auc0_inf": 10.324556460744068,
+        "cmax": 0.761551414451274,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09446125642262437,
+        "half_life_h": 7.337899227793141
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 295,
+        "auc0_last": 9.522169143115573,
+        "auc0_inf": 9.52217309553908,
+        "cmax": 0.757124869241169,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10042314996709933,
+        "half_life_h": 6.902264874055777
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 295,
+        "auc0_last": 8.072968356413108,
+        "auc0_inf": 8.072968358214771,
+        "cmax": 0.924654882603081,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.4340820170663129,
+        "half_life_h": 1.5968115547483186
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 295,
+        "auc0_last": 7.221183361623374,
+        "auc0_inf": 7.221183367019771,
+        "cmax": 0.90387370450845,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.0409919514972934,
+        "half_life_h": 16.90934818279418
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 295,
+        "auc0_last": 6.376948526090435,
+        "auc0_inf": 6.376948528680709,
+        "cmax": 0.790902061567428,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08073468002974238,
+        "half_life_h": 8.585494861744571
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 276,
+        "auc0_last": 6.0227607050050365,
+        "auc0_inf": 6.022760874218272,
+        "cmax": 0.928151253306438,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.02357345389037846,
+        "half_life_h": 29.403717579240872
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 295,
+        "auc0_last": 9.886373404422322,
+        "auc0_inf": 9.886373796597846,
+        "cmax": 0.892993010170793,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1069460457744178,
+        "half_life_h": 6.481279186534923
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 295,
+        "auc0_last": 13.973350490428913,
+        "auc0_inf": 13.975698593795368,
+        "cmax": 0.682061854551998,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05985836876722317,
+        "half_life_h": 11.579787335258859
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 295,
+        "auc0_last": 8.019101190268433,
+        "auc0_inf": 8.019104668019907,
+        "cmax": 0.642197425454794,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09878359282843618,
+        "half_life_h": 7.016824967722915
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 295,
+        "auc0_last": 12.008512744002312,
+        "auc0_inf": 12.008512756924246,
+        "cmax": 1.08453101225474,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06042924331593014,
+        "half_life_h": 11.470393182587152
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 295,
+        "auc0_last": 16.885195267097796,
+        "auc0_inf": 16.88942372083128,
+        "cmax": 0.76043459549687,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.057281756042939946,
+        "half_life_h": 12.10066220805702
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 295,
+        "auc0_last": 11.057698287565968,
+        "auc0_inf": 11.057699458413515,
+        "cmax": 0.82455736345803,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.10856057314658862,
+        "half_life_h": 6.38488873510269
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 295,
+        "auc0_last": 9.739985991068158,
+        "auc0_inf": 9.739987635160167,
+        "cmax": 0.799010689648336,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10515169957767334,
+        "half_life_h": 6.591878051841968
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 295,
+        "auc0_last": 6.040635309540243,
+        "auc0_inf": 6.040635332950338,
+        "cmax": 0.624201147299427,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.19430074886994575,
+        "half_life_h": 3.567393252940574
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 295,
+        "auc0_last": 12.883335598533069,
+        "auc0_inf": 12.883337510721331,
+        "cmax": 1.04832427587202,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0946323047360309,
+        "half_life_h": 7.324635942170307
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 295,
+        "auc0_last": 5.316735687941008,
+        "auc0_inf": 5.316735693970935,
+        "cmax": 0.672711830073586,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.114657265043693,
+        "half_life_h": 6.045383869009996
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 147,
+        "auc0_last": 4.410667571619794,
+        "auc0_inf": 4.410667571655752,
+        "cmax": 0.750693550317607,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 1.730981935395672,
+        "half_life_h": 0.40043582569306485
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 295,
+        "auc0_last": 10.239229749594571,
+        "auc0_inf": 10.23923041978561,
+        "cmax": 0.874521528976417,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10045698642919376,
+        "half_life_h": 6.899940016103351
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 295,
+        "auc0_last": 9.99668458376133,
+        "auc0_inf": 9.996753227493356,
+        "cmax": 0.691285637749394,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08146180170152206,
+        "half_life_h": 8.508861405983295
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 295,
+        "auc0_last": 7.527831978422583,
+        "auc0_inf": 7.52783203859754,
+        "cmax": 0.742054893946685,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08798514476734809,
+        "half_life_h": 7.878002387707352
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 295,
+        "auc0_last": 7.766945418337087,
+        "auc0_inf": 7.766945573392766,
+        "cmax": 0.76308901804354,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.12912613065518386,
+        "half_life_h": 5.367985372464333
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 295,
+        "auc0_last": 10.246404346405594,
+        "auc0_inf": 10.2464055689122,
+        "cmax": 0.944267288822715,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10985484780010424,
+        "half_life_h": 6.309664019754689
+      }
+    }
+  },
+  "raw_sha256": "65e3fba2463a0694b5a30bd01160439b0e02738d5b73aea7e0d8a29da85933a2",
+  "display_grid_points": 201,
+  "sampling_override": []
+}

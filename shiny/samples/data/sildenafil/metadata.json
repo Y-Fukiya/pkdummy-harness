@@ -1,0 +1,1170 @@
+{
+  "slug": "sildenafil",
+  "name": "Sildenafil",
+  "pk": {
+    "id": "osp::sildenafil",
+    "name": "Sildenafil",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1874251/"
+      },
+      {
+        "id": "source_3",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/020895s027lbl.pdf"
+      },
+      {
+        "id": "source_4",
+        "url": "https://en.wikipedia.org/wiki/Sildenafil"
+      },
+      {
+        "id": "source_5",
+        "url": "https://go.drugbank.com/drugs/DB00203"
+      },
+      {
+        "id": "source_6",
+        "url": "https://labeling.pfizer.com/ShowLabeling.aspx?id=14610"
+      },
+      {
+        "id": "source_7",
+        "url": "https://www.ema.europa.eu/en/documents/product-information/viagra-epar-product-information_en.pdf"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "3-5 hours",
+      "clearance": "41 L/h (total body clearance; EMA source_7 section 5.2)",
+      "volume_of_distribution": "105 L",
+      "bioavailability": "41% (25-63%)",
+      "elimination_route": "Hepatic metabolism (mainly CYP3A4, minor CYP2C9); metabolites recovered predominantly in feces (~80%) and urine (~13%)."
+    },
+    "pk_parsed": {
+      "half_life_h": 4.0,
+      "half_life_h_range": [
+        3.0,
+        5.0
+      ],
+      "clearance": {
+        "value": 41.0,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 105.0,
+        "unit": "L"
+      },
+      "bioavailability_frac": 0.41,
+      "bioavailability_frac_range": [
+        0.25,
+        0.63
+      ],
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "EMA source_7 section 5.2 reports total body CL 41 L/h, Vss 105 L and mean absolute oral F 41%; Vss is not V/F."
+    },
+    "derived": {
+      "ke_1_per_h": 0.3904761904761905,
+      "CL_abs_L_per_h_at_70kg": 41.0,
+      "V_abs_L_at_70kg": 105.0,
+      "CL_apparent_L_per_h_at_70kg": 100.0,
+      "V_apparent_L_at_70kg": 256.0975609756098,
+      "CL_systemic_L_per_h_at_70kg": 41.0,
+      "V_systemic_L_at_70kg": 105.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_7",
+        "source_field": "total_body_clearance",
+        "value_basis": "label_reported",
+        "raw_value": 41,
+        "raw_unit": "L/h",
+        "normalized_value": 41,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "direct",
+          "formula": "reported value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "EMA source_7 section 5.2 reports total body clearance 41 L/h. No CL is inferred from Vss and terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "EMA product information section 5.2",
+        "exact_quote": "total body clearance of sildenafil is 41 L/h",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "reported value"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_7",
+        "source_field": "steady_state_volume_Vss",
+        "value_basis": "label_reported",
+        "raw_value": 105,
+        "raw_unit": "L",
+        "normalized_value": 105,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "direct",
+          "formula": "reported value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "EMA source_7 section 5.2 reports steady-state volume 105 L. Vss is used as the one-compartment fixture volume, with structural limitations retained.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "EMA product information section 5.2",
+        "exact_quote": "105 L",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "reported value"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_7",
+        "source_field": "terminal_half_life_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "3-5",
+        "raw_unit": "h",
+        "normalized_value": 4.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "midpoint of reported 3-5 h range",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "EMA source_7 section 5.2 reports terminal half-life 3–5 h. The 4 h midpoint is a check-only fixture choice and is not used to infer CL.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "EMA product information section 5.2",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "midpoint of reported 3-5 h range Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_7",
+        "source_field": "mean_absolute_oral_bioavailability",
+        "value_basis": "label_reported",
+        "raw_value": 41,
+        "raw_unit": "percent",
+        "normalized_value": 0.41,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "41 / 100",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Mean F 41% is the reported estimate. It replaces the fixture midpoint 44% of the 25–63% range.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "EMA product information section 5.2",
+        "exact_quote": "41%",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "41 / 100"
+        }
+      }
+    },
+    "simulation_validity": {
+      "source_correction_date": "2026-10-28",
+      "status": "clinical_hold",
+      "review_date": "2026-10-28",
+      "correction_notes": [
+        "The earlier CL of 18.195113489698564 L/h, inferred from V and a midpoint half-life, was replaced with the reported systemic CL of 41 L/h in EMA source_7.",
+        "The retained volume of 105 L was reclassified from apparent V/F to systemic Vss.",
+        "F and F1 were changed from the fixture choices of 0.44 and 1 to the reported mean absolute oral bioavailability of 0.41."
+      ],
+      "reasons": [
+        "The reported Vss of 105 L is used as the one-compartment V. With systemic CL of 41 L/h, this approximation does not reproduce the reported terminal half-life range of 3–5 h. The selected 4 h midpoint remains a check-only fixture reference.",
+        "The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1. The 50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent concentration-time qualification."
+      ]
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_sildenafil",
+      "title": "Sildenafil (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 50
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 50,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993",
+        "source_locator": "§2.1 Dosage Information",
+        "source_context": "The adult tablet dose is usually 50 mg as needed, approximately one hour before sexual activity.",
+        "selection_reason": "Use one 50 mg tablet administration.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Sildenafil tablet",
+        "source_quote": "For most patients, the recommended dose is 50 mg",
+        "source_population": "Adult men with erectile dysfunction",
+        "context_ja": "米国ラベルの勃起不全に対する通常の1回量。性行為の約1時間前に必要時服用し、最大頻度は1日1回。肺動脈性肺高血圧症の用法とは異なる。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 41.0,
+        "V": 105.0,
+        "KA": 1.2,
+        "F1": 0.41,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Systemic CL41 L/h and Vss105 L are reported in EMA source_7. The previous CL18.195113489698564 L/h was inferred from V and a midpoint half-life and is superseded, not treated as a reported CL/F.",
+        "F1=0.41 is the reported mean absolute oral bioavailability. The terminal half-life4 h is only the midpoint of the reported3–5 h range; CL/Vss does not reproduce this terminal phase in a one-compartment model.",
+        "The 50 mg oral dose is the usual US label dose for adults with erectile dysfunction. Vss mapping, absorption, lag and variability remain fixture assumptions."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC1874251/",
+        "https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/020895s027lbl.pdf",
+        "https://en.wikipedia.org/wiki/Sildenafil",
+        "https://go.drugbank.com/drugs/DB00203",
+        "https://labeling.pfizer.com/ShowLabeling.aspx?id=14610",
+        "https://www.ema.europa.eu/en/documents/product-information/viagra-epar-product-information_en.pdf"
+      ],
+      "pk_summary_raw": {
+        "half_life": "3-5 hours",
+        "clearance": "41 L/h (total body clearance; EMA source_7 section5.2)",
+        "volume": "105 L",
+        "bioavailability": "41% (25-63%)",
+        "elimination": "Hepatic metabolism (mainly CYP3A4, minor CYP2C9); metabolites recovered predominantly in feces (~80%) and urine (~13%)."
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "c0c14cfd446679169074a192fd1bd080fb7ec6b5f200b3cb2eda56858e10b240",
+      "text": "id: osp::sildenafil\nname: Sildenafil\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993\n- id: source_2\n  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC1874251/\n- id: source_3\n  url: https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/020895s027lbl.pdf\n- id: source_4\n  url: https://en.wikipedia.org/wiki/Sildenafil\n- id: source_5\n  url: https://go.drugbank.com/drugs/DB00203\n- id: source_6\n  url: https://labeling.pfizer.com/ShowLabeling.aspx?id=14610\n- id: source_7\n  url: https://www.ema.europa.eu/en/documents/product-information/viagra-epar-product-information_en.pdf\npk_raw:\n  half_life: 3-5 hours\n  clearance: 41 L/h (total body clearance; EMA source_7 section 5.2)\n  volume_of_distribution: 105 L\n  bioavailability: 41% (25-63%)\n  elimination_route: Hepatic metabolism (mainly CYP3A4, minor CYP2C9); metabolites\n    recovered predominantly in feces (~80%) and urine (~13%).\npk_parsed:\n  half_life_h: 4.0\n  half_life_h_range:\n  - 3.0\n  - 5.0\n  clearance:\n    value: 41.0\n    unit: L/h\n  volume:\n    value: 105.0\n    unit: L\n  bioavailability_frac: 0.41\n  bioavailability_frac_range:\n  - 0.25\n  - 0.63\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: EMA source_7 section 5.2 reports total body CL 41 L/h, Vss 105\n    L and mean absolute oral F 41%; Vss is not V/F.\nderived:\n  ke_1_per_h: 0.3904761904761905\n  CL_abs_L_per_h_at_70kg: 41.0\n  V_abs_L_at_70kg: 105.0\n  CL_apparent_L_per_h_at_70kg: 100.0\n  V_apparent_L_at_70kg: 256.0975609756098\n  CL_systemic_L_per_h_at_70kg: 41.0\n  V_systemic_L_at_70kg: 105.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_7\n    source_field: total_body_clearance\n    value_basis: label_reported\n    raw_value: 41\n    raw_unit: L/h\n    normalized_value: 41\n    normalized_unit: L/h\n    conversion:\n      method: direct\n      formula: reported value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: EMA source_7 section 5.2 reports total body clearance 41 L/h. No\n      CL is inferred from Vss and terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: EMA product information section 5.2\n    exact_quote: total body clearance of sildenafil is 41 L/h\n    selection:\n      rule: recorded_point_value\n      rationale: reported value\n  V_abs_L_at_70kg:\n    source_id: source_7\n    source_field: steady_state_volume_Vss\n    value_basis: label_reported\n    raw_value: 105\n    raw_unit: L\n    normalized_value: 105\n    normalized_unit: L\n    conversion:\n      method: direct\n      formula: reported value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: EMA source_7 section 5.2 reports steady-state volume 105 L. Vss is\n      used as the one-compartment fixture volume, with structural limitations retained.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: EMA product information section 5.2\n    exact_quote: 105 L\n    selection:\n      rule: recorded_point_value\n      rationale: reported value\n  t_half_h:\n    source_id: source_7\n    source_field: terminal_half_life_range\n    value_basis: derived_from_reported\n    raw_value: 3-5\n    raw_unit: h\n    normalized_value: 4.0\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: midpoint of reported 3-5 h range\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: EMA source_7 section 5.2 reports terminal half-life 3–5 h. The 4 h\n      midpoint is a check-only fixture choice and is not used to infer CL.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: EMA product information section 5.2\n    selection:\n      rule: range_midpoint\n      rationale: midpoint of reported 3-5 h range Retained as an explicit legacy fixture\n        choice, not a jointly fitted or clinically qualified parameter set.\n  bioavailability_frac:\n    source_id: source_7\n    source_field: mean_absolute_oral_bioavailability\n    value_basis: label_reported\n    raw_value: 41\n    raw_unit: percent\n    normalized_value: 0.41\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 41 / 100\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Mean F 41% is the reported estimate. It replaces the fixture midpoint 44%\n      of the 25–63% range.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: EMA product information section 5.2\n    exact_quote: 41%\n    selection:\n      rule: recorded_point_value\n      rationale: 41 / 100\nsimulation_validity:\n  source_correction_date: '2026-10-28'\n  status: clinical_hold\n  review_date: '2026-10-28'\n  correction_notes:\n  - The earlier CL of 18.195113489698564 L/h, inferred from V and a midpoint half-life,\n    was replaced with the reported systemic CL of 41 L/h in EMA source_7.\n  - The retained volume of 105 L was reclassified from apparent V/F to systemic Vss.\n  - F and F1 were changed from the fixture choices of 0.44 and 1 to the reported\n    mean absolute oral bioavailability of 0.41.\n  reasons:\n  - The reported Vss of 105 L is used as the one-compartment V. With systemic CL of 41 L/h, this approximation\n    does not reproduce the reported terminal half-life range of 3–5 h. The selected 4 h midpoint remains\n    a check-only fixture reference.\n  - The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1. The\n    50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent\n    concentration-time qualification.\n"
+    },
+    "targets.yml": {
+      "sha256": "7afe09bc9c25f7d92c1f34ce39c2a612eac3a99d10a0f6a5cc9f54519f11638e",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: sildenafil_dose50mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 50\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 500.0\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    role: consistency_check\n    bioavailability_frac: 0.41\n  t_half:\n    phase: terminal\n    value: 4.0\n    unit: h\n    summary: range_midpoint_fixture\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- Variability fields are placeholders unless you replace them with drug-specific PopPK values.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values as the independent\n  simulation parameters. The literature t_half is retained as a target/check and is not used to recalibrate\n  CL or V automatically.'\n- AUC is computed as F*Dose/CL_systemic and is a fixture consistency check, not an independent literature\n  AUC.\n- Systemic CL41 L/h and Vss105 L are reported in EMA source_7. The previous CL18.195113489698564 L/h was\n  inferred from V and a midpoint half-life and is superseded, not treated as a reported CL/F.\n- F1=0.41 is the reported mean absolute oral bioavailability. The terminal half-life4 h is only the midpoint\n  of the reported3–5 h range; CL/Vss does not reproduce this terminal phase in a one-compartment model.\n- The 50 mg oral dose is the usual US label dose for adults with erectile dysfunction.\n  Vss mapping, absorption, lag and variability remain fixture assumptions.\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: The reported half-life remains check-only. CL and Vss are not recalibrated to force the\n    terminal half-life into a one-compartment model.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "cceb60af7dc2f31a28be1066f490a850c5a7e99d03f074272a059d8668fa7f5a",
+      "text": "version: 0.1\nstudy:\n  id: OSP_sildenafil\n  title: Sildenafil (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 50\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 50\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993\n    source_locator: §2.1 Dosage Information\n    source_context: The adult tablet dose is usually 50 mg as needed, approximately one hour before sexual activity.\n    selection_reason: Use one 50 mg tablet administration.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Sildenafil tablet\n    source_quote: For most patients, the recommended dose is 50 mg\n    source_population: Adult men with erectile dysfunction\n    context_ja: 米国ラベルの勃起不全に対する通常の1回量。性行為の約1時間前に必要時服用し、最大頻度は1日1回。肺動脈性肺高血圧症の用法とは異なる。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 41.0\n    V: 105.0\n    KA: 1.2\n    F1: 0.41\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture.\n    t_half is checked downstream and is not used to recalibrate theta.'\n  - Systemic CL41 L/h and Vss105 L are reported in EMA source_7. The previous CL18.195113489698564 L/h\n    was inferred from V and a midpoint half-life and is superseded, not treated as a reported CL/F.\n  - F1=0.41 is the reported mean absolute oral bioavailability. The terminal half-life4 h is only the\n    midpoint of the reported3–5 h range; CL/Vss does not reproduce this terminal phase in a one-compartment\n    model.\n  - The 50 mg oral dose is the usual US label dose for adults with erectile dysfunction.\n    Vss mapping, absorption, lag and variability remain fixture assumptions.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993\n  - https://pmc.ncbi.nlm.nih.gov/articles/PMC1874251/\n  - https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/020895s027lbl.pdf\n  - https://en.wikipedia.org/wiki/Sildenafil\n  - https://go.drugbank.com/drugs/DB00203\n  - https://labeling.pfizer.com/ShowLabeling.aspx?id=14610\n  - https://www.ema.europa.eu/en/documents/product-information/viagra-epar-product-information_en.pdf\n  pk_summary_raw:\n    half_life: 3-5 hours\n    clearance: 41 L/h (total body clearance; EMA source_7 section5.2)\n    volume: 105 L\n    bioavailability: 41% (25-63%)\n    elimination: Hepatic metabolism (mainly CYP3A4, minor CYP2C9); metabolites recovered predominantly\n      in feces (~80%) and urine (~13%).\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "source_correction_date": "2026-10-28",
+        "status": "clinical_hold",
+        "review_date": "2026-10-28",
+        "correction_notes": [
+          "The earlier CL of 18.195113489698564 L/h, inferred from V and a midpoint half-life, was replaced with the reported systemic CL of 41 L/h in EMA source_7.",
+          "The retained volume of 105 L was reclassified from apparent V/F to systemic Vss.",
+          "F and F1 were changed from the fixture choices of 0.44 and 1 to the reported mean absolute oral bioavailability of 0.41."
+        ],
+        "reasons": [
+          "The reported Vss of 105 L is used as the one-compartment V. With systemic CL of 41 L/h, this approximation does not reproduce the reported terminal half-life range of 3–5 h. The selected 4 h midpoint remains a check-only fixture reference.",
+          "The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1. The 50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent concentration-time qualification."
+        ]
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 4.0,
+        "implied_h": 1.7751330233852256,
+        "ratio": 0.4437832558463064,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/sildenafil/spec_pk1_oral.yml",
+        "pk_path": "drugs/sildenafil/pk.yml",
+        "targets_path": "drugs/sildenafil/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 50,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7086e222-0f2b-4c02-84c0-4f8635c90993",
+        "source_locator": "§2.1 Dosage Information",
+        "source_context": "The adult tablet dose is usually 50 mg as needed, approximately one hour before sexual activity.",
+        "selection_reason": "Use one 50 mg tablet administration.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Sildenafil tablet",
+        "source_quote": "For most patients, the recommended dose is 50 mg",
+        "source_population": "Adult men with erectile dysfunction",
+        "context_ja": "米国ラベルの勃起不全に対する通常の1回量。性行為の約1時間前に必要時服用し、最大頻度は1日1回。肺動脈性肺高血圧症の用法とは異なる。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:30+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 41.0,
+        "V": 105.0,
+        "KA": 1.2,
+        "F1": 0.41,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "WARN",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 516.2468776224099,
+      "auc0_inf_geomean": 491.07522182193344,
+      "auc0_inf_median": 500.34040704335735,
+      "cmax_mean": 109.7808973139335,
+      "cmax_geomean": 108.31790307142758,
+      "cmax_median": 107.3524334558615,
+      "tmax_h_mean": 1.94,
+      "tmax_h_median": 2.0,
+      "half_life_h_mean": 2.232850286106362,
+      "half_life_h_median": 1.4091843914551299,
+      "half_life_h_geomean": 1.1556618190376842,
+      "half_life_h_harmonic": 0.6750318938417429,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.41)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 491.07522182193344,
+        "expected": 500.0,
+        "rel_error": 0.017849556356133122,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 2.232850286106362,
+        "expected": 4.0,
+        "rel_error": 0.44178742847340946,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 2.232850286106362,
+        "expected": 4.0,
+        "rel_error": 0.44178742847340946,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 2.232850286106362,
+        "expected": 1.7751330233852258,
+        "rel_error": 0.2578495564508497,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 491.07522182193344,
+        "expected": 500.0,
+        "rel_error": 0.017849556356133122,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [
+      "targets.t_half: observed=2.23285 h, expected=4 h, rel_error=0.442",
+      "pk_parsed.half_life_h: observed=2.23285 h, expected=4 h, rel_error=0.442",
+      "derived.ke_1_per_h implied half-life: observed=2.23285 h, expected=1.77513 h, rel_error=0.258"
+    ],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 850.4304730520885,
+        "auc0_inf": 850.4458989300163,
+        "cmax": 97.2160556910361,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15472794797613698,
+        "half_life_h": 4.479780089029853
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 102,
+        "auc0_last": 497.8702984365359,
+        "auc0_inf": 497.87029843740453,
+        "cmax": 144.198789284511,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.2999534095099534,
+        "half_life_h": 0.5332092484924076
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 88,
+        "auc0_last": 345.425288131258,
+        "auc0_inf": 345.42528813194224,
+        "cmax": 120.644764074601,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.6751833824585454,
+        "half_life_h": 0.4137739114524067
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 669.5999925960796,
+        "auc0_inf": 669.5999942382238,
+        "cmax": 115.663763206099,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.28203056903724466,
+        "half_life_h": 2.4577023083919993
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 497.0422691750201,
+        "auc0_inf": 497.0422693505028,
+        "cmax": 108.951009575095,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.19965750831044105,
+        "half_life_h": 3.4716810122772492
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 120,
+        "auc0_last": 407.79510452876684,
+        "auc0_inf": 407.79510452930856,
+        "cmax": 89.8152203916431,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.3878769909202227,
+        "half_life_h": 0.4994298378708322
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 558.5481751455136,
+        "auc0_inf": 558.5482930737057,
+        "cmax": 91.8327859059442,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2170564585226682,
+        "half_life_h": 3.193395788716219
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 630.3281323043163,
+        "auc0_inf": 630.328133374647,
+        "cmax": 129.05372671466,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.156258266003082,
+        "half_life_h": 4.435907285354579
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 493.97136686833153,
+        "auc0_inf": 493.9713670603717,
+        "cmax": 109.042490444798,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.07020538825332068,
+        "half_life_h": 9.873133641236715
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 58,
+        "auc0_last": 203.15306258686002,
+        "auc0_inf": 203.15306258862128,
+        "cmax": 78.3035627135638,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.2309862416172308,
+        "half_life_h": 0.5630828007056443
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 502.8105155620007,
+        "auc0_inf": 502.8105156493102,
+        "cmax": 96.6700330267454,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.32344624680669654,
+        "half_life_h": 2.1430057927807575
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 125,
+        "auc0_last": 442.8099751156816,
+        "auc0_inf": 442.8099751158162,
+        "cmax": 120.532585443949,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.8913093664842542,
+        "half_life_h": 0.3664906402110371
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 135,
+        "auc0_last": 572.3454297512367,
+        "auc0_inf": 572.3454297526825,
+        "cmax": 128.43352625506,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4369839542285696,
+        "half_life_h": 0.48236250552432536
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 613.3015104609104,
+        "auc0_inf": 613.3036117557717,
+        "cmax": 78.2111748104739,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.17834181359657197,
+        "half_life_h": 3.886621799910129
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 70,
+        "auc0_last": 252.14468927147814,
+        "auc0_inf": 252.14468927217757,
+        "cmax": 95.2598399645213,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.5469535405330248,
+        "half_life_h": 0.4480723967450965
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 93,
+        "auc0_last": 458.0160289860689,
+        "auc0_inf": 458.0160289872888,
+        "cmax": 152.838075158034,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.3631750027783625,
+        "half_life_h": 0.2933118282586007
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 527.3495606459959,
+        "auc0_inf": 527.3495607003264,
+        "cmax": 117.068707179197,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.22308470847153572,
+        "half_life_h": 3.107103061025748
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 113,
+        "auc0_last": 420.47729057729595,
+        "auc0_inf": 420.47729057820663,
+        "cmax": 114.388827432535,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.421970761789435,
+        "half_life_h": 0.48745529738436794
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 120,
+        "auc0_last": 323.4403455468622,
+        "auc0_inf": 323.4403455469751,
+        "cmax": 72.2432909050324,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.30011500283846,
+        "half_life_h": 0.3013532713384183
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 508.74636583950064,
+        "auc0_inf": 508.74636600942375,
+        "cmax": 106.141023081104,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.35116902287216334,
+        "half_life_h": 1.9738278020389994
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 519.4600052726197,
+        "auc0_inf": 519.4600052728207,
+        "cmax": 112.481900801031,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.782147140979678,
+        "half_life_h": 0.24914109334845147
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 124,
+        "auc0_last": 529.7145089886113,
+        "auc0_inf": 529.7145089888875,
+        "cmax": 114.83990621739,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.8156222345874795,
+        "half_life_h": 0.381768391769796
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 71,
+        "auc0_last": 320.87805604900524,
+        "auc0_inf": 320.8780560501073,
+        "cmax": 106.733687053485,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.439222753502147,
+        "half_life_h": 0.48161216105934174
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 485.2170823117587,
+        "auc0_inf": 485.21708262031416,
+        "cmax": 100.22281066748,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2550444716965181,
+        "half_life_h": 2.7177502650782146
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 137,
+        "auc0_last": 758.39496335131,
+        "auc0_inf": 758.3949633529243,
+        "cmax": 137.246732865657,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 2.6076225063180694,
+        "half_life_h": 0.26581576853263955
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 89,
+        "auc0_last": 310.1175827980684,
+        "auc0_inf": 310.1175827983492,
+        "cmax": 92.775519472297,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.930053033550788,
+        "half_life_h": 0.3591337484052122
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 406.93811111890085,
+        "auc0_inf": 406.93811114090175,
+        "cmax": 106.466094222867,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.048454881033219266,
+        "half_life_h": 14.305002216076923
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 564.6459463586425,
+        "auc0_inf": 564.645946773422,
+        "cmax": 101.301089645583,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.28559045759048374,
+        "half_life_h": 2.4270670190033754
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 617.055342528528,
+        "auc0_inf": 617.0553436364785,
+        "cmax": 106.431019322529,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2706080837457012,
+        "half_life_h": 2.5614429952185653
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 568.6466140336582,
+        "auc0_inf": 568.6466142652313,
+        "cmax": 107.04239251671,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.30632949707763757,
+        "half_life_h": 2.2627503625100487
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 113,
+        "auc0_last": 477.94839058239444,
+        "auc0_inf": 477.94839058645465,
+        "cmax": 138.64318475292,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.1846940835680577,
+        "half_life_h": 0.5850853736623103
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 98,
+        "auc0_last": 429.8561256382647,
+        "auc0_inf": 429.8561256390129,
+        "cmax": 115.382615486489,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.3450018285421095,
+        "half_life_h": 0.515350362988926
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 99,
+        "auc0_last": 379.6351373798101,
+        "auc0_inf": 379.6351373802136,
+        "cmax": 101.247796636678,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.6157179364947254,
+        "half_life_h": 0.4290025906772547
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 80,
+        "auc0_last": 355.2480459859361,
+        "auc0_inf": 355.24804598888306,
+        "cmax": 130.088841821925,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.7563236392477215,
+        "half_life_h": 0.39465800326916856
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 142,
+        "auc0_last": 589.9645338872047,
+        "auc0_inf": 589.9645338875457,
+        "cmax": 123.741127878239,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.8033445005586302,
+        "half_life_h": 0.38436759052151487
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 836.7832457774183,
+        "auc0_inf": 836.7856895234295,
+        "cmax": 99.4004240127125,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.18172581148547629,
+        "half_life_h": 3.8142472711717255
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 478.74055561940907,
+        "auc0_inf": 478.74055573987414,
+        "cmax": 91.9223741500089,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.39061830990324964,
+        "half_life_h": 1.7744871732500904
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 126,
+        "auc0_last": 718.0121198527746,
+        "auc0_inf": 718.0121198527816,
+        "cmax": 131.651961284555,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 4.577509060062422,
+        "half_life_h": 0.15142453493046568
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 1011.8173837473933,
+        "auc0_inf": 1011.8229685471691,
+        "cmax": 107.662474395013,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.17390190433194963,
+        "half_life_h": 3.9858515823774034
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 661.7082405596152,
+        "auc0_inf": 661.7082406226941,
+        "cmax": 103.638003922747,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.32417035262448124,
+        "half_life_h": 2.1382189177641626
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 581.8110716954839,
+        "auc0_inf": 581.8110717644943,
+        "cmax": 109.606224029986,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.30930757190973424,
+        "half_life_h": 2.2409641518967653
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 359.54454047386815,
+        "auc0_inf": 359.5445404863532,
+        "cmax": 87.2139222064837,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.3648595043511236,
+        "half_life_h": 1.8997646280111513
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 769.878632818977,
+        "auc0_inf": 769.8786328794114,
+        "cmax": 141.437863655265,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.3332514473152415,
+        "half_life_h": 2.0799524987636677
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 313.7794116608024,
+        "auc0_inf": 313.77941166685457,
+        "cmax": 99.6148601908963,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.04864958165170208,
+        "half_life_h": 14.24775212914281
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 72,
+        "auc0_last": 261.9403945495426,
+        "auc0_inf": 261.94039454986796,
+        "cmax": 82.6682337574147,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.050359189806212,
+        "half_life_h": 0.3380613426203911
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 142,
+        "auc0_last": 611.6637441656954,
+        "auc0_inf": 611.6637441664477,
+        "cmax": 117.16990725833,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.8238287969712168,
+        "half_life_h": 0.38005057366735084
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 596.7211736226939,
+        "auc0_inf": 596.7211881885806,
+        "cmax": 104.234082181823,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2484545915949976,
+        "half_life_h": 2.789834456711651
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 119,
+        "auc0_last": 449.1316792611121,
+        "auc0_inf": 449.13167926155467,
+        "cmax": 99.3995392078055,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.6640093801303735,
+        "half_life_h": 1.043881609660169
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 135,
+        "auc0_last": 462.09168003388976,
+        "auc0_inf": 462.09168003483927,
+        "cmax": 110.794810447752,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.4220014883197685,
+        "half_life_h": 0.4874447644769805
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 609.3679922924632,
+        "auc0_inf": 609.3679923718729,
+        "cmax": 141.476214375999,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2729000675881714,
+        "half_life_h": 2.539930410006205
+      }
+    }
+  },
+  "raw_sha256": "4415ad47e6e3dd517e1fb897e5680800a1b1ff5beefe49d96c88fb12a77792e6",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

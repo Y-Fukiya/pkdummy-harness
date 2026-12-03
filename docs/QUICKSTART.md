@@ -296,7 +296,7 @@ event-aware raw CSVを直接渡さず、専用設定から実行します。
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
+  harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 ```bash

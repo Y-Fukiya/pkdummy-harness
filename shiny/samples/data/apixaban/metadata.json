@@ -1,0 +1,1130 @@
+{
+  "slug": "apixaban",
+  "name": "Apixaban",
+  "pk": {
+    "id": "OSP_apixaban",
+    "name": "Apixaban",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c"
+      }
+    ],
+    "pk_raw": {
+      "text": "Label: total clearance ~3.3 L/h; half-life ~12 h; absolute bioavailability ~50%. Treat CL/V as apparent (CL/F, V/F) for 1-comp template."
+    },
+    "pk_parsed": {
+      "half_life_h": 12.0,
+      "clearance": {
+        "value": 3.3,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 21.0,
+        "unit": "L",
+        "definition": "reported_IV_Vss_used_as_one_compartment_fixture_volume"
+      },
+      "bioavailability_frac": 0.5,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "DailyMed source_1 section 12.3 reports total clearance 3.3 L/h and Vss 21 L, not CL/F or V/F. Oral F is approximately 50%."
+    },
+    "derived": {
+      "ke_1_per_h": 0.15714285714285714,
+      "CL_abs_L_per_h_at_70kg": 3.3,
+      "V_abs_L_at_70kg": 21.0,
+      "CL_apparent_L_per_h_at_70kg": 6.6,
+      "V_apparent_L_at_70kg": 42.0,
+      "CL_systemic_L_per_h_at_70kg": 3.3,
+      "V_systemic_L_at_70kg": 21.0,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "total_systemic_clearance",
+        "value_basis": "label_reported",
+        "raw_value": 3.3,
+        "raw_unit": "L/h",
+        "normalized_value": 3.3,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "direct",
+          "formula": "reported value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 section 12.3 reports total CL. Its oral apparent half-life does not make this CL an apparent CL/F.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "Clinical Pharmacology, Pharmacokinetics",
+        "exact_quote": "total clearance of approximately 3.3 L/hour",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "reported value"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "steady_state_volume_Vss",
+        "value_basis": "label_reported",
+        "raw_value": 21,
+        "raw_unit": "L",
+        "normalized_value": 21,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "direct",
+          "formula": "reported value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 reports Vss 21 L. Using IV Vss as the volume in a one-compartment oral fixture is an approximation; it is not terminal Vz.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "Clinical Pharmacology, Pharmacokinetics",
+        "exact_quote": "approximately 21 liters",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "reported value"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "apparent_half_life_after_oral_administration",
+        "value_basis": "label_reported",
+        "raw_value": 12.0,
+        "raw_unit": "h",
+        "normalized_value": 12.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.half_life_h",
+          "assumptions": {}
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports an apparent half-life of approximately 12 hours following oral administration. It remains a check target for the one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Clinical Pharmacology, Elimination",
+        "exact_quote": "apparent half-life of approximately 12 hours following oral administration",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.half_life_h"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_1",
+        "source_field": "absolute_bioavailability_up_to_10mg",
+        "value_basis": "label_reported",
+        "raw_value": 50,
+        "raw_unit": "percent",
+        "normalized_value": 0.5,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "50 / 100",
+          "assumptions": {
+            "dose_context": "up to 10 mg oral"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 section 12.3 reports approximate absolute F 50% for doses up to 10 mg.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "Clinical Pharmacology, Pharmacokinetics",
+        "exact_quote": "approximately 50%",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "50 / 100"
+        }
+      }
+    },
+    "simulation_validity": {
+      "source_correction_date": "2026-10-28",
+      "status": "clinical_hold",
+      "review_date": "2026-10-28",
+      "correction_notes": [
+        "The earlier interpretation of total CL as apparent CL/F was replaced with the systemic total CL definition in DailyMed source_1.",
+        "The half-life-derived V was replaced with the reported Vss of 21 L, and F1 was changed to 0.5 with systemic CL of 3.3 L/h."
+      ],
+      "reasons": [
+        "The reported Vss of 21 L is used as the one-compartment V. This is an approximation of steady-state distribution, not an independently qualified one-compartment volume.",
+        "The retained systemic CL and V imply a half-life that differs from the reported oral apparent half-life of 12 h. The oral half-life remains a check-only reference and does not establish an absorption-limited mechanism.",
+        "KA, lag, IIV and residual errors are generic fixture assumptions. The fixture has not been qualified against independent concentration-time data."
+      ]
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_apixaban",
+      "title": "Apixaban (template from label/PopPK source)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 10
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 10,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c",
+        "source_locator": "2.1 Recommended Dose — Treatment of DVT and PE",
+        "source_context": "Adult DVT/PE initial treatment is 10 mg twice daily for seven days.",
+        "selection_reason": "Use one 10 mg administration from the initial-treatment regimen.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "APIXABAN tablet, film coated",
+        "source_quote": "10 mg taken orally twice daily for the first 7 days of therapy.",
+        "source_population": "Adults starting treatment for deep vein thrombosis or pulmonary embolism.",
+        "context_ja": "米国添付文書のDVT・PE初期治療で、最初の7日間は1回10 mgを1日2回、その後は1回5 mgを1日2回。モデルは初期の経口投与1回を表す。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 3.3,
+        "V": 21.0,
+        "KA": 1.2,
+        "F1": 0.5,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "The prior pk_raw text includes a mistaken fixture interpretation of total CL as apparent CL/F. That historical interpretation is superseded by the source_1 total/systemic CL and Vss definitions.",
+        "Use systemic CL3.3 L/h, reported Vss21 L and F1=0.5. Mapping Vss to one-compartment V is approximate; reported oral apparent half-life12 h remains check-only and is not used to derive V or establish an absorption-limited mechanism.",
+        "Source agreement does not validate the clinical model. KA, lag, IIV and residual errors remain generic fixture assumptions."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "include": [
+        "IPRED",
+        "DV",
+        "CP",
+        "AUC"
+      ],
+      "format": "csv"
+    },
+    "meta": {
+      "generated_by": "tools/template_gen.py",
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c"
+      ],
+      "pk_summary_raw": {
+        "half_life": null,
+        "clearance": null,
+        "volume": null,
+        "bioavailability": null,
+        "elimination": null
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "76245e10442dc6de9abb209c6be3149377ee74fd4bc14afed0af147970e826c3",
+      "text": "id: OSP_apixaban\nname: Apixaban\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c\npk_raw:\n  text: 'Label: total clearance ~3.3 L/h; half-life ~12 h; absolute bioavailability\n    ~50%. Treat CL/V as apparent (CL/F, V/F) for 1-comp template.'\npk_parsed:\n  half_life_h: 12.0\n  clearance:\n    value: 3.3\n    unit: L/h\n  volume:\n    value: 21.0\n    unit: L\n    definition: reported_IV_Vss_used_as_one_compartment_fixture_volume\n  bioavailability_frac: 0.5\n  clearance_basis: systemic\n  volume_basis: systemic\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: DailyMed source_1 section 12.3 reports total clearance 3.3\n    L/h and Vss 21 L, not CL/F or V/F. Oral F is approximately 50%.\nderived:\n  ke_1_per_h: 0.15714285714285714\n  CL_abs_L_per_h_at_70kg: 3.3\n  V_abs_L_at_70kg: 21.0\n  CL_apparent_L_per_h_at_70kg: 6.6\n  V_apparent_L_at_70kg: 42.0\n  CL_systemic_L_per_h_at_70kg: 3.3\n  V_systemic_L_at_70kg: 21.0\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: total_systemic_clearance\n    value_basis: label_reported\n    raw_value: 3.3\n    raw_unit: L/h\n    normalized_value: 3.3\n    normalized_unit: L/h\n    conversion:\n      method: direct\n      formula: reported value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 section 12.3 reports total CL. Its oral apparent half-life\n      does not make this CL an apparent CL/F.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: Clinical Pharmacology, Pharmacokinetics\n    exact_quote: total clearance of approximately 3.3 L/hour\n    selection:\n      rule: recorded_point_value\n      rationale: reported value\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: steady_state_volume_Vss\n    value_basis: label_reported\n    raw_value: 21\n    raw_unit: L\n    normalized_value: 21\n    normalized_unit: L\n    conversion:\n      method: direct\n      formula: reported value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 reports Vss 21 L. Using IV Vss as the volume in a one-compartment\n      oral fixture is an approximation; it is not terminal Vz.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: Clinical Pharmacology, Pharmacokinetics\n    exact_quote: approximately 21 liters\n    selection:\n      rule: recorded_point_value\n      rationale: reported value\n  t_half_h:\n    source_id: source_1\n    source_field: apparent_half_life_after_oral_administration\n    value_basis: label_reported\n    raw_value: 12.0\n    raw_unit: h\n    normalized_value: 12.0\n    normalized_unit: h\n    conversion:\n      method: direct\n      formula: pk_parsed.half_life_h\n      assumptions: {}\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports an apparent half-life of approximately\n      12 hours following oral administration. It remains a check target for the one-compartment\n      fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Clinical Pharmacology, Elimination\n    exact_quote: apparent half-life of approximately 12 hours following oral administration\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.half_life_h\n  bioavailability_frac:\n    source_id: source_1\n    source_field: absolute_bioavailability_up_to_10mg\n    value_basis: label_reported\n    raw_value: 50\n    raw_unit: percent\n    normalized_value: 0.5\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 50 / 100\n      assumptions:\n        dose_context: up to 10 mg oral\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 section 12.3 reports approximate absolute F 50% for doses\n      up to 10 mg.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: Clinical Pharmacology, Pharmacokinetics\n    exact_quote: approximately 50%\n    selection:\n      rule: recorded_point_value\n      rationale: 50 / 100\nsimulation_validity:\n  source_correction_date: '2026-10-28'\n  status: clinical_hold\n  review_date: '2026-10-28'\n  correction_notes:\n  - The earlier interpretation of total CL as apparent CL/F was replaced with the\n    systemic total CL definition in DailyMed source_1.\n  - The half-life-derived V was replaced with the reported Vss of 21 L, and F1 was\n    changed to 0.5 with systemic CL of 3.3 L/h.\n  reasons:\n  - The reported Vss of 21 L is used as the one-compartment V. This is an approximation\n    of steady-state distribution, not an independently qualified one-compartment volume.\n  - The retained systemic CL and V imply a half-life that differs from the reported\n    oral apparent half-life of 12 h. The oral half-life remains a check-only reference\n    and does not establish an absorption-limited mechanism.\n  - KA, lag, IIV and residual errors are generic fixture assumptions. The fixture\n    has not been qualified against independent concentration-time data.\n"
+    },
+    "targets.yml": {
+      "sha256": "832da8e8ded55f1decff01179bf07489402b6278f34e9e7feb48cbaebcc90dea",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: apixaban_dose10mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 10\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 1515.1515151515152\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    role: consistency_check\n    bioavailability_frac: 0.5\n  t_half:\n    phase: apparent_after_oral\n    value: 12.0\n    unit: h\n    summary: reported_approximate\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- Variability fields are placeholders unless you replace them with drug-specific PopPK values.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values as the independent\n  simulation parameters. The literature t_half is retained as a target/check and is not used to recalibrate\n  CL or V automatically.'\n- AUC is computed as F*Dose/CL_systemic and is a fixture consistency check, not an independent literature\n  AUC.\n- The prior pk_raw text includes a mistaken fixture interpretation of total CL as apparent CL/F. That\n  historical interpretation is superseded by the source_1 total/systemic CL and Vss definitions.\n- Use systemic CL3.3 L/h, reported Vss21 L and F1=0.5. Mapping Vss to one-compartment V is approximate;\n  reported oral apparent half-life12 h remains check-only and is not used to derive V or establish an\n  absorption-limited mechanism.\n- Source agreement does not validate the clinical model. KA, lag, IIV and residual errors remain generic\n  fixture assumptions.\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: The reported half-life remains check-only. CL and Vss are not recalibrated to force the\n    terminal half-life into a one-compartment model.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "fe059a0893cd9574246149c3422db09cd3ef570037f9697f9a3a620f2b42c1ed",
+      "text": "version: 0.1\nstudy:\n  id: OSP_apixaban\n  title: Apixaban (template from label/PopPK source)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 10\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 10\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c\n    source_locator: 2.1 Recommended Dose — Treatment of DVT and PE\n    source_context: Adult DVT/PE initial treatment is 10 mg twice daily for seven days.\n    selection_reason: Use one 10 mg administration from the initial-treatment regimen.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: APIXABAN tablet, film coated\n    source_quote: 10 mg taken orally twice daily for the first 7 days of therapy.\n    source_population: Adults starting treatment for deep vein thrombosis or pulmonary embolism.\n    context_ja: 米国添付文書のDVT・PE初期治療で、最初の7日間は1回10 mgを1日2回、その後は1回5 mgを1日2回。モデルは初期の経口投与1回を表す。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 3.3\n    V: 21.0\n    KA: 1.2\n    F1: 0.5\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture.\n    t_half is checked downstream and is not used to recalibrate theta.'\n  - The prior pk_raw text includes a mistaken fixture interpretation of total CL as apparent CL/F. That\n    historical interpretation is superseded by the source_1 total/systemic CL and Vss definitions.\n  - Use systemic CL3.3 L/h, reported Vss21 L and F1=0.5. Mapping Vss to one-compartment V is approximate;\n    reported oral apparent half-life12 h remains check-only and is not used to derive V or establish an\n    absorption-limited mechanism.\n  - Source agreement does not validate the clinical model. KA, lag, IIV and residual errors remain generic\n    fixture assumptions.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  include:\n  - IPRED\n  - DV\n  - CP\n  - AUC\n  format: csv\nmeta:\n  generated_by: tools/template_gen.py\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c\n  pk_summary_raw:\n    half_life: null\n    clearance: null\n    volume: null\n    bioavailability: null\n    elimination: null\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "source_correction_date": "2026-10-28",
+        "status": "clinical_hold",
+        "review_date": "2026-10-28",
+        "correction_notes": [
+          "The earlier interpretation of total CL as apparent CL/F was replaced with the systemic total CL definition in DailyMed source_1.",
+          "The half-life-derived V was replaced with the reported Vss of 21 L, and F1 was changed to 0.5 with systemic CL of 3.3 L/h."
+        ],
+        "reasons": [
+          "The reported Vss of 21 L is used as the one-compartment V. This is an approximation of steady-state distribution, not an independently qualified one-compartment volume.",
+          "The retained systemic CL and V imply a half-life that differs from the reported oral apparent half-life of 12 h. The oral half-life remains a check-only reference and does not establish an absorption-limited mechanism.",
+          "KA, lag, IIV and residual errors are generic fixture assumptions. The fixture has not been qualified against independent concentration-time data."
+        ]
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 12.0,
+        "implied_h": 4.410936603563289,
+        "ratio": 0.36757805029694074,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/apixaban/spec_pk1_oral.yml",
+        "pk_path": "drugs/apixaban/pk.yml",
+        "targets_path": "drugs/apixaban/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 10,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=095a08ac-cf0e-497e-a682-ddef38d6b29c",
+        "source_locator": "2.1 Recommended Dose — Treatment of DVT and PE",
+        "source_context": "Adult DVT/PE initial treatment is 10 mg twice daily for seven days.",
+        "selection_reason": "Use one 10 mg administration from the initial-treatment regimen.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "APIXABAN tablet, film coated",
+        "source_quote": "10 mg taken orally twice daily for the first 7 days of therapy.",
+        "source_population": "Adults starting treatment for deep vein thrombosis or pulmonary embolism.",
+        "context_ja": "米国添付文書のDVT・PE初期治療で、最初の7日間は1回10 mgを1日2回、その後は1回5 mgを1日2回。モデルは初期の経口投与1回を表す。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:07+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 3.3,
+        "V": 21.0,
+        "KA": 1.2,
+        "F1": 0.5,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "FAILED",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 1573.5018345083374,
+      "auc0_inf_geomean": 1497.9948238298985,
+      "auc0_inf_median": 1526.1249708447829,
+      "cmax_mean": 169.52823260864014,
+      "cmax_geomean": 167.28086158394845,
+      "cmax_median": 164.600441852486,
+      "tmax_h_mean": 2.48,
+      "tmax_h_median": 2.5,
+      "half_life_h_mean": 4.8051391510089845,
+      "half_life_h_median": 4.839674750878118,
+      "half_life_h_geomean": 4.0906279094784574,
+      "half_life_h_harmonic": 2.7764858470291496,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.5)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 1497.9948238298985,
+        "expected": 1515.1515151515152,
+        "rel_error": 0.011323416272267081,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 4.8051391510089845,
+        "expected": 12.0,
+        "rel_error": 0.599571737415918,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 4.8051391510089845,
+        "expected": 12.0,
+        "rel_error": 0.599571737415918,
+        "unit": "h",
+        "status": "FAIL"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 4.8051391510089845,
+        "expected": 4.410936603563289,
+        "rel_error": 0.08936935233375312,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 1497.9948238298985,
+        "expected": 1515.1515151515152,
+        "rel_error": 0.011323416272267081,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [
+      "targets.t_half: observed=4.80514 h, expected=12 h, rel_error=0.6",
+      "pk_parsed.half_life_h: observed=4.80514 h, expected=12 h, rel_error=0.6"
+    ],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 2551.108061036142,
+        "auc0_inf": 2582.950700144335,
+        "cmax": 136.642757806135,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.062259444939937514,
+        "half_life_h": 11.133205270760657
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 1522.0864793282446,
+        "auc0_inf": 1522.0870419900996,
+        "cmax": 228.027436140397,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2091693717139247,
+        "half_life_h": 3.313808206623788
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 1060.8288156722956,
+        "auc0_inf": 1060.8288816820275,
+        "cmax": 184.393348795891,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.23077579558858297,
+        "half_life_h": 3.003552338719516
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 2035.7589227470526,
+        "auc0_inf": 2036.4561551922554,
+        "cmax": 176.117598360238,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11325410605335895,
+        "half_life_h": 6.1202830053099655
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 1516.2023029292561,
+        "auc0_inf": 1516.3314425749277,
+        "cmax": 161.238383946838,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13229508288240588,
+        "half_life_h": 5.239402443823768
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 1241.620941416195,
+        "auc0_inf": 1241.6259048931856,
+        "cmax": 146.344366078913,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.17706255514830893,
+        "half_life_h": 3.914702236050756
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 1697.8557881007055,
+        "auc0_inf": 1701.3550489794914,
+        "cmax": 128.323300481041,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.08721738583990857,
+        "half_life_h": 7.947351022790893
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 1921.4158350439732,
+        "auc0_inf": 1921.7942463500667,
+        "cmax": 188.254801809618,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.12045289527222236,
+        "half_life_h": 5.754508258132272
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 1505.8321772418283,
+        "auc0_inf": 1505.9023512129106,
+        "cmax": 164.176456953613,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14106015889933943,
+        "half_life_h": 4.913840917013111
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 127,
+        "auc0_last": 623.7204616680074,
+        "auc0_inf": 623.7204616698845,
+        "cmax": 138.979213238658,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4317318396743204,
+        "half_life_h": 0.4841319871168174
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 1529.9901052432335,
+        "auc0_inf": 1530.1628996994662,
+        "cmax": 147.46964668075,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12895227083892058,
+        "half_life_h": 5.375222755292018
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 1353.5862098301263,
+        "auc0_inf": 1353.591101976765,
+        "cmax": 183.196843104665,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17699142739170615,
+        "half_life_h": 3.916275442120234
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 1744.7136697189385,
+        "auc0_inf": 1744.7674681176852,
+        "cmax": 195.229812481346,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14700290070577005,
+        "half_life_h": 4.7151938991142535
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 1851.5634491181527,
+        "auc0_inf": 1863.2967730014766,
+        "cmax": 111.59939211718,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.07178885783747246,
+        "half_life_h": 9.655358804136528
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 774.3373447542132,
+        "auc0_inf": 774.3373447599562,
+        "cmax": 156.751975173189,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.8865547546773058,
+        "half_life_h": 0.3674142925570733
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 1407.4072858758439,
+        "auc0_inf": 1407.407936064689,
+        "cmax": 227.070844706036,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2048327255284743,
+        "half_life_h": 3.3839669846290708
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 1607.744906706129,
+        "auc0_inf": 1607.81667751467,
+        "cmax": 176.183701959092,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14162843392585422,
+        "half_life_h": 4.894124444833047
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 1285.0070938109889,
+        "auc0_inf": 1285.010369639075,
+        "cmax": 175.827831740905,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1819816786825772,
+        "half_life_h": 3.8088844194528617
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 984.9842111755739,
+        "auc0_inf": 984.9888746208312,
+        "cmax": 116.262267024903,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1744940761140299,
+        "half_life_h": 3.972324998053123
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 1551.5496176235604,
+        "auc0_inf": 1551.8511725777137,
+        "cmax": 154.324504569608,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1205660735486358,
+        "half_life_h": 5.749106362664559
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 1584.2636600805859,
+        "auc0_inf": 1584.410837704239,
+        "cmax": 166.434082449454,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13108600127214043,
+        "half_life_h": 5.287728467061411
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 1612.6689684377818,
+        "auc0_inf": 1612.6783518476805,
+        "cmax": 186.261955496841,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.17165731057203537,
+        "half_life_h": 4.03797064191489
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 141,
+        "auc0_last": 982.2160795045988,
+        "auc0_inf": 982.2160795396154,
+        "cmax": 183.31016611398,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.9710260777714943,
+        "half_life_h": 0.7138296245871364
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 1479.056636846709,
+        "auc0_inf": 1479.3055339497682,
+        "cmax": 146.500500557425,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.12270327139352011,
+        "half_life_h": 5.648970664661105
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 2305.91958981493,
+        "auc0_inf": 2306.1201666300676,
+        "cmax": 217.450924066563,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.13321375483952735,
+        "half_life_h": 5.203270348433072
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 948.0610782189177,
+        "auc0_inf": 948.0611191069228,
+        "cmax": 152.080854511128,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.23529144358973575,
+        "half_life_h": 2.945908996880254
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 1243.8339909914812,
+        "auc0_inf": 1243.8471485393725,
+        "cmax": 158.582359420134,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16169087352615463,
+        "half_life_h": 4.286866447337387
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 1717.141263121716,
+        "auc0_inf": 1717.4826526741065,
+        "cmax": 155.858444429004,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12104222784614915,
+        "half_life_h": 5.72649060492319
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 1875.8487279358992,
+        "auc0_inf": 1876.3915702279767,
+        "cmax": 163.385455218559,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11576147021689476,
+        "half_life_h": 5.98771922351401
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 1730.1300292531123,
+        "auc0_inf": 1730.4157691442788,
+        "cmax": 161.878580674026,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12350501949758597,
+        "half_life_h": 5.612299673160195
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 1465.6697092481295,
+        "auc0_inf": 1465.6802026046837,
+        "cmax": 199.112016716641,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.16688233520598583,
+        "half_life_h": 4.153508396825712
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 1311.810264200144,
+        "auc0_inf": 1311.8105033939946,
+        "cmax": 190.926245563304,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.22201819349887053,
+        "half_life_h": 3.122028738439724
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 1158.4566080664783,
+        "auc0_inf": 1158.4568665673173,
+        "cmax": 167.158796698292,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.21655356177575946,
+        "half_life_h": 3.200811729329564
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 1093.0155642374511,
+        "auc0_inf": 1093.0156006373354,
+        "cmax": 198.981615163004,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.24576266336837094,
+        "half_life_h": 2.8203925326158865
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 1796.3907863912798,
+        "auc0_inf": 1796.4569316477046,
+        "cmax": 191.066969220588,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14485153202086298,
+        "half_life_h": 4.785225056923189
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 2525.5126918600995,
+        "auc0_inf": 2540.4537556356454,
+        "cmax": 146.817514401955,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07314451326416338,
+        "half_life_h": 9.476407041723355
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 1456.9796958805791,
+        "auc0_inf": 1457.222637019505,
+        "cmax": 138.103002068689,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12325839910180525,
+        "half_life_h": 5.623528989593971
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 2182.5278442738772,
+        "auc0_inf": 2182.538739155568,
+        "cmax": 227.526778378276,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.1759354057110194,
+        "half_life_h": 3.9397822044896746
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 3047.07801372391,
+        "auc0_inf": 3070.2921469555417,
+        "cmax": 163.288937086214,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.06998513252553445,
+        "half_life_h": 9.904206158458681
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 2009.7488583992713,
+        "auc0_inf": 2009.91045411293,
+        "cmax": 173.632227871052,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.13575776323322675,
+        "half_life_h": 5.105764591665704
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 1769.8812935914143,
+        "auc0_inf": 1770.0499153677622,
+        "cmax": 170.62822872537,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1315570748784296,
+        "half_life_h": 5.268794408818185
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 1097.3255846116926,
+        "auc0_inf": 1097.33871945919,
+        "cmax": 133.563076147931,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.16021129126531086,
+        "half_life_h": 4.326456488089153
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 2341.2027183381238,
+        "auc0_inf": 2341.3915765235647,
+        "cmax": 223.940747062201,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.134216917994888,
+        "half_life_h": 5.164380101369528
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 964.9431525539908,
+        "auc0_inf": 964.9452999166018,
+        "cmax": 146.103544802522,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.1831643958769691,
+        "half_life_h": 3.7842899393260354
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 131,
+        "auc0_last": 801.0419600666606,
+        "auc0_inf": 801.0419600695342,
+        "cmax": 154.076788116445,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 1.3855760458838873,
+        "half_life_h": 0.5002592117690462
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 1860.6959683871528,
+        "auc0_inf": 1860.7877323500438,
+        "cmax": 186.388372796255,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1410921124991411,
+        "half_life_h": 4.912728063123761
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 1815.004772187986,
+        "auc0_inf": 1816.570139996941,
+        "cmax": 149.723008493525,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09969933452558899,
+        "half_life_h": 6.952375197469759
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 1367.8438281649292,
+        "auc0_inf": 1367.8562300801254,
+        "cmax": 157.646020112829,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.16499487775735489,
+        "half_life_h": 4.20102241949173
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 1410.830734782183,
+        "auc0_inf": 1410.8716584374326,
+        "cmax": 165.024426751359,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.14748453715546006,
+        "half_life_h": 4.6997956119922915
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 1861.042351314354,
+        "auc0_inf": 1861.1885734599152,
+        "cmax": 204.545508149425,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13325940492079136,
+        "half_life_h": 5.201487887267304
+      }
+    }
+  },
+  "raw_sha256": "6bc6a21986500c5569bf6fade35e7adcfb4f0f120e5af020a77f8af3bdd2675e",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

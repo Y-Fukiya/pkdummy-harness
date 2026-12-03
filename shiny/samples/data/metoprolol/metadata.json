@@ -1,0 +1,1136 @@
+{
+  "slug": "metoprolol",
+  "name": "Metoprolol",
+  "pk": {
+    "id": "osp::metoprolol",
+    "name": "Metoprolol",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/6102500/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "3-7 hours",
+      "clearance": "48 L/h",
+      "volume_of_distribution": null,
+      "bioavailability": "約50%",
+      "elimination_route": "肝代謝"
+    },
+    "pk_parsed": {
+      "half_life_h": 5.0,
+      "half_life_h_range": [
+        3.0,
+        7.0
+      ],
+      "clearance": {
+        "value": 48.0,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 346.2468098133512,
+        "unit": "L",
+        "derived_from": "clearance and half_life_h assuming ke=ln(2)/t1/2"
+      },
+      "bioavailability_frac": 0.5,
+      "bioavailability_frac_range": [
+        0.5,
+        0.5
+      ],
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "source_reviewed",
+      "clearance_basis_note": "Source_2 reports 0.8 L/min after IV administration in healthy subjects, while source_1 reports oral F approximately 50% and a distribution-volume range of 3.2-5.6 L/kg. The repository therefore treats CL as systemic and keeps F separately; the one-compartment V remains a fixture derivation."
+    },
+    "derived": {
+      "ke_1_per_h": 0.13862943611198908,
+      "CL_abs_L_per_h_at_70kg": 48.0,
+      "V_abs_L_at_70kg": 346.2468098133512,
+      "CL_apparent_L_per_h_at_70kg": 96.0,
+      "V_apparent_L_at_70kg": 692.4936196267024,
+      "CL_systemic_L_per_h_at_70kg": 48.0,
+      "V_systemic_L_at_70kg": 346.2468098133512,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_2",
+        "source_field": "IV_total_clearance_in_healthy_subjects",
+        "value_basis": "literature_reported",
+        "raw_value": 0.8,
+        "raw_unit": "L/min",
+        "normalized_value": 48.0,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "0.8 L/min * 60 min/h",
+          "assumptions": {
+            "route_context": "IV"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_2 is a primary IV/oral study in healthy subjects and reports total body clearance of 0.8 +/- 0.1 L/min after 20 mg IV. The canonical value is the direct unit conversion to 48 L/h; it is not an oral CL/F value.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "Total body clearance in the healthy subjects was 0.8 +/- 0.1 L/min",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "0.8 L/min * 60 min/h"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "one_compartment_volume_from_systemic_CL_and_representative_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": 346.2468098133512,
+        "raw_unit": "L",
+        "normalized_value": 346.2468098133512,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "CL_abs_L_per_h_at_70kg * half_life_h / ln(2)",
+          "assumptions": {
+            "source_reported_volume_range_L_per_kg": [
+              3.2,
+              5.6
+            ],
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports Vd 3.2-5.6 L/kg (224-392 L at the repository's 70 kg reference), which brackets the committed fixture V. The exact one-compartment value is derived, not directly reported.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Clinical Pharmacokinetics, Distribution",
+        "exact_quote": "Vd 3.2-5.6 L/kg",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "CL_abs_L_per_h_at_70kg * half_life_h / ln(2)",
+          "depends_on": [
+            "CL_abs_L_per_h_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_1",
+        "source_field": "conventional_oral_bioavailability_relative_to_iv",
+        "value_basis": "literature_reported",
+        "raw_value": 50,
+        "raw_unit": "percent",
+        "normalized_value": 0.5,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "50 percent / 100",
+          "assumptions": {
+            "formulation_context": "conventional_immediate_release_metoprolol",
+            "comparison": "oral_peak_relative_to_iv_peak"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 states that conventional oral metoprolol peak levels approximate 50% of IV levels, indicating about 50% first-pass metabolism. This is not the 77% relative bioavailability reported for the extended-release formulation in the same label; the fixture selects conventional oral F.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Clinical Pharmacokinetics, Absorption",
+        "exact_quote": "conventional metoprolol tablets, however, approximate 50% of levels following intravenous administration",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "50 percent / 100"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "mean_elimination_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": 5.0,
+        "raw_unit": "h",
+        "normalized_value": 5.0,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "midpoint_of_reported_range",
+          "formula": "(3 h + 7 h) / 2",
+          "assumptions": {
+            "raw_range_context": "repository_raw_summary_3_to_7_h"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "The repository retains the existing 3-7 h summary and uses its midpoint only as a deterministic fixture representative. The current DailyMed label separately reports 3-4 h in usual subjects and 7-9 h in poor CYP2D6 metabolizers, so this midpoint must not be read as a directly observed population mean.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Clinical Pharmacokinetics, Elimination",
+        "exact_quote": "the plasma half-life ranges from approximately 3 to 7 hours",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "(3 h + 7 h) / 2 Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_metoprolol",
+      "title": "Metoprolol (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 100
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 100,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419",
+        "source_locator": "§2.2 Angina Pectoris; §11 Description (strength equivalence)",
+        "source_context": "The extended-release adult angina starting dose is 100 mg daily.",
+        "selection_reason": "Use one 100 mg administration. The existing first-order depot approximates the formulation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Metoprolol succinate tablet, extended release",
+        "source_quote": "The usual initial dosage is 100 mg daily, given in a single dose.",
+        "source_population": "Adults starting metoprolol succinate extended-release tablets for angina pectoris",
+        "context_ja": "米国徐放錠の狭心症開始量を1回分採用。製剤表示100 mgは酒石酸塩100 mg相当でコハク酸塩95 mg。徐放製剤に対する吸収モデルとFの妥当性は未確認。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 48.0,
+        "V": 346.2468098133512,
+        "KA": 1.2,
+        "F1": 0.5,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "CL and V are parameterized as systemic values; theta.F1=0.5 represents the label's approximate oral bioavailability.",
+        "The CL is an IV/systemic value summarized in source_2, while V is a one-compartment fixture derivation constrained by the source_1 Vd range. This is not a clinical model validation.",
+        "The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2). Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419",
+        "https://pubmed.ncbi.nlm.nih.gov/6102500/"
+      ],
+      "pk_summary_raw": {
+        "half_life": "3-7 hours",
+        "clearance": "48 L/h",
+        "volume": null,
+        "bioavailability": "約50%",
+        "elimination": "肝代謝"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "91b32a62e5f784e6d8c782bb48461e20ba9b3e8429dde94b0e207e3f75c3726f",
+      "text": "id: osp::metoprolol\nname: Metoprolol\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419\n- id: source_2\n  url: https://pubmed.ncbi.nlm.nih.gov/6102500/\npk_raw:\n  half_life: 3-7 hours\n  clearance: 48 L/h\n  volume_of_distribution: null\n  bioavailability: 約50%\n  elimination_route: 肝代謝\npk_parsed:\n  half_life_h: 5.0\n  half_life_h_range:\n  - 3.0\n  - 7.0\n  clearance:\n    value: 48.0\n    unit: L/h\n  volume:\n    value: 346.2468098133512\n    unit: L\n    derived_from: clearance and half_life_h assuming ke=ln(2)/t1/2\n  bioavailability_frac: 0.5\n  bioavailability_frac_range:\n  - 0.5\n  - 0.5\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: source_reviewed\n  clearance_basis_note: Source_2 reports 0.8 L/min after IV administration in healthy\n    subjects, while source_1 reports oral F approximately 50% and a distribution-volume\n    range of 3.2-5.6 L/kg. The repository therefore treats CL as systemic and keeps\n    F separately; the one-compartment V remains a fixture derivation.\nderived:\n  ke_1_per_h: 0.13862943611198908\n  CL_abs_L_per_h_at_70kg: 48.0\n  V_abs_L_at_70kg: 346.2468098133512\n  CL_apparent_L_per_h_at_70kg: 96.0\n  V_apparent_L_at_70kg: 692.4936196267024\n  CL_systemic_L_per_h_at_70kg: 48.0\n  V_systemic_L_at_70kg: 346.2468098133512\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_2\n    source_field: IV_total_clearance_in_healthy_subjects\n    value_basis: literature_reported\n    raw_value: 0.8\n    raw_unit: L/min\n    normalized_value: 48.0\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 0.8 L/min * 60 min/h\n      assumptions:\n        route_context: IV\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_2 is a primary IV/oral study in healthy subjects\n      and reports total body clearance of 0.8 +/- 0.1 L/min after 20 mg IV. The canonical\n      value is the direct unit conversion to 48 L/h; it is not an oral CL/F value.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: Total body clearance in the healthy subjects was 0.8 +/- 0.1 L/min\n    selection:\n      rule: recorded_point_value\n      rationale: 0.8 L/min * 60 min/h\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: one_compartment_volume_from_systemic_CL_and_representative_half_life\n    value_basis: derived_from_reported\n    raw_value: 346.2468098133512\n    raw_unit: L\n    normalized_value: 346.2468098133512\n    normalized_unit: L\n    conversion:\n      method: derived_formula\n      formula: CL_abs_L_per_h_at_70kg * half_life_h / ln(2)\n      assumptions:\n        source_reported_volume_range_L_per_kg:\n        - 3.2\n        - 5.6\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports Vd 3.2-5.6 L/kg (224-392 L at the repository's\n      70 kg reference), which brackets the committed fixture V. The exact one-compartment\n      value is derived, not directly reported.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Clinical Pharmacokinetics, Distribution\n    exact_quote: Vd 3.2-5.6 L/kg\n    selection:\n      rule: derived_value\n      rationale: CL_abs_L_per_h_at_70kg * half_life_h / ln(2)\n      depends_on:\n      - CL_abs_L_per_h_at_70kg\n      - t_half_h\n  bioavailability_frac:\n    source_id: source_1\n    source_field: conventional_oral_bioavailability_relative_to_iv\n    value_basis: literature_reported\n    raw_value: 50\n    raw_unit: percent\n    normalized_value: 0.5\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 50 percent / 100\n      assumptions:\n        formulation_context: conventional_immediate_release_metoprolol\n        comparison: oral_peak_relative_to_iv_peak\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 states that conventional oral metoprolol peak\n      levels approximate 50% of IV levels, indicating about 50% first-pass metabolism.\n      This is not the 77% relative bioavailability reported for the extended-release\n      formulation in the same label; the fixture selects conventional oral F.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Clinical Pharmacokinetics, Absorption\n    exact_quote: conventional metoprolol tablets, however, approximate 50% of levels\n      following intravenous administration\n    selection:\n      rule: recorded_point_value\n      rationale: 50 percent / 100\n  t_half_h:\n    source_id: source_1\n    source_field: mean_elimination_half_life\n    value_basis: derived_from_reported\n    raw_value: 5.0\n    raw_unit: h\n    normalized_value: 5.0\n    normalized_unit: h\n    conversion:\n      method: midpoint_of_reported_range\n      formula: (3 h + 7 h) / 2\n      assumptions:\n        raw_range_context: repository_raw_summary_3_to_7_h\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: The repository retains the existing 3-7 h summary and uses its\n      midpoint only as a deterministic fixture representative. The current DailyMed\n      label separately reports 3-4 h in usual subjects and 7-9 h in poor CYP2D6 metabolizers,\n      so this midpoint must not be read as a directly observed population mean.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Clinical Pharmacokinetics, Elimination\n    exact_quote: the plasma half-life ranges from approximately 3 to 7 hours\n    selection:\n      rule: range_midpoint\n      rationale: (3 h + 7 h) / 2 Retained as an explicit legacy fixture choice, not\n        a jointly fitted or clinically qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "a73878d1e4e9a231959c379edced4c5959d4dbab7b40037eb0beb8d7afa0f405",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: metoprolol_dose100mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 100\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 1041.6666666666667\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    bioavailability_frac: 0.5\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 5.0\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as F*Dose/CL_systemic because source_2's 48 L/h is an IV/systemic\n  clearance and source_1 reports oral F approximately 50%.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- The consistency target uses the selected oral bioavailability and systemic clearance,\n  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.\n- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "19425078474c851409889d6d86ca746ad9e6368ebe1d7d51230462b72aba8257",
+      "text": "version: 0.1\nstudy:\n  id: OSP_metoprolol\n  title: Metoprolol (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 100\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 100\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419\n    source_locator: §2.2 Angina Pectoris; §11 Description (strength equivalence)\n    source_context: The extended-release adult angina starting dose is 100 mg daily.\n    selection_reason: Use one 100 mg administration. The existing first-order depot approximates the formulation.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Metoprolol succinate tablet, extended release\n    source_quote: The usual initial dosage is 100 mg daily, given in a single dose.\n    source_population: Adults starting metoprolol succinate extended-release tablets for angina pectoris\n    context_ja: 米国徐放錠の狭心症開始量を1回分採用。製剤表示100 mgは酒石酸塩100 mg相当でコハク酸塩95 mg。徐放製剤に対する吸収モデルとFの妥当性は未確認。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 48.0\n    V: 346.2468098133512\n    KA: 1.2\n    F1: 0.5\n    ALAG1: 0.5\n  notes:\n  - CL and V are parameterized as systemic values; theta.F1=0.5 represents the label's\n    approximate oral bioavailability.\n  - The CL is an IV/systemic value summarized in source_2, while V is a one-compartment\n    fixture derivation constrained by the source_1 Vd range. This is not a clinical model\n    validation.\n  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419\n  - https://pubmed.ncbi.nlm.nih.gov/6102500/\n  pk_summary_raw:\n    half_life: 3-7 hours\n    clearance: 48 L/h\n    volume: null\n    bioavailability: 約50%\n    elimination: 肝代謝\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 5.0,
+        "implied_h": 4.999999999999999,
+        "ratio": 0.9999999999999998,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/metoprolol/spec_pk1_oral.yml",
+        "pk_path": "drugs/metoprolol/pk.yml",
+        "targets_path": "drugs/metoprolol/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 100,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cbc32a80-717b-4cf2-b76a-6d03a3720419",
+        "source_locator": "§2.2 Angina Pectoris; §11 Description (strength equivalence)",
+        "source_context": "The extended-release adult angina starting dose is 100 mg daily.",
+        "selection_reason": "Use one 100 mg administration. The existing first-order depot approximates the formulation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Metoprolol succinate tablet, extended release",
+        "source_quote": "The usual initial dosage is 100 mg daily, given in a single dose.",
+        "source_population": "Adults starting metoprolol succinate extended-release tablets for angina pectoris",
+        "context_ja": "米国徐放錠の狭心症開始量を1回分採用。製剤表示100 mgは酒石酸塩100 mg相当でコハク酸塩95 mg。徐放製剤に対する吸収モデルとFの妥当性は未確認。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:06+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 48.0,
+        "V": 346.2468098133512,
+        "KA": 1.2,
+        "F1": 0.5,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 1082.2810967261723,
+      "auc0_inf_geomean": 1030.4118880714782,
+      "auc0_inf_median": 1049.7546183190157,
+      "cmax_mean": 105.36218767812717,
+      "cmax_geomean": 103.9528354221753,
+      "cmax_median": 101.8741624943755,
+      "tmax_h_mean": 2.6,
+      "tmax_h_median": 2.5,
+      "half_life_h_mean": 5.550969588534894,
+      "half_life_h_median": 5.485820629842132,
+      "half_life_h_geomean": 5.001251828148396,
+      "half_life_h_harmonic": 3.862150803006858,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.5)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 1030.4118880714782,
+        "expected": 1041.6666666666667,
+        "rel_error": 0.010804587451381012,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 5.550969588534894,
+        "expected": 5.0,
+        "rel_error": 0.1101939177069788,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 5.550969588534894,
+        "expected": 5.0,
+        "rel_error": 0.1101939177069788,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 5.550969588534894,
+        "expected": 4.999999999999999,
+        "rel_error": 0.11019391770697899,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 1030.4118880714782,
+        "expected": 1041.6666666666667,
+        "rel_error": 0.010804587451381012,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 1739.3510884727873,
+        "auc0_inf": 1776.0970564168545,
+        "cmax": 83.9573119780797,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.054924494585107286,
+        "half_life_h": 12.620001072306477
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 1047.1653197210621,
+        "auc0_inf": 1047.1675258669086,
+        "cmax": 141.613240242085,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.18490762465520572,
+        "half_life_h": 3.7486132973285753
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 730.0913536029016,
+        "auc0_inf": 730.0916639211057,
+        "cmax": 115.06313103656,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2069826109540358,
+        "half_life_h": 3.3488184218232275
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 1399.2390189708333,
+        "auc0_inf": 1400.465722704726,
+        "cmax": 109.260369687383,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09991210103596027,
+        "half_life_h": 6.937569857633846
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 1042.7643405362958,
+        "auc0_inf": 1043.032185324565,
+        "cmax": 99.3496179349799,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.11670589595110759,
+        "half_life_h": 5.939264463985009
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 853.9246274705303,
+        "auc0_inf": 853.939344038177,
+        "cmax": 91.7670268698192,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.15622235559586084,
+        "half_life_h": 4.43692695527573
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 1165.1732893065102,
+        "auc0_inf": 1170.1612175273249,
+        "cmax": 78.6912722410758,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07694213009320805,
+        "half_life_h": 9.00868197592481
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 1321.1622517867522,
+        "auc0_inf": 1321.8732729404169,
+        "cmax": 116.290824515056,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10626496084352421,
+        "half_life_h": 6.522819705176466
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 1035.644543947123,
+        "auc0_inf": 1035.8007592701574,
+        "cmax": 101.881698534549,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12443806066992602,
+        "half_life_h": 5.570218443041551
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 140,
+        "auc0_last": 429.25321899733063,
+        "auc0_inf": 429.2532189975663,
+        "cmax": 87.8204750628278,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.104725497200061,
+        "half_life_h": 0.32932901771848466
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 1051.9953083872192,
+        "auc0_inf": 1052.3417107711225,
+        "cmax": 91.7848238226856,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11376268618238816,
+        "half_life_h": 6.092922062763782
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 931.2215050007165,
+        "auc0_inf": 931.2362218571284,
+        "cmax": 113.451025674726,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.15613145485695856,
+        "half_life_h": 4.439510162734211
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 1199.9695942003282,
+        "auc0_inf": 1200.095327431386,
+        "cmax": 121.23146403501,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12966007400586044,
+        "half_life_h": 5.345879877629995
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 1266.6235303817834,
+        "auc0_inf": 1281.2782919328858,
+        "cmax": 68.701296684451,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06333133099469748,
+        "half_life_h": 10.944775195360732
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 532.9198988979081,
+        "auc0_inf": 532.9199013205379,
+        "cmax": 98.4062108875967,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.26818752181458194,
+        "half_life_h": 2.584561637581221
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 968.6576358866912,
+        "auc0_inf": 968.6601155368824,
+        "cmax": 140.049366466908,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1813792416019444,
+        "half_life_h": 3.821535333580944
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 1105.748289200856,
+        "auc0_inf": 1105.908847739647,
+        "cmax": 109.350960579061,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12496045630938823,
+        "half_life_h": 5.546932213850034
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 884.02714403357,
+        "auc0_inf": 884.0374078641255,
+        "cmax": 108.918614333373,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1605678676351472,
+        "half_life_h": 4.316848637081982
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 677.4322647929484,
+        "auc0_inf": 677.4458323358574,
+        "cmax": 72.8637030735192,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.15391148312044933,
+        "half_life_h": 4.503544287319332
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 1066.8872386302598,
+        "auc0_inf": 1067.4548056052317,
+        "cmax": 94.9840462043421,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1063614064244991,
+        "half_life_h": 6.516904992714416
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 1089.5426341071616,
+        "auc0_inf": 1089.844760373147,
+        "cmax": 102.767390875593,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.11564613446142902,
+        "half_life_h": 5.9936908724876385
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 1109.098667180682,
+        "auc0_inf": 1109.1252956127985,
+        "cmax": 116.693855750395,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.15146682958512692,
+        "half_life_h": 4.576230864926006
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 675.8139872756334,
+        "auc0_inf": 675.8139903080341,
+        "cmax": 114.847336355711,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2723716853548286,
+        "half_life_h": 2.5448576993491705
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 1017.0351865686142,
+        "auc0_inf": 1017.5115969315436,
+        "cmax": 90.7055675537723,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10824844815241397,
+        "half_life_h": 6.403299006965837
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 1585.4776267715201,
+        "auc0_inf": 1585.8919541524067,
+        "cmax": 135.246041877365,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11752292913226592,
+        "half_life_h": 5.897974001140189
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 652.2467934204185,
+        "auc0_inf": 652.2469959496523,
+        "cmax": 95.0849319938134,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.21251292602021188,
+        "half_life_h": 3.261670683005987
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 855.695295964738,
+        "auc0_inf": 855.7301898156205,
+        "cmax": 98.0733170135335,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.14262957256924036,
+        "half_life_h": 4.859771841659645
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 1180.480383583235,
+        "auc0_inf": 1181.1206741388787,
+        "cmax": 96.8201032463547,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10677830758810236,
+        "half_life_h": 6.491460636684397
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 1289.401462982215,
+        "auc0_inf": 1290.3755532562232,
+        "cmax": 101.375823937369,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10212089204940211,
+        "half_life_h": 6.787515920098188
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 1189.508631339888,
+        "auc0_inf": 1190.0564615412359,
+        "cmax": 100.664580282268,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1089543695213564,
+        "half_life_h": 6.361811679558936
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 1008.5757114015987,
+        "auc0_inf": 1008.6048777516912,
+        "cmax": 123.164466486745,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1471730040036432,
+        "half_life_h": 4.709744054302152
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 902.3729023338043,
+        "auc0_inf": 902.3739326214215,
+        "cmax": 119.660417015404,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.19425113317235976,
+        "half_life_h": 3.5683044378686493
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 796.8782641989001,
+        "auc0_inf": 796.8793363194093,
+        "cmax": 104.725772905173,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.19189190338471285,
+        "half_life_h": 3.6121752316474502
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 752.352943775107,
+        "auc0_inf": 752.3531402535401,
+        "cmax": 123.059284561465,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.21356865948889947,
+        "half_life_h": 3.2455472737373836
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 1235.3873855605818,
+        "auc0_inf": 1235.538692226422,
+        "cmax": 118.479232415062,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.12777591843238678,
+        "half_life_h": 5.42470904583423
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 1728.0138776620718,
+        "auc0_inf": 1746.8202138212835,
+        "cmax": 90.8785336950852,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.06452733212096068,
+        "half_life_h": 10.741915987795618
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 1001.7299211184605,
+        "auc0_inf": 1002.1952259240919,
+        "cmax": 85.3923885658522,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.10873794067627784,
+        "half_life_h": 6.374474045112771
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 1500.832531023678,
+        "auc0_inf": 1500.8638492402358,
+        "cmax": 143.228021361467,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.1552138149739859,
+        "half_life_h": 4.465756998989542
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 2082.694350861074,
+        "auc0_inf": 2111.0524512546663,
+        "cmax": 101.258568707823,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.061740089059752146,
+        "half_life_h": 11.22685747811469
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 1381.7358815768916,
+        "auc0_inf": 1382.071882515046,
+        "cmax": 109.039692983219,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.11976465360070998,
+        "half_life_h": 5.787577216821142
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 1216.946086089747,
+        "auc0_inf": 1217.2908587041193,
+        "cmax": 106.187977789223,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11606306887987072,
+        "half_life_h": 5.972159682227398
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 754.8130417188178,
+        "auc0_inf": 754.847356588124,
+        "cmax": 82.9348334603482,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1413370196752881,
+        "half_life_h": 4.904215343951658
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 1609.773183144626,
+        "auc0_inf": 1610.1669017119468,
+        "cmax": 139.336955239746,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.11838696202228327,
+        "half_life_h": 5.854928352916754
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 664.1653216495366,
+        "auc0_inf": 664.1721693180862,
+        "cmax": 89.9377191256577,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.1616002420072462,
+        "half_life_h": 4.289270683944052
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 551.116128759945,
+        "auc0_inf": 551.1161287946898,
+        "cmax": 98.3686114715347,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.3173151201686686,
+        "half_life_h": 2.184412706811776
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 1279.4855450088262,
+        "auc0_inf": 1279.688163104015,
+        "cmax": 116.142644264595,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1245119641835104,
+        "half_life_h": 5.5669122650604
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 1246.8747970030574,
+        "auc0_inf": 1249.346473914836,
+        "cmax": 92.3309526925236,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08795351992412681,
+        "half_life_h": 7.880835026931149
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 940.7421322778619,
+        "auc0_inf": 940.7755671509512,
+        "cmax": 98.2745219687316,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1455623377576325,
+        "half_life_h": 4.7618579863293
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 970.4570846199856,
+        "auc0_inf": 970.5534262104885,
+        "cmax": 101.866626454202,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.13012011603934948,
+        "half_life_h": 5.326979422231159
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 1280.0600878022183,
+        "auc0_inf": 1280.3662874014074,
+        "cmax": 126.126733992239,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1175641631149924,
+        "half_life_h": 5.895905369410583
+      }
+    }
+  },
+  "raw_sha256": "d6060e0467837849c0af5fe7ec95095b57815744dc41ccd379798bdc0f88bbb7",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

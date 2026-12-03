@@ -304,7 +304,7 @@ For repeated oral doses, use the dedicated configuration. It separates dosing ev
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
+  harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 ```bash

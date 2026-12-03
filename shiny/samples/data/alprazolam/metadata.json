@@ -1,0 +1,1095 @@
+{
+  "slug": "alprazolam",
+  "name": "Alprazolam",
+  "pk": {
+    "id": "osp::alprazolam",
+    "name": "Alprazolam",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/8513649/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "9-16 hours",
+      "clearance": "0.7-1.5 mL/min/kg",
+      "volume_of_distribution": "0.8-1.3 L/kg",
+      "bioavailability": "80-100%",
+      "elimination_route": "肝代謝"
+    },
+    "pk_parsed": {
+      "half_life_h": 12.5,
+      "half_life_h_range": [
+        9.0,
+        16.0
+      ],
+      "clearance": {
+        "value": 0.09,
+        "unit": "L/h/kg"
+      },
+      "volume": {
+        "value": 1.3,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 0.9,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "apparent",
+      "volume_basis": "apparent",
+      "clearance_basis_source": "confirmed",
+      "clearance_basis_note": "The cited oral PK summary reports clearance and volume after oral dosing; this fixture treats them as apparent CL/F and V/F. Systemic CL cannot be identified from oral data alone without an IV or explicitly F-linked estimate."
+    },
+    "derived": {
+      "ke_1_per_h": 0.06923076923076923,
+      "CL_abs_L_per_h_at_70kg": 6.3,
+      "V_abs_L_at_70kg": 91.0,
+      "CL_apparent_L_per_h_at_70kg": 6.3,
+      "V_apparent_L_at_70kg": 91.0,
+      "CL_systemic_L_per_h_at_70kg": 5.67,
+      "V_systemic_L_at_70kg": 81.9,
+      "notes": [
+        "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
+        "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "oral_clearance_after_single_1_mg_dose",
+        "value_basis": "derived_from_reported",
+        "raw_value": 1.5,
+        "raw_unit": "mL/min/kg",
+        "normalized_value": 6.3,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion_and_body_weight_scaling",
+          "formula": "1.5 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg",
+          "assumptions": {
+            "range_summary": "upper_bound",
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_1 reports oral alprazolam clearance of 0.7 to 1.5 mL/min/kg after a single 1 mg dose. The fixture deliberately uses the upper bound and retains it as apparent CL/F; systemic CL is not identified from this oral summary alone.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "clearance of 0.7 to 1.5 ml/min/kg",
+        "selection": {
+          "rule": "upper_bound",
+          "rationale": "1.5 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set. Existing source summary selects the upper bound; half-life uses a separate midpoint."
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "oral_volume_of_distribution_after_single_1_mg_dose",
+        "value_basis": "derived_from_reported",
+        "raw_value": 1.3,
+        "raw_unit": "L/kg",
+        "normalized_value": 91.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "1.3 L/kg * 70 kg",
+          "assumptions": {
+            "range_summary": "upper_bound",
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_1 reports an oral alprazolam volume of distribution of 0.8 to 1.3 L/kg after a single 1 mg dose. The fixture uses the upper bound as apparent V/F and does not imply a systemic Vd.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "volume of distribution of 0.8 to 1.3 L/kg",
+        "selection": {
+          "rule": "upper_bound",
+          "rationale": "1.3 L/kg * 70 kg Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set. Existing source summary selects the upper bound; half-life uses a separate midpoint."
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "oral_elimination_half_life_after_single_1_mg_dose",
+        "value_basis": "derived_from_reported",
+        "raw_value": "9-16",
+        "raw_unit": "h",
+        "normalized_value": 12.5,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "midpoint of reported 9-16 h range",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_1 reports an oral alprazolam elimination half-life of 9 to 16 h. The fixture midpoint remains a check target and is not used to force CL/F or V/F agreement.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "midpoint of reported 9-16 h range Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_alprazolam",
+      "title": "Alprazolam (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 1
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 1,
+        "source_unit": "mg",
+        "source_url": "https://link.springer.com/article/10.1007/BF00431449",
+        "source_locator": "Abstract, first and final sentences (Psychopharmacology 84, 452–456, 1984)",
+        "source_context": "Six fasting men aged 20 to 32 received a 1 mg oral tablet and a 1 mg IV dose in a crossover study.",
+        "selection_reason": "Use the study oral tablet dose.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics and pharmacodynamics of alprazolam after oral and IV administration",
+        "source_quote": "IV and oral alprazolam are very similar after a 1.0-mg dose.",
+        "source_population": "Six fasting male subjects aged 20–32 years in a crossover study.",
+        "context_ja": "ヒトPK原著。経口錠と静注を比較したクロスオーバー試験の経口期1 mgを採用。承認開始用量を示す引用ではない。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "sampling": {
+      "t_end_h": 75.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 6.3,
+        "V": 91.0,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://pubmed.ncbi.nlm.nih.gov/8513649/"
+      ],
+      "pk_summary_raw": {
+        "half_life": "9-16 hours",
+        "clearance": "0.7-1.5 mL/min/kg",
+        "volume": "0.8-1.3 L/kg",
+        "bioavailability": "80-100%",
+        "elimination": "肝代謝"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "76f135ff674b3384827a1d7ce2a757c7b258bb738611d3632686b0bdd03c4624",
+      "text": "id: osp::alprazolam\nname: Alprazolam\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://pubmed.ncbi.nlm.nih.gov/8513649/\npk_raw:\n  half_life: 9-16 hours\n  clearance: 0.7-1.5 mL/min/kg\n  volume_of_distribution: 0.8-1.3 L/kg\n  bioavailability: 80-100%\n  elimination_route: 肝代謝\npk_parsed:\n  half_life_h: 12.5\n  half_life_h_range:\n  - 9.0\n  - 16.0\n  clearance:\n    value: 0.09\n    unit: L/h/kg\n  volume:\n    value: 1.3\n    unit: L/kg\n  bioavailability_frac: 0.9\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: apparent\n  volume_basis: apparent\n  clearance_basis_source: confirmed\n  clearance_basis_note: The cited oral PK summary reports clearance and volume after\n    oral dosing; this fixture treats them as apparent CL/F and V/F. Systemic CL cannot\n    be identified from oral data alone without an IV or explicitly F-linked estimate.\nderived:\n  ke_1_per_h: 0.06923076923076923\n  CL_abs_L_per_h_at_70kg: 6.3\n  V_abs_L_at_70kg: 91.0\n  CL_apparent_L_per_h_at_70kg: 6.3\n  V_apparent_L_at_70kg: 91.0\n  CL_systemic_L_per_h_at_70kg: 5.67\n  V_systemic_L_at_70kg: 81.9\n  notes:\n  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).\n  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs\n    as apparent and set F1=1.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: oral_clearance_after_single_1_mg_dose\n    value_basis: derived_from_reported\n    raw_value: 1.5\n    raw_unit: mL/min/kg\n    normalized_value: 6.3\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion_and_body_weight_scaling\n      formula: 1.5 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg\n      assumptions:\n        range_summary: upper_bound\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_1 reports oral alprazolam clearance of 0.7 to 1.5\n      mL/min/kg after a single 1 mg dose. The fixture deliberately uses the upper\n      bound and retains it as apparent CL/F; systemic CL is not identified from this\n      oral summary alone.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract\n    exact_quote: clearance of 0.7 to 1.5 ml/min/kg\n    selection:\n      rule: upper_bound\n      rationale: 1.5 mL/min/kg * 60 min/h / 1000 mL/L * 70 kg Retained as an explicit\n        legacy fixture choice, not a jointly fitted or clinically qualified parameter\n        set. Existing source summary selects the upper bound; half-life uses a separate\n        midpoint.\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: oral_volume_of_distribution_after_single_1_mg_dose\n    value_basis: derived_from_reported\n    raw_value: 1.3\n    raw_unit: L/kg\n    normalized_value: 91.0\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: 1.3 L/kg * 70 kg\n      assumptions:\n        range_summary: upper_bound\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_1 reports an oral alprazolam volume of distribution\n      of 0.8 to 1.3 L/kg after a single 1 mg dose. The fixture uses the upper bound\n      as apparent V/F and does not imply a systemic Vd.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract\n    exact_quote: volume of distribution of 0.8 to 1.3 L/kg\n    selection:\n      rule: upper_bound\n      rationale: 1.3 L/kg * 70 kg Retained as an explicit legacy fixture choice, not\n        a jointly fitted or clinically qualified parameter set. Existing source summary\n        selects the upper bound; half-life uses a separate midpoint.\n  t_half_h:\n    source_id: source_1\n    source_field: oral_elimination_half_life_after_single_1_mg_dose\n    value_basis: derived_from_reported\n    raw_value: 9-16\n    raw_unit: h\n    normalized_value: 12.5\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: midpoint of reported 9-16 h range\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: PubMed source_1 reports an oral alprazolam elimination half-life\n      of 9 to 16 h. The fixture midpoint remains a check target and is not used to\n      force CL/F or V/F agreement.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: range_midpoint\n      rationale: midpoint of reported 9-16 h range Retained as an explicit legacy\n        fixture choice, not a jointly fitted or clinically qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\n"
+    },
+    "targets.yml": {
+      "sha256": "5939c66aa25a49b211cba838ef5d9822a906780f2728f0c64798d9f7fc208f8e",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: alprazolam_dose1mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 1\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 158.73015873015873\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 12.5\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 3.125\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as Dose/CL_apparent for this apparent-basis oral fixture; it is not an independent literature AUC.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "421ff2e87f16cb4c098b1711442f7a675a7797f0225f66cea88139cdbbe19bc6",
+      "text": "version: 0.1\nstudy:\n  id: OSP_alprazolam\n  title: Alprazolam (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 1\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 1\n    source_unit: mg\n    source_url: https://link.springer.com/article/10.1007/BF00431449\n    source_locator: Abstract, first and final sentences (Psychopharmacology 84, 452–456, 1984)\n    source_context: Six fasting men aged 20 to 32 received a 1 mg oral tablet and a 1 mg IV dose in a crossover\n      study.\n    selection_reason: Use the study oral tablet dose.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Pharmacokinetics and pharmacodynamics of alprazolam after oral and IV administration\n    source_quote: IV and oral alprazolam are very similar after a 1.0-mg dose.\n    source_population: Six fasting male subjects aged 20–32 years in a crossover study.\n    context_ja: ヒトPK原著。経口錠と静注を比較したクロスオーバー試験の経口期1 mgを採用。承認開始用量を示す引用ではない。\n    evidence_kind: human_PK_study\nsampling:\n  t_end_h: 75.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 6.3\n    V: 91.0\n    KA: 1.2\n    F1: 1.0\n    ALAG1: 0.5\n  notes:\n  - 'Apparent CL/F,V/F parameterization: theta.F1=1; exposure is Dose/CL_apparent.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://pubmed.ncbi.nlm.nih.gov/8513649/\n  pk_summary_raw:\n    half_life: 9-16 hours\n    clearance: 0.7-1.5 mL/min/kg\n    volume: 0.8-1.3 L/kg\n    bioavailability: 80-100%\n    elimination: 肝代謝\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 12.5,
+        "implied_h": 10.012125941421433,
+        "ratio": 0.8009700753137146,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/alprazolam/spec_pk1_oral.yml",
+        "pk_path": "drugs/alprazolam/pk.yml",
+        "targets_path": "drugs/alprazolam/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 1,
+        "source_unit": "mg",
+        "source_url": "https://link.springer.com/article/10.1007/BF00431449",
+        "source_locator": "Abstract, first and final sentences (Psychopharmacology 84, 452–456, 1984)",
+        "source_context": "Six fasting men aged 20 to 32 received a 1 mg oral tablet and a 1 mg IV dose in a crossover study.",
+        "selection_reason": "Use the study oral tablet dose.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics and pharmacodynamics of alprazolam after oral and IV administration",
+        "source_quote": "IV and oral alprazolam are very similar after a 1.0-mg dose.",
+        "source_population": "Six fasting male subjects aged 20–32 years in a crossover study.",
+        "context_ja": "ヒトPK原著。経口錠と静注を比較したクロスオーバー試験の経口期1 mgを採用。承認開始用量を示す引用ではない。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:02+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0,
+        72.5,
+        73.0,
+        73.5,
+        74.0,
+        74.5,
+        75.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7550,
+      "dose_rows": 50,
+      "output_rows": 7600
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 6.3,
+        "V": 91.0,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 165.20396532717285,
+      "auc0_inf_geomean": 157.32394713260422,
+      "auc0_inf_median": 160.27333299638866,
+      "cmax_mean": 8.956273657945738,
+      "cmax_geomean": 8.821216244846097,
+      "cmax_median": 8.58279950290316,
+      "tmax_h_mean": 3.09,
+      "tmax_h_median": 3.0,
+      "half_life_h_mean": 11.174380357870065,
+      "half_life_h_median": 10.985040941705229,
+      "half_life_h_geomean": 10.363886567118875,
+      "half_life_h_harmonic": 9.58026077881454,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / (CL/F)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 157.32394713260422,
+        "expected": 158.73015873015873,
+        "rel_error": 0.008859133064593456,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 11.174380357870065,
+        "expected": 12.5,
+        "rel_error": 0.10604957137039478,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 11.174380357870065,
+        "expected": 12.5,
+        "rel_error": 0.10604957137039478,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 11.174380357870065,
+        "expected": 10.01212594142143,
+        "rel_error": 0.1160846780442744,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 157.32394713260422,
+        "expected": 158.73015873015873,
+        "rel_error": 0.008859133064593456,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 151,
+        "auc0_last": 234.87352164321788,
+        "auc0_inf": 270.82550684492435,
+        "cmax": 6.79172047612187,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.027428903871305033,
+        "half_life_h": 25.27068466943321
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 151,
+        "auc0_last": 159.81029336822928,
+        "auc0_inf": 159.98724964982176,
+        "cmax": 12.1748400705015,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09234301682951607,
+        "half_life_h": 7.506221957634712
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 151,
+        "auc0_last": 111.63970108760653,
+        "auc0_inf": 111.69348848659105,
+        "cmax": 9.75097285025085,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10335889304757906,
+        "half_life_h": 6.706217144187775
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 151,
+        "auc0_last": 208.17392667811464,
+        "auc0_inf": 213.63387938379068,
+        "cmax": 9.15199057824538,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.04989572623604066,
+        "half_life_h": 13.891914856212104
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 151,
+        "auc0_last": 157.10298585865584,
+        "auc0_inf": 159.25495049373504,
+        "cmax": 8.22543557185585,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05828205679321474,
+        "half_life_h": 11.892977336390816
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 151,
+        "auc0_last": 129.87899180013912,
+        "auc0_inf": 130.3078279686818,
+        "cmax": 8.024033425733,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07801179694883986,
+        "half_life_h": 8.88515849743227
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 151,
+        "auc0_last": 168.16193882572557,
+        "auc0_inf": 178.58426909861288,
+        "cmax": 6.34849577402047,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.038424477375815336,
+        "half_life_h": 18.0392090640696
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 151,
+        "auc0_last": 197.7864717078138,
+        "auc0_inf": 201.79378705728598,
+        "cmax": 9.56126261242953,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.053068079586650496,
+        "half_life_h": 13.061470962561634
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 151,
+        "auc0_last": 156.4995653331149,
+        "auc0_inf": 158.11792274916436,
+        "cmax": 8.49879600429017,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.062143229632238395,
+        "half_life_h": 11.154025702590092
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 151,
+        "auc0_last": 65.66472498308731,
+        "auc0_inf": 65.66490155706089,
+        "cmax": 8.0816083275804,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1742756928722926,
+        "half_life_h": 3.977302681377811
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 151,
+        "auc0_last": 158.09478503400348,
+        "auc0_inf": 160.55941634295556,
+        "cmax": 7.74376245987606,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.056812070435286355,
+        "half_life_h": 12.20070268957188
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 151,
+        "auc0_last": 141.8197821768185,
+        "auc0_inf": 142.26982151260123,
+        "cmax": 9.52675487724135,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.0779682190404154,
+        "half_life_h": 8.890124580127287
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 151,
+        "auc0_last": 181.64542633334923,
+        "auc0_inf": 183.19601194673538,
+        "cmax": 10.1666049617177,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06475218451559073,
+        "half_life_h": 10.704614612547203
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 151,
+        "auc0_last": 176.34284201104305,
+        "auc0_inf": 195.39196245957802,
+        "cmax": 5.58944765405055,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.031627314747780966,
+        "half_life_h": 21.916093291118806
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 151,
+        "auc0_last": 81.52524745123573,
+        "auc0_inf": 81.52890440075267,
+        "cmax": 8.63560045370804,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.13585967842337965,
+        "half_life_h": 5.101934500388629
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 151,
+        "auc0_last": 148.03373175327462,
+        "auc0_inf": 148.21568327437225,
+        "cmax": 11.7649883496778,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.09058230521538224,
+        "half_life_h": 7.652125643212693
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 151,
+        "auc0_last": 167.13094702339518,
+        "auc0_inf": 168.82506103472184,
+        "cmax": 9.11756201155326,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06240397058753011,
+        "half_life_h": 11.107421114938695
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 151,
+        "auc0_last": 134.6856111825607,
+        "auc0_inf": 135.0492974029889,
+        "cmax": 9.20815802061969,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.08018922749668445,
+        "half_life_h": 8.643893976763955
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 151,
+        "auc0_last": 103.01356638885957,
+        "auc0_inf": 103.38181160711909,
+        "cmax": 6.3444080580985,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07686263698073104,
+        "half_life_h": 9.017998962665212
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 151,
+        "auc0_last": 159.7604285460733,
+        "auc0_inf": 162.97807081857871,
+        "cmax": 7.78643594597846,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05311605534267194,
+        "half_life_h": 13.049673513746235
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 151,
+        "auc0_last": 164.05316743097197,
+        "auc0_inf": 166.39284350357167,
+        "cmax": 8.50279817859646,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05775320108456761,
+        "half_life_h": 12.00188331630267
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 151,
+        "auc0_last": 168.5809848629868,
+        "auc0_inf": 169.24319117288567,
+        "cmax": 10.1700930525436,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07564045976498113,
+        "half_life_h": 9.163709246527452
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 151,
+        "auc0_last": 103.28568256867248,
+        "auc0_inf": 103.29027479369218,
+        "cmax": 10.3865299299084,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1364043458032329,
+        "half_life_h": 5.08156229538192
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 151,
+        "auc0_last": 152.45935105723825,
+        "auc0_inf": 155.32877109712348,
+        "cmax": 7.46458038844467,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.054058750314622595,
+        "half_life_h": 12.822108845021761
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 151,
+        "auc0_last": 238.6218365623513,
+        "auc0_inf": 241.907772125182,
+        "cmax": 11.6335699379949,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05868967372333889,
+        "half_life_h": 11.810377134270968
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 151,
+        "auc0_last": 99.60957302818316,
+        "auc0_inf": 99.65014381166212,
+        "cmax": 8.3265552019787,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.10608158845232829,
+        "half_life_h": 6.534095036401503
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 151,
+        "auc0_last": 130.0537811413308,
+        "auc0_inf": 130.73150371475657,
+        "cmax": 8.14199850732295,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07122749087400937,
+        "half_life_h": 9.731455819299006
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 151,
+        "auc0_last": 176.59526901930906,
+        "auc0_inf": 180.18091531796,
+        "cmax": 8.15747148560389,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05332451966456664,
+        "half_life_h": 12.998657745444849
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 151,
+        "auc0_last": 192.17818114408246,
+        "auc0_inf": 196.83209943515322,
+        "cmax": 8.52999855209828,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05099865726126951,
+        "half_life_h": 13.591479026769395
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 151,
+        "auc0_last": 178.24801891377965,
+        "auc0_inf": 181.56786905167485,
+        "cmax": 8.4560489343277,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05441119368810399,
+        "half_life_h": 12.739054844729297
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 151,
+        "auc0_last": 153.56602331742508,
+        "auc0_inf": 154.2351700717819,
+        "cmax": 10.1688342880351,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.07349780937849681,
+        "half_life_h": 9.430854965899687
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 151,
+        "auc0_last": 137.6824776501894,
+        "auc0_inf": 137.79281968022283,
+        "cmax": 10.4916152581956,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09704816970744456,
+        "half_life_h": 7.1423003921605535
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 151,
+        "auc0_last": 121.5747436203539,
+        "auc0_inf": 121.68087615990895,
+        "cmax": 9.17267544113032,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09588821134626269,
+        "half_life_h": 7.228700700828759
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 151,
+        "auc0_last": 115.11888382908208,
+        "auc0_inf": 115.16192689232027,
+        "cmax": 10.4937799406076,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10671285394948793,
+        "half_life_h": 6.495442253733027
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 151,
+        "auc0_last": 186.814645394321,
+        "auc0_inf": 188.5436424720879,
+        "cmax": 10.0763504090904,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06381007336358735,
+        "half_life_h": 10.862660768471763
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 151,
+        "auc0_last": 241.1936333567305,
+        "auc0_inf": 266.32964572264166,
+        "cmax": 7.52777926605475,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.032224626855024696,
+        "half_life_h": 21.50985901802195
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 151,
+        "auc0_last": 150.10865659715822,
+        "auc0_inf": 152.91802137626428,
+        "cmax": 7.15053616643916,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05430309078841411,
+        "half_life_h": 12.76441488866104
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 151,
+        "auc0_last": 228.08984480878553,
+        "auc0_inf": 228.91349228888444,
+        "cmax": 12.9675883614827,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.07751582430568238,
+        "half_life_h": 8.942008767481214
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 151,
+        "auc0_last": 287.7670410148815,
+        "auc0_inf": 321.81369147270254,
+        "cmax": 8.49485181562297,
+        "tmax_h": 5.5,
+        "terminal_ke_1_per_h": 0.03083264668553399,
+        "half_life_h": 22.480949742311772
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 151,
+        "auc0_last": 208.00849983668505,
+        "auc0_inf": 210.74897727745542,
+        "cmax": 9.658646847165,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.05980908380126526,
+        "half_life_h": 11.589329521635003
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 151,
+        "auc0_last": 183.07555832487193,
+        "auc0_inf": 185.70982858244508,
+        "cmax": 9.01228986466319,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.057961550434620035,
+        "half_life_h": 11.958741188985401
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 151,
+        "auc0_last": 114.6365103474223,
+        "auc0_inf": 115.26836412841432,
+        "cmax": 6.96905802641964,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.0705829951425807,
+        "half_life_h": 9.820314073662615
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 151,
+        "auc0_last": 242.39735324285786,
+        "auc0_inf": 245.6215056665084,
+        "cmax": 11.9386927061569,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.059122540947609936,
+        "half_life_h": 11.723907150306031
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 151,
+        "auc0_last": 101.39098414301148,
+        "auc0_inf": 101.64887087897539,
+        "cmax": 7.36884635398558,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.08069552191885743,
+        "half_life_h": 8.58966103790657
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 151,
+        "auc0_last": 84.20793109005395,
+        "auc0_inf": 84.20829778686104,
+        "cmax": 9.32075475460612,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.16909084227484428,
+        "half_life_h": 4.099259139257745
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 151,
+        "auc0_last": 193.1829838478203,
+        "auc0_inf": 195.22660944907534,
+        "cmax": 9.95036768049133,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06218066210142492,
+        "half_life_h": 11.147311031029714
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 151,
+        "auc0_last": 183.17904440888626,
+        "auc0_inf": 190.63620066844214,
+        "cmax": 7.535930219249,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0439233359123401,
+        "half_life_h": 15.780841007688766
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 151,
+        "auc0_last": 142.87991933720798,
+        "auc0_inf": 143.57019776368247,
+        "cmax": 8.48639546837047,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.07269237502500658,
+        "half_life_h": 9.535349207141723
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 151,
+        "auc0_last": 147.0038142912895,
+        "auc0_inf": 148.22482246824183,
+        "cmax": 8.460835461731,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.06498138964577116,
+        "half_life_h": 10.666856839142001
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 151,
+        "auc0_last": 193.01267722736634,
+        "auc0_inf": 195.56009743799223,
+        "cmax": 10.3053319154201,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05871090045233962,
+        "half_life_h": 11.806107132058532
+      }
+    }
+  },
+  "raw_sha256": "ee595594382ab0876ef9d048e2a3848f30a413eb7a04b1797c5f4c92a3445330",
+  "display_grid_points": 151,
+  "sampling_override": []
+}

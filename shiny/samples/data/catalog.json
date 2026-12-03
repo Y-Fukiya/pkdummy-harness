@@ -1,0 +1,335 @@
+[
+  {
+    "slug": "abciximab",
+    "name": "Abciximab",
+    "route": "iv_bolus",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "aciclovir",
+    "name": "Aciclovir",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "WARN",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "albuterol",
+    "name": "Albuterol",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "alfentanil",
+    "name": "Alfentanil",
+    "route": "iv_bolus",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "alprazolam",
+    "name": "Alprazolam",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 75.0
+  },
+  {
+    "slug": "amikacin",
+    "name": "Amikacin",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "apixaban",
+    "name": "Apixaban",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "atazanavir",
+    "name": "Atazanavir",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "buprenorphine",
+    "name": "Buprenorphine",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "carbamazepine",
+    "name": "Carbamazepine",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "cda1",
+    "name": "CDA1",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 3938.5
+  },
+  {
+    "slug": "cimetidine",
+    "name": "Cimetidine",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "clarithromycin",
+    "name": "Clarithromycin",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "dapagliflozin",
+    "name": "Dapagliflozin",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "WARN",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "efavirenz",
+    "name": "Efavirenz",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "erythromycin",
+    "name": "Erythromycin",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "ethinylestradiol",
+    "name": "Ethinylestradiol",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "felodipine",
+    "name": "Felodipine",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 147.0
+  },
+  {
+    "slug": "fluconazole",
+    "name": "Fluconazole",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "fluvoxamine",
+    "name": "Fluvoxamine",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "inulin",
+    "name": "Inulin",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "itraconazole",
+    "name": "Itraconazole",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "WARN",
+    "t_end_h": 132.0
+  },
+  {
+    "slug": "mefenamic_acid",
+    "name": "Mefenamic acid",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "metoprolol",
+    "name": "Metoprolol",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "mexiletine",
+    "name": "Mexiletine",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "moclobemide",
+    "name": "Moclobemide",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "montelukast",
+    "name": "Montelukast",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "WARN",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "motavizumab_medi_524",
+    "name": "Motavizumab (MEDI-524)",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 168.0
+  },
+  {
+    "slug": "motavizumab_yte",
+    "name": "Motavizumab-YTE",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "omeprazole",
+    "name": "Omeprazole",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "raltegravir",
+    "name": "Raltegravir",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "sildenafil",
+    "name": "Sildenafil",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "WARN",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "sufentanil",
+    "name": "Sufentanil",
+    "route": "sublingual",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "tefibazumab",
+    "name": "Tefibazumab",
+    "route": "iv_infusion",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 168.0
+  },
+  {
+    "slug": "tizanidine",
+    "name": "Tizanidine",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "FAILED",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "triazolam",
+    "name": "Triazolam",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "WARN",
+    "t_end_h": 72.0
+  },
+  {
+    "slug": "verapamil",
+    "name": "Verapamil",
+    "route": "oral",
+    "subjects": 50,
+    "concentration_unit": "ng/mL",
+    "validation_status": "OK",
+    "t_end_h": 72.0
+  }
+]

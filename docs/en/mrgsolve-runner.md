@@ -101,7 +101,7 @@ With `simulation.engine: mrgsolve`, the harness starts the R runner, then builds
 
 ```bash
 python3 tools/run_harness.py \
-  --config harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
+  harness_examples/demo_repeated_oral_trough_ss_50_mrgsolve.yml
 ```
 
 The harness extracts `EVID=1` records into `raw/dosing_events.csv`, which supplies the dose records for EX and PopPK. Although `raw/sim_full.csv` contains both dose and observation rows, sampling-time extraction uses only `EVID=0`. Both simulation engines therefore use the same definitions for troughs and the final NCA interval. Subject-specific `CL_I` is available for repeated-model QC against the Dose/CL-derived target.

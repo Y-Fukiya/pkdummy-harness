@@ -1,0 +1,1156 @@
+{
+  "slug": "aciclovir",
+  "name": "Aciclovir",
+  "pk": {
+    "id": "osp::aciclovir",
+    "name": "Aciclovir",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=e8a0f9f8-294f-4dd6-bd55-10a6253f1aa8"
+      },
+      {
+        "id": "source_2",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/6355048/"
+      },
+      {
+        "id": "source_3",
+        "url": "https://www.sciencedirect.com/science/article/pii/S2590170220300339"
+      },
+      {
+        "id": "source_4",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=69a98000-adef-4323-89a7-09e035a257d4"
+      },
+      {
+        "id": "source_5",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/7048912/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "2.5 to 3.3 hours",
+      "clearance": "327 mL/min/1.73 m2",
+      "volume_of_distribution": "about two-thirds of body weight at steady state (source_5); legacy summary 0.6 L/kg retained as context",
+      "bioavailability": "10% to 20%",
+      "elimination_route": "腎排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 2.5,
+      "half_life_h_range": [
+        2.5,
+        3.3
+      ],
+      "clearance": {
+        "value": 19.62,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 0.6666666666666666,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 0.1,
+      "weight_ref_kg_for_abs": 70.0,
+      "normalization_reference": {
+        "type": "body_surface_area",
+        "value": 1.73,
+        "unit": "m2",
+        "mapping_to_70kg": "not_applied",
+        "note": "The reported clearance is normalized per 1.73 m2; the repository retains the standard-adult value as a fixture reference and does not infer an individual BSA from body weight."
+      },
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "Systemic basis reviewed against DailyMed source_4: intravenous acyclovir clearance is reported as 327 mL/min/1.73 m2. The repository retains the standard-adult BSA-normalized value as a fixture reference and does not infer an individual BSA from the 70 kg reference weight. The spec uses F1=bioavailability; this remains a workflow fixture, not a clinical PK model."
+    },
+    "derived": {
+      "ke_1_per_h": 0.4204285714285715,
+      "CL_abs_L_per_h_at_70kg": 19.62,
+      "V_abs_L_at_70kg": 46.666666666666664,
+      "CL_apparent_L_per_h_at_70kg": 196.2,
+      "V_apparent_L_at_70kg": 466.66666666666663,
+      "CL_systemic_L_per_h_at_70kg": 19.62,
+      "V_systemic_L_at_70kg": 46.666666666666664,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_4",
+        "source_field": "total_body_clearance_normalized_to_1_73_m2",
+        "value_basis": "label_reported",
+        "raw_value": 327,
+        "raw_unit": "mL/min/1.73 m2",
+        "normalized_value": 19.62,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "327 mL/min/1.73 m2 * 60 min/h / 1000 mL/L",
+          "assumptions": {
+            "bsa_reference_m2": 1.73,
+            "mapping_to_70kg": "not_applied"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_4 reports total body clearance of 327 mL/min/1.73 m2 after intravenous administration. The normalized value is retained as the standard-adult BSA reference; no individual BSA-to-70-kg conversion is applied. Clearance is used as a deterministic fixture parameter and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "DailyMed injection label, Clinical Pharmacology, Table 2, normal renal function (CrCl >80 mL/min/1.73 m2)",
+        "exact_quote": "Total Body Clearance ... 327",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "327 mL/min/1.73 m2 * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_5",
+        "source_field": "IV_Vss_about_two_thirds_body_weight",
+        "value_basis": "literature_reported",
+        "raw_value": 0.6666666666666666,
+        "raw_unit": "L/kg",
+        "normalized_value": 46.666666666666664,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "(2/3) L/kg * 70 kg",
+          "assumptions": {
+            "weight_ref_kg_for_abs": 70.0
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_5 states that acyclovir Vss is about two-thirds of body weight. The canonical value is the explicit 2/3 approximation scaled to 70 kg; source_5 also states that acyclovir disposition is best described by a two-compartment model, so this V is only a one-compartment fixture input.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract",
+        "exact_quote": "The volume of distribution at steady state is about two-thirds of the body weight.",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "(2/3) L/kg * 70 kg"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_1",
+        "source_field": "average_oral_bioavailability_range",
+        "value_basis": "derived_from_reported",
+        "raw_value": "10-20",
+        "raw_unit": "percent",
+        "normalized_value": 0.1,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "lower bound of reported average oral bioavailability range (10% to 20%)",
+          "assumptions": {
+            "range_summary": "lower_bound",
+            "dose_dependence": true
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports average oral bioavailability of 10% to 20% and states that bioavailability decreases with increasing dose. The canonical F=0.1 is the lower-bound fixture value, not a dose-invariant clinical estimate.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "Clinical Pharmacology, Pharmacokinetics, Table 1",
+        "exact_quote": "Average oral bioavailability 10% to 20%",
+        "selection": {
+          "rule": "lower_bound",
+          "rationale": "lower bound of reported average oral bioavailability range (10% to 20%) Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "adult_half_life_range_normal_renal_function",
+        "value_basis": "derived_from_reported",
+        "raw_value": "2.5-3.3",
+        "raw_unit": "h",
+        "normalized_value": 2.5,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "lower bound of reported adult half-life range (2.5 to 3.3 h)",
+          "assumptions": {
+            "range_summary": "lower_bound"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports adult half-life of 2.5 to 3.3 h in subjects with normal renal function. Canonical t_half_h retains the fixture lower bound of that source range and remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed tablet label, Clinical Pharmacology, Table 1",
+        "exact_quote": "Plasma elimination half-life 2.5 to 3.3 hr",
+        "selection": {
+          "rule": "lower_bound",
+          "rationale": "lower bound of reported adult half-life range (2.5 to 3.3 h) Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    },
+    "fixture_limitations": [
+      {
+        "code": "dose_dependent_bioavailability",
+        "statement": "Oral bioavailability decreases with dose, and plasma concentrations rise less than proportionally across the 200, 400 and 800 mg repeated-dose comparisons. Fixed F1=0.1 does not reproduce this dose dependence.",
+        "source_id": "source_1",
+        "source_locator": "CLINICAL PHARMACOLOGY, Pharmacokinetics, Tables 1-2",
+        "checked_date": "2026-10-28"
+      }
+    ]
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_aciclovir",
+      "title": "Aciclovir (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 200
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a1086845-ba08-4fb2-81dc-aea9c68bf2c3",
+        "source_locator": "Dosage and Administration — Genital Herpes — Treatment of Initial Genital Herpes",
+        "source_context": "Adult oral tablets. The source treatment schedule is 200 mg every 4 hours, five times daily.",
+        "selection_reason": "Use one 200 mg administration from the labeled oral regimen.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "ACYCLOVIR tablet",
+        "source_quote": "200mg every 4 hours, 5 times daily for 10 days.",
+        "source_population": "Adults with an initial episode of genital herpes.",
+        "context_ja": "米国添付文書にある経口投与1回200 mgを採用。4時間ごと、1日5回、10日間のうち1回をモデル化する。掲載製品の包装規格は400 mg錠で、200 mgは1錠の含量を示さない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 19.62,
+        "V": 46.666666666666664,
+        "KA": 1.2,
+        "F1": 0.1,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=e8a0f9f8-294f-4dd6-bd55-10a6253f1aa8",
+        "https://pubmed.ncbi.nlm.nih.gov/6355048/",
+        "https://www.sciencedirect.com/science/article/pii/S2590170220300339"
+      ],
+      "pk_summary_raw": {
+        "half_life": "2.5 to 3.3 hours",
+        "clearance": "327 mL/min/1.73 m2",
+        "volume": "0.6 L/kg",
+        "bioavailability": "10% to 20%",
+        "elimination": "腎排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "3808cffcd29fdc08688d740d579566461977bd9d5663a45f923d01127514c7fd",
+      "text": "id: osp::aciclovir\nname: Aciclovir\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=e8a0f9f8-294f-4dd6-bd55-10a6253f1aa8\n- id: source_2\n  url: https://pubmed.ncbi.nlm.nih.gov/6355048/\n- id: source_3\n  url: https://www.sciencedirect.com/science/article/pii/S2590170220300339\n- id: source_4\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=69a98000-adef-4323-89a7-09e035a257d4\n- id: source_5\n  url: https://pubmed.ncbi.nlm.nih.gov/7048912/\npk_raw:\n  half_life: 2.5 to 3.3 hours\n  clearance: 327 mL/min/1.73 m2\n  volume_of_distribution: about two-thirds of body weight at steady state (source_5);\n    legacy summary 0.6 L/kg retained as context\n  bioavailability: 10% to 20%\n  elimination_route: 腎排泄\npk_parsed:\n  half_life_h: 2.5\n  half_life_h_range:\n  - 2.5\n  - 3.3\n  clearance:\n    value: 19.62\n    unit: L/h\n  volume:\n    value: 0.6666666666666666\n    unit: L/kg\n  bioavailability_frac: 0.1\n  weight_ref_kg_for_abs: 70.0\n  normalization_reference:\n    type: body_surface_area\n    value: 1.73\n    unit: m2\n    mapping_to_70kg: not_applied\n    note: The reported clearance is normalized per 1.73 m2; the repository retains\n      the standard-adult value as a fixture reference and does not infer an individual\n      BSA from body weight.\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: 'Systemic basis reviewed against DailyMed source_4: intravenous\n    acyclovir clearance is reported as 327 mL/min/1.73 m2. The repository retains\n    the standard-adult BSA-normalized value as a fixture reference and does not infer\n    an individual BSA from the 70 kg reference weight. The spec uses F1=bioavailability;\n    this remains a workflow fixture, not a clinical PK model.'\nderived:\n  ke_1_per_h: 0.4204285714285715\n  CL_abs_L_per_h_at_70kg: 19.62\n  V_abs_L_at_70kg: 46.666666666666664\n  CL_apparent_L_per_h_at_70kg: 196.2\n  V_apparent_L_at_70kg: 466.66666666666663\n  CL_systemic_L_per_h_at_70kg: 19.62\n  V_systemic_L_at_70kg: 46.666666666666664\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_4\n    source_field: total_body_clearance_normalized_to_1_73_m2\n    value_basis: label_reported\n    raw_value: 327\n    raw_unit: mL/min/1.73 m2\n    normalized_value: 19.62\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 327 mL/min/1.73 m2 * 60 min/h / 1000 mL/L\n      assumptions:\n        bsa_reference_m2: 1.73\n        mapping_to_70kg: not_applied\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_4 reports total body clearance of 327 mL/min/1.73\n      m2 after intravenous administration. The normalized value is retained as the\n      standard-adult BSA reference; no individual BSA-to-70-kg conversion is applied.\n      Clearance is used as a deterministic fixture parameter and is not recalibrated\n      to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: DailyMed injection label, Clinical Pharmacology, Table 2, normal\n      renal function (CrCl >80 mL/min/1.73 m2)\n    exact_quote: Total Body Clearance ... 327\n    selection:\n      rule: recorded_point_value\n      rationale: 327 mL/min/1.73 m2 * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_5\n    source_field: IV_Vss_about_two_thirds_body_weight\n    value_basis: literature_reported\n    raw_value: 0.6666666666666666\n    raw_unit: L/kg\n    normalized_value: 46.666666666666664\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: (2/3) L/kg * 70 kg\n      assumptions:\n        weight_ref_kg_for_abs: 70.0\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_5 states that acyclovir Vss is about two-thirds of\n      body weight. The canonical value is the explicit 2/3 approximation scaled to\n      70 kg; source_5 also states that acyclovir disposition is best described by\n      a two-compartment model, so this V is only a one-compartment fixture input.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract\n    exact_quote: The volume of distribution at steady state is about two-thirds of\n      the body weight.\n    selection:\n      rule: recorded_point_value\n      rationale: (2/3) L/kg * 70 kg\n  bioavailability_frac:\n    source_id: source_1\n    source_field: average_oral_bioavailability_range\n    value_basis: derived_from_reported\n    raw_value: 10-20\n    raw_unit: percent\n    normalized_value: 0.1\n    normalized_unit: fraction\n    conversion:\n      method: derived_formula\n      formula: lower bound of reported average oral bioavailability range (10% to\n        20%)\n      assumptions:\n        range_summary: lower_bound\n        dose_dependence: true\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports average oral bioavailability of 10% to\n      20% and states that bioavailability decreases with increasing dose. The canonical\n      F=0.1 is the lower-bound fixture value, not a dose-invariant clinical estimate.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: Clinical Pharmacology, Pharmacokinetics, Table 1\n    exact_quote: Average oral bioavailability 10% to 20%\n    selection:\n      rule: lower_bound\n      rationale: lower bound of reported average oral bioavailability range (10% to\n        20%) Retained as an explicit legacy fixture choice, not a jointly fitted or\n        clinically qualified parameter set.\n  t_half_h:\n    source_id: source_1\n    source_field: adult_half_life_range_normal_renal_function\n    value_basis: derived_from_reported\n    raw_value: 2.5-3.3\n    raw_unit: h\n    normalized_value: 2.5\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: lower bound of reported adult half-life range (2.5 to 3.3 h)\n      assumptions:\n        range_summary: lower_bound\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports adult half-life of 2.5 to 3.3 h in subjects\n      with normal renal function. Canonical t_half_h retains the fixture lower bound\n      of that source range and remains a check target only. CL and V are not jointly\n      calibrated to match terminal half-life in this deterministic one-compartment\n      fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed tablet label, Clinical Pharmacology, Table 1\n    exact_quote: Plasma elimination half-life 2.5 to 3.3 hr\n    selection:\n      rule: lower_bound\n      rationale: lower bound of reported adult half-life range (2.5 to 3.3 h) Retained\n        as an explicit legacy fixture choice, not a jointly fitted or clinically qualified\n        parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\nfixture_limitations:\n- code: dose_dependent_bioavailability\n  statement: Oral bioavailability decreases with dose, and plasma concentrations rise\n    less than proportionally across the 200, 400 and 800 mg repeated-dose comparisons.\n    Fixed F1=0.1 does not reproduce this dose dependence.\n  source_id: source_1\n  source_locator: CLINICAL PHARMACOLOGY, Pharmacokinetics, Tables 1-2\n  checked_date: '2026-10-28'\n"
+    },
+    "targets.yml": {
+      "sha256": "6585f729c3f92eead25bbd94c9f64949eda91e227e0e508e448e7da1ad4ca0f6",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: aciclovir_dose200mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 200\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 1019.367991845056\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    bioavailability_frac: 0.1\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 2.5\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- AUC is computed as F*Dose/CL_systemic for this systemic-basis oral fixture; it is not an independent literature AUC.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- The consistency target uses the selected oral bioavailability and systemic clearance,\n  AUC = F × dose / CL. An observed AUC from a separate study would be needed for external validation.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values\n  as the independent simulation parameters. The literature t_half is retained as a\n  target/check and is not used to recalibrate CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h\n  beyond the library warning threshold. t_half WARN/FAILED in demo validation may\n  be expected and this drug can be used as a stress-test fixture.'\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: t_half is retained as a check target only. CL/V are used for one-compartment\n    fixture generation and are not jointly calibrated to match literature terminal\n    half-life.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "6cd739e8e589d106c1677458c10b5355652c5b7b8c217afd6a69efd08b4e0d92",
+      "text": "version: 0.1\nstudy:\n  id: OSP_aciclovir\n  title: Aciclovir (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 200\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 200\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a1086845-ba08-4fb2-81dc-aea9c68bf2c3\n    source_locator: Dosage and Administration — Genital Herpes — Treatment of Initial Genital Herpes\n    source_context: Adult oral tablets. The source treatment schedule is 200 mg every 4 hours, five times\n      daily.\n    selection_reason: Use one 200 mg administration from the labeled oral regimen.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: ACYCLOVIR tablet\n    source_quote: 200mg every 4 hours, 5 times daily for 10 days.\n    source_population: Adults with an initial episode of genital herpes.\n    context_ja: 米国添付文書にある経口投与1回200 mgを採用。4時間ごと、1日5回、10日間のうち1回をモデル化する。掲載製品の包装規格は400 mg錠で、200 mgは1錠の含量を示さない。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 19.62\n    V: 46.666666666666664\n    KA: 1.2\n    F1: 0.1\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the extracted bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this\n    1-compartment fixture. t_half is checked downstream and is not used to recalibrate\n    theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch\n    for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.'\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=e8a0f9f8-294f-4dd6-bd55-10a6253f1aa8\n  - https://pubmed.ncbi.nlm.nih.gov/6355048/\n  - https://www.sciencedirect.com/science/article/pii/S2590170220300339\n  pk_summary_raw:\n    half_life: 2.5 to 3.3 hours\n    clearance: 327 mL/min/1.73 m2\n    volume: 0.6 L/kg\n    bioavailability: 10% to 20%\n    elimination: 腎排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 2.5,
+        "implied_h": 1.6486681155010587,
+        "ratio": 0.6594672462004235,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/aciclovir/spec_pk1_oral.yml",
+        "pk_path": "drugs/aciclovir/pk.yml",
+        "targets_path": "drugs/aciclovir/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a1086845-ba08-4fb2-81dc-aea9c68bf2c3",
+        "source_locator": "Dosage and Administration — Genital Herpes — Treatment of Initial Genital Herpes",
+        "source_context": "Adult oral tablets. The source treatment schedule is 200 mg every 4 hours, five times daily.",
+        "selection_reason": "Use one 200 mg administration from the labeled oral regimen.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "ACYCLOVIR tablet",
+        "source_quote": "200mg every 4 hours, 5 times daily for 10 days.",
+        "source_population": "Adults with an initial episode of genital herpes.",
+        "context_ja": "米国添付文書にある経口投与1回200 mgを採用。4時間ごと、1日5回、10日間のうち1回をモデル化する。掲載製品の包装規格は400 mg錠で、200 mgは1錠の含量を示さない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:04:53+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 19.62,
+        "V": 46.666666666666664,
+        "KA": 1.2,
+        "F1": 0.1,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "WARN",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 1051.7061631925526,
+      "auc0_inf_geomean": 1000.321032850312,
+      "auc0_inf_median": 1019.2060839211531,
+      "cmax_mean": 235.26138706407113,
+      "cmax_geomean": 232.11394023361024,
+      "cmax_median": 230.36369533838848,
+      "tmax_h_mean": 1.89,
+      "tmax_h_median": 2.0,
+      "half_life_h_mean": 1.6199588679069463,
+      "half_life_h_median": 0.5179221527798684,
+      "half_life_h_geomean": 0.7993942498497552,
+      "half_life_h_harmonic": 0.5130839639011467,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.1)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 1000.321032850312,
+        "expected": 1019.367991845056,
+        "rel_error": 0.01868506677384391,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 1.6199588679069463,
+        "expected": 2.5,
+        "rel_error": 0.3520164528372215,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 1.6199588679069463,
+        "expected": 2.5,
+        "rel_error": 0.3520164528372215,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 1.6199588679069463,
+        "expected": 1.648668115501059,
+        "rel_error": 0.017413600302076202,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 1000.321032850312,
+        "expected": 1019.367991845056,
+        "rel_error": 0.01868506677384391,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [
+      "targets.t_half: observed=1.61996 h, expected=2.5 h, rel_error=0.352",
+      "pk_parsed.half_life_h: observed=1.61996 h, expected=2.5 h, rel_error=0.352"
+    ],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 1733.3166469543692,
+        "auc0_inf": 1733.3302683950415,
+        "cmax": 210.087531242832,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.16658122384099716,
+        "half_life_h": 4.161016257279744
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 87,
+        "auc0_last": 1013.8742450575345,
+        "auc0_inf": 1013.8742450711715,
+        "cmax": 309.430754794195,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.3643780463960198,
+        "half_life_h": 0.5080316136652017
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 76,
+        "auc0_last": 703.0210303139387,
+        "auc0_inf": 703.0210303179756,
+        "cmax": 257.801854778184,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.9232079155875894,
+        "half_life_h": 0.3604119840304271
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 1364.5023658869354,
+        "auc0_inf": 1364.5023667395424,
+        "cmax": 249.08196366688,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2911759514809322,
+        "half_life_h": 2.380509712545187
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 1012.4639838574697,
+        "auc0_inf": 1012.4639838904286,
+        "cmax": 235.53273196681,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.3660782259860369,
+        "half_life_h": 1.8934400665129523
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 112,
+        "auc0_last": 830.8796920004359,
+        "auc0_inf": 830.8796920019215,
+        "cmax": 191.730739087678,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.313244624853482,
+        "half_life_h": 0.5278126918945352
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 1137.974865469454,
+        "auc0_inf": 1137.9749391575288,
+        "cmax": 198.124932825041,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2336276338741552,
+        "half_life_h": 2.9668886726529653
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 1284.0634379468763,
+        "auc0_inf": 1284.063438011803,
+        "cmax": 277.001587584227,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2694582734063715,
+        "half_life_h": 2.572372975590941
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 126,
+        "auc0_last": 1006.2999722759791,
+        "auc0_inf": 1006.2999722825081,
+        "cmax": 233.425558992907,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.2030978579444707,
+        "half_life_h": 0.5761353292941676
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 56,
+        "auc0_last": 413.4822280117388,
+        "auc0_inf": 413.48222801201354,
+        "cmax": 165.46485103489,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.8590236300552654,
+        "half_life_h": 0.24244192082684768
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 1024.5379227483793,
+        "auc0_inf": 1024.5379227711346,
+        "cmax": 207.634819517976,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.4244079640170284,
+        "half_life_h": 1.6332096457363705
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 103,
+        "auc0_last": 901.76184974279,
+        "auc0_inf": 901.7618497498111,
+        "cmax": 259.340903912004,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.4008185863936227,
+        "half_life_h": 0.49481580790874413
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 127,
+        "auc0_last": 1165.966171451617,
+        "auc0_inf": 1165.96617145174,
+        "cmax": 274.749666902938,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 3.4519175499317676,
+        "half_life_h": 0.20080061894110027
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 1249.948108750391,
+        "auc0_inf": 1249.9497415322946,
+        "cmax": 168.637827979246,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1920931516878328,
+        "half_life_h": 3.6083909002980312
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 66,
+        "auc0_last": 513.1764131995409,
+        "auc0_inf": 513.1764132000977,
+        "cmax": 202.453988360347,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.1095613634484245,
+        "half_life_h": 0.328574078275155
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 81,
+        "auc0_last": 932.0997161392456,
+        "auc0_inf": 932.0997161635488,
+        "cmax": 327.260007846567,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.8133768996691977,
+        "half_life_h": 0.38224109984327664
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 125,
+        "auc0_last": 1074.2831181449822,
+        "auc0_inf": 1074.2831181498082,
+        "cmax": 250.563191788629,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.5170037329217294,
+        "half_life_h": 0.4569185727875256
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 96,
+        "auc0_last": 856.3094037137505,
+        "auc0_inf": 856.3094037139347,
+        "cmax": 246.050170418027,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 4.252749020565922,
+        "half_life_h": 0.16298802896854392
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 114,
+        "auc0_last": 658.990192802133,
+        "auc0_inf": 658.9901928023327,
+        "cmax": 154.228856023908,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.230542801012632,
+        "half_life_h": 0.3107526922349426
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 1036.320860092064,
+        "auc0_inf": 1036.3208602782788,
+        "cmax": 229.704382002744,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.17735840743583964,
+        "half_life_h": 3.908172105180269
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 1058.1551195713007,
+        "auc0_inf": 1058.1551196406847,
+        "cmax": 242.524832427066,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.4501783050778556,
+        "half_life_h": 1.5397169804530444
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 116,
+        "auc0_last": 1079.303280370974,
+        "auc0_inf": 1079.3032803726514,
+        "cmax": 245.326652610517,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.2757068581201096,
+        "half_life_h": 0.5433436185969649
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 67,
+        "auc0_last": 653.3396677233235,
+        "auc0_inf": 653.3396677236843,
+        "cmax": 227.195159030163,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.6209777290243963,
+        "half_life_h": 0.2644613011717405
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 988.4580676748542,
+        "auc0_inf": 988.4580676888789,
+        "cmax": 215.023255177982,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.8077429070694073,
+        "half_life_h": 0.8581284645070674
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 144,
+        "auc0_last": 1545.4812548392692,
+        "auc0_inf": 1545.48125484021,
+        "cmax": 292.509659894862,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 1.8645920651549766,
+        "half_life_h": 0.37174199843134803
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 83,
+        "auc0_last": 631.5333294043124,
+        "auc0_inf": 631.5333294051371,
+        "cmax": 198.607568454141,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.8022072300792331,
+        "half_life_h": 0.3846101430463529
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 141,
+        "auc0_last": 828.7180083353657,
+        "auc0_inf": 828.7180083421854,
+        "cmax": 229.373657845324,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2809036198133903,
+        "half_life_h": 2.4675622942147073
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 139,
+        "auc0_last": 1150.6091282061254,
+        "auc0_inf": 1150.6091282130328,
+        "cmax": 217.911609911855,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.8397091199808422,
+        "half_life_h": 0.37676998664178135
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 1257.4500000973544,
+        "auc0_inf": 1257.4500005951327,
+        "cmax": 227.874353339154,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.30494174398164553,
+        "half_life_h": 2.2730478664858227
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 142,
+        "auc0_last": 1158.6956743863466,
+        "auc0_inf": 1158.6956743870048,
+        "cmax": 230.080771767867,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.587331092187533,
+        "half_life_h": 0.2679004564405803
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 118,
+        "auc0_last": 972.9178675424735,
+        "auc0_inf": 972.917867543934,
+        "cmax": 298.108649448028,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.2287275642815203,
+        "half_life_h": 0.31100579167620096
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 92,
+        "auc0_last": 875.57013397421,
+        "auc0_inf": 875.5701339744027,
+        "cmax": 244.532197352773,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 2.6404185328866276,
+        "half_life_h": 0.262514132485718
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 93,
+        "auc0_last": 773.2833229022654,
+        "auc0_inf": 773.2833229023576,
+        "cmax": 214.654257841837,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 3.0663850597839577,
+        "half_life_h": 0.22604701205033298
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 722.8399177287627,
+        "auc0_inf": 722.8399177317947,
+        "cmax": 277.568886728868,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.033316221047545724,
+        "half_life_h": 20.805096099307058
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 127,
+        "auc0_last": 1202.0332987741417,
+        "auc0_inf": 1202.0332987749255,
+        "cmax": 265.101765396858,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.9172295906485317,
+        "half_life_h": 0.36153582436909804
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 1705.57402012311,
+        "auc0_inf": 1705.5758997083074,
+        "cmax": 213.474489030998,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.19560994946427268,
+        "half_life_h": 3.543516996238198
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 975.465705688871,
+        "auc0_inf": 975.4657057585746,
+        "cmax": 197.529161858362,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.38791205671484974,
+        "half_life_h": 1.7868668131381924
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 118,
+        "auc0_last": 1463.2558533663873,
+        "auc0_inf": 1463.2558533673503,
+        "cmax": 279.102798900734,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 1.7027792023191104,
+        "half_life_h": 0.40706815047770684
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 2062.4759238076,
+        "auc0_inf": 2062.480443881886,
+        "cmax": 230.64661890891,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.1872377620516117,
+        "half_life_h": 3.701962536643013
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 1348.6400957117362,
+        "auc0_inf": 1348.6400957289434,
+        "cmax": 220.604346023391,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.4384968888726135,
+        "half_life_h": 1.580734546012502
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 137,
+        "auc0_last": 1185.5568107596973,
+        "auc0_inf": 1185.5568107629936,
+        "cmax": 235.423717663884,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.1581068197213362,
+        "half_life_h": 0.5985174845328434
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 114,
+        "auc0_last": 732.3437409901696,
+        "auc0_inf": 732.3437409927506,
+        "cmax": 188.057145413657,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 1.665936787799076,
+        "half_life_h": 0.41607051698263103
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 142,
+        "auc0_last": 1568.8527184772977,
+        "auc0_inf": 1568.8527184798625,
+        "cmax": 301.528114203127,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4974647740781428,
+        "half_life_h": 0.46288045806396677
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 138,
+        "auc0_last": 638.5016053212405,
+        "auc0_inf": 638.5016054143564,
+        "cmax": 213.622290102467,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.19478317035666493,
+        "half_life_h": 3.5585578532823576
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 71,
+        "auc0_last": 533.4035536496998,
+        "auc0_inf": 533.4035536505017,
+        "cmax": 175.184119930833,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 2.004700580048631,
+        "half_life_h": 0.3457609517642433
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 131,
+        "auc0_last": 1246.3948684969835,
+        "auc0_inf": 1246.3948685114408,
+        "cmax": 251.395584047616,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.1710188605143692,
+        "half_life_h": 0.5919180330327736
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 1215.839078067494,
+        "auc0_inf": 1215.8390865809417,
+        "cmax": 224.62592535683,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.24160571596692293,
+        "half_life_h": 2.868918799316986
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 119,
+        "auc0_last": 915.070591144709,
+        "auc0_inf": 915.0705911457131,
+        "cmax": 212.413673801689,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4858382452393464,
+        "half_life_h": 0.4665024492274323
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 135,
+        "auc0_last": 941.1704299620421,
+        "auc0_inf": 941.1704299620892,
+        "cmax": 239.112521075477,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 3.467034915375688,
+        "half_life_h": 0.19992506492679374
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 1241.0811298281208,
+        "auc0_inf": 1241.0811298529818,
+        "cmax": 305.649248932256,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.46855290603051003,
+        "half_life_h": 1.4793359973629332
+      }
+    }
+  },
+  "raw_sha256": "2be024843f133b9088eafd9dfb8571a9d1b3a3172bccd564bba15eb9ddfb9658",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

@@ -1,0 +1,1136 @@
+{
+  "slug": "montelukast",
+  "name": "Montelukast",
+  "pk": {
+    "id": "osp::montelukast",
+    "name": "Montelukast",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/9429741/"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "6.7 hours",
+      "clearance": "30.8 mL/min",
+      "volume_of_distribution": "9.7 L",
+      "bioavailability": "61-62%",
+      "elimination_route": "胆汁排泄"
+    },
+    "pk_parsed": {
+      "half_life_h": 6.7,
+      "half_life_h_range": [
+        6.7,
+        6.7
+      ],
+      "clearance": {
+        "value": 1.8479999999999999,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 9.7,
+        "unit": "L"
+      },
+      "bioavailability_frac": 0.61,
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "systemic",
+      "volume_basis": "systemic",
+      "clearance_basis_source": "primary_source_reviewed",
+      "clearance_basis_note": "Systemic basis reviewed against PubMed source_1: plasma clearance is reported after intravenous dosing, with oral bioavailability reported separately. The fixture uses systemic CL with F1=bioavailability and remains a one-compartment workflow fixture, not a clinical PK model."
+    },
+    "derived": {
+      "ke_1_per_h": 0.19051546391752577,
+      "CL_abs_L_per_h_at_70kg": 1.8479999999999999,
+      "V_abs_L_at_70kg": 9.7,
+      "CL_apparent_L_per_h_at_70kg": 3.029508196721311,
+      "V_apparent_L_at_70kg": 15.901639344262295,
+      "CL_systemic_L_per_h_at_70kg": 1.8479999999999999,
+      "V_systemic_L_at_70kg": 9.7,
+      "notes": [
+        "Apparent CL/V were derived as (systemic CL/V) / F.",
+        "Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "plasma_clearance",
+        "value_basis": "literature_reported",
+        "raw_value": 30.8,
+        "raw_unit": "mL/min",
+        "normalized_value": 1.8479999999999999,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "30.8 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_1 reports mean plasma clearance of 30.8 mL/min after intravenous dosing; this supports a systemic CL interpretation. Clearance is used as a deterministic fixture model parameter and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract, elderly IV paragraph",
+        "exact_quote": "30.8 mL min-1",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "30.8 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "volume_of_distribution",
+        "value_basis": "literature_reported",
+        "raw_value": 9.7,
+        "raw_unit": "L",
+        "normalized_value": 9.7,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.volume.value",
+          "assumptions": {}
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_1 reports mean volume of distribution of 9.7 L after intravenous dosing. Volume is retained as the one-compartment fixture volume and is not recalibrated to force agreement with terminal half-life.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "not_applicable",
+        "source_locator": "PubMed abstract, elderly IV paragraph",
+        "exact_quote": "9.7 L",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.volume.value"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "terminal_half_life",
+        "value_basis": "literature_reported",
+        "raw_value": 6.7,
+        "raw_unit": "h",
+        "normalized_value": 6.7,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "direct",
+          "formula": "pk_parsed.half_life_h",
+          "assumptions": {}
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "PubMed source_1 reports mean terminal half-life of 6.7 h after intravenous dosing. Canonical t_half_h remains a check target only. CL and V are not jointly calibrated to match terminal half-life in this deterministic one-compartment fixture.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract, elderly IV paragraph",
+        "exact_quote": "6.7 h",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "pk_parsed.half_life_h"
+        }
+      },
+      "bioavailability_frac": {
+        "source_id": "source_1",
+        "source_field": "elderly_absolute_oral_bioavailability_10mg",
+        "value_basis": "literature_reported",
+        "raw_value": 61,
+        "raw_unit": "percent",
+        "normalized_value": 0.61,
+        "normalized_unit": "fraction",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "61 / 100",
+          "assumptions": {
+            "population_context": "healthy_elderly_volunteers",
+            "dose_context": "10 mg oral, single-dose bioavailability comparison"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 reports mean oral F 61% in healthy elderly subjects after 10 mg. This matches the elderly population of the IV CL, Vss and half-life values. The separately reported young-subject 62% is not averaged into this value.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "PubMed abstract, oral bioavailability paragraph",
+        "exact_quote": "the bioavailability of montelukast in healthy elderly averaged 61%",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "61 / 100"
+        }
+      }
+    },
+    "simulation_validity": {
+      "source_correction_date": "2026-10-28",
+      "status": "clinical_hold",
+      "review_date": "2026-10-28",
+      "correction_notes": [
+        "F was corrected from 0.615, an average of elderly and young-subject estimates, to the elderly mean of 0.61 in source_1. With systemic CL and V, F1 was changed from 1.0 to 0.61. The elderly CL, Vss and terminal half-life values were retained."
+      ],
+      "reasons": [
+        "CL 30.8 mL/min, Vss 9.7 L and terminal half-life 6.7 h come from 12 healthy elderly volunteers after 7 mg IV over 5 min in source_1. Oral F 0.61 comes from 10 mg in that population. These inputs do not reconstruct a general healthy-young-adult model, and the generated body-weight distribution does not reconstruct the elderly cohort.",
+        "The one-compartment model using the retained CL and V does not reproduce the reported terminal half-life. KA, lag, IIV and residual errors are generic fixture assumptions.",
+        "The selected oral dose is 10 mg, matching the source oral study dose. The elderly cohort, first-order absorption and generic variability assumptions require independent concentration-time qualification."
+      ]
+    }
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_montelukast",
+      "title": "Montelukast (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      },
+      "parameter_source_group": "elderly_healthy"
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 10
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 10,
+        "source_unit": "mg",
+        "source_url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291099-081X%28199712%2918%3A9%3C769%3A%3AAID-BDD60%3E3.0.CO%3B2-K",
+        "source_locator": "Abstract, elderly oral bioavailability following the 10 mg dose (PMID 9429741)",
+        "source_context": "The 10 mg single oral dose and the PK inputs refer to 12 healthy elderly volunteers (elderly_healthy). Systemic CL, Vss and terminal half-life come from their 7 mg IV phase, and F from the 10 mg oral phase. The separate young group received 10 mg once daily for seven days. The paper used a previously reported young group for the bioavailability comparison. In the default simulation, synthetic adults carry ages in the 40–59 year range. The model does not reproduce the elderly cohort’s age distribution.",
+        "selection_reason": "Use the study oral dose.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics and bioavailability of montelukast sodium (MK-0476) in healthy young and elderly volunteers",
+        "source_quote": "Following a 10 mg oral dose,",
+        "source_population": "Healthy elderly volunteers (n=12) in the oral bioavailability arm; separate healthy young group (n=12)",
+        "context_ja": "「elderly_healthy」はPKの出典集団で、健康高齢者12例を指す。CL・Vss・終末半減期はこの群の7 mg静注時、Fは10 mg単回経口投与時の値。若年群の経口投与は10 mgを1日1回7日間で、Fの比較には既報の若年群の値を使用。シミュレーションの標準設定では合成成人に40～59歳の範囲で年齢を付与する。試験の高齢者の年齢分布は再現していない。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 1.8479999999999999,
+        "V": 9.7,
+        "KA": 1.2,
+        "F1": 0.61,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure is F*Dose/CL_systemic.",
+        "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
+        "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation.",
+        "Parameter-source population is healthy elderly volunteers, N=12, from source_1. CL30.8 mL/min, Vss9.7 L and terminal half-life6.7 h followed7 mg IV over5 min. These are not the general healthy-young-adult label values.",
+        "F1=0.61 is the elderly mean after10 mg oral; the prior0.615 mixed elderly61% with a previously measured young-subject62%. Do not replace elderly CL/t_half with a different population label value.",
+        "The selected 10 mg oral dose follows the source study. The IV comparison used 7 mg. The generated body-weight distribution does not reconstruct the elderly cohort. KA, lag, IIV and residual errors remain generic fixture assumptions."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://pubmed.ncbi.nlm.nih.gov/9429741/"
+      ],
+      "pk_summary_raw": {
+        "half_life": "6.7 hours",
+        "clearance": "30.8 mL/min",
+        "volume": "9.7 L",
+        "bioavailability": "61-62%",
+        "elimination": "胆汁排泄"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "7dbeb941c4c6c6416ca5385c986ce8573e6b69879230b57bb26376157b90b8fd",
+      "text": "id: osp::montelukast\nname: Montelukast\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://pubmed.ncbi.nlm.nih.gov/9429741/\npk_raw:\n  half_life: 6.7 hours\n  clearance: 30.8 mL/min\n  volume_of_distribution: 9.7 L\n  bioavailability: 61-62%\n  elimination_route: 胆汁排泄\npk_parsed:\n  half_life_h: 6.7\n  half_life_h_range:\n  - 6.7\n  - 6.7\n  clearance:\n    value: 1.8479999999999999\n    unit: L/h\n  volume:\n    value: 9.7\n    unit: L\n  bioavailability_frac: 0.61\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: systemic\n  volume_basis: systemic\n  clearance_basis_source: primary_source_reviewed\n  clearance_basis_note: 'Systemic basis reviewed against PubMed source_1: plasma clearance\n    is reported after intravenous dosing, with oral bioavailability reported separately.\n    The fixture uses systemic CL with F1=bioavailability and remains a one-compartment\n    workflow fixture, not a clinical PK model.'\nderived:\n  ke_1_per_h: 0.19051546391752577\n  CL_abs_L_per_h_at_70kg: 1.8479999999999999\n  V_abs_L_at_70kg: 9.7\n  CL_apparent_L_per_h_at_70kg: 3.029508196721311\n  V_apparent_L_at_70kg: 15.901639344262295\n  CL_systemic_L_per_h_at_70kg: 1.8479999999999999\n  V_systemic_L_at_70kg: 9.7\n  notes:\n  - Apparent CL/V were derived as (systemic CL/V) / F.\n  - 'Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability\n    with systemic CL/V.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: plasma_clearance\n    value_basis: literature_reported\n    raw_value: 30.8\n    raw_unit: mL/min\n    normalized_value: 1.8479999999999999\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 30.8 mL/min * 60 min/h / 1000 mL/L\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_1 reports mean plasma clearance of 30.8 mL/min after\n      intravenous dosing; this supports a systemic CL interpretation. Clearance is\n      used as a deterministic fixture model parameter and is not recalibrated to force\n      agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract, elderly IV paragraph\n    exact_quote: 30.8 mL min-1\n    selection:\n      rule: recorded_point_value\n      rationale: 30.8 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: volume_of_distribution\n    value_basis: literature_reported\n    raw_value: 9.7\n    raw_unit: L\n    normalized_value: 9.7\n    normalized_unit: L\n    conversion:\n      method: direct\n      formula: pk_parsed.volume.value\n      assumptions: {}\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: PubMed source_1 reports mean volume of distribution of 9.7 L after\n      intravenous dosing. Volume is retained as the one-compartment fixture volume\n      and is not recalibrated to force agreement with terminal half-life.\n    source_review_status: checked\n    fixture_limitation_status: not_applicable\n    source_locator: PubMed abstract, elderly IV paragraph\n    exact_quote: 9.7 L\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.volume.value\n  t_half_h:\n    source_id: source_1\n    source_field: terminal_half_life\n    value_basis: literature_reported\n    raw_value: 6.7\n    raw_unit: h\n    normalized_value: 6.7\n    normalized_unit: h\n    conversion:\n      method: direct\n      formula: pk_parsed.half_life_h\n      assumptions: {}\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: PubMed source_1 reports mean terminal half-life of 6.7 h after\n      intravenous dosing. Canonical t_half_h remains a check target only. CL and V\n      are not jointly calibrated to match terminal half-life in this deterministic\n      one-compartment fixture.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract, elderly IV paragraph\n    exact_quote: 6.7 h\n    selection:\n      rule: recorded_point_value\n      rationale: pk_parsed.half_life_h\n  bioavailability_frac:\n    source_id: source_1\n    source_field: elderly_absolute_oral_bioavailability_10mg\n    value_basis: literature_reported\n    raw_value: 61\n    raw_unit: percent\n    normalized_value: 0.61\n    normalized_unit: fraction\n    conversion:\n      method: unit_conversion\n      formula: 61 / 100\n      assumptions:\n        population_context: healthy_elderly_volunteers\n        dose_context: 10 mg oral, single-dose bioavailability comparison\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 reports mean oral F 61% in healthy elderly subjects after 10\n      mg. This matches the elderly population of the IV CL, Vss and half-life values.\n      The separately reported young-subject 62% is not averaged into this value.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: PubMed abstract, oral bioavailability paragraph\n    exact_quote: the bioavailability of montelukast in healthy elderly averaged 61%\n    selection:\n      rule: recorded_point_value\n      rationale: 61 / 100\nsimulation_validity:\n  source_correction_date: '2026-10-28'\n  status: clinical_hold\n  review_date: '2026-10-28'\n  correction_notes:\n  - F was corrected from 0.615, an average of elderly and young-subject estimates,\n    to the elderly mean of 0.61 in source_1. With systemic CL and V, F1 was changed\n    from 1.0 to 0.61. The elderly CL, Vss and terminal half-life values were retained.\n  reasons:\n  - CL 30.8 mL/min, Vss 9.7 L and terminal half-life 6.7 h come from 12 healthy elderly volunteers after\n    7 mg IV over 5 min in source_1. Oral F 0.61 comes from 10 mg in that population. These inputs do not\n    reconstruct a general healthy-young-adult model, and the generated body-weight distribution does not\n    reconstruct the elderly cohort.\n  - The one-compartment model using the retained CL and V does not reproduce the reported terminal half-life.\n    KA, lag, IIV and residual errors are generic fixture assumptions.\n  - The selected oral dose is 10 mg, matching the source oral study dose. The elderly cohort, first-order\n    absorption and generic variability assumptions require independent concentration-time qualification.\n"
+    },
+    "targets.yml": {
+      "sha256": "c86d2f331bb5073bca72eceee5fa8fa1c3bc4b728094f030664b36ed09348da9",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: montelukast_dose10mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 10\n    unit: mg\n  population:\n    species: human\n    group: elderly_healthy\n    parameter_source: source_1, elderly IV and oral comparison\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 3300.8658008658012\n    unit: ng*h/mL\n    summary: fixture_consistency_check\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: f_dose_over_cl\n    target_basis: f_dose_over_cl_systemic_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_systemic_L_per_h_at_70kg\n    bioavailability_frac: 0.61\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 6.7\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.675\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: true\n      reason: one_compartment_fixture_approximation\nnotes:\n- Variability fields are placeholders unless you replace them with drug-specific PopPK values.\n- 'Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values as the independent\n  simulation parameters. The literature t_half is retained as a target/check and is not used to recalibrate\n  CL or V automatically.'\n- 'Known 1-compartment attainability issue: CL/V-implied t_half differs from pk_parsed.half_life_h beyond\n  the library warning threshold. t_half WARN/FAILED in demo validation may be expected and this drug can\n  be used as a stress-test fixture.'\n- AUC is computed as F*Dose/CL_systemic and is a fixture consistency check, not an independent literature\n  AUC.\n- Parameter-source population is healthy elderly volunteers, N=12, from source_1. CL30.8 mL/min, Vss9.7\n  L and terminal half-life6.7 h followed7 mg IV over5 min. These are not the general healthy-young-adult\n  label values.\n- F1=0.61 is the elderly mean after10 mg oral; the prior0.615 mixed elderly61% with a previously measured\n  young-subject62%. Do not replace elderly CL/t_half with a different population label value.\n- The selected 10 mg oral dose follows the source study. The IV comparison used 7 mg.\n  The generated body-weight distribution does not reconstruct the elderly cohort. KA, lag, IIV and residual\n  errors remain generic fixture assumptions.\nprovenance_review:\n  status: acknowledged_fixture_limitation\n  reviewer_note: The reported half-life remains check-only. CL and Vss are not recalibrated to force the\n    terminal half-life into a one-compartment model.\n  reviewed_fields:\n  - CL\n  - V\n  - t_half\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "8b882b99b6b4f7ce6e5a81a30c41191c272c23804a8ffb1d27d36bfd1f972a1f",
+      "text": "version: 0.1\nstudy:\n  id: OSP_montelukast\n  title: Montelukast (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\n  parameter_source_group: elderly_healthy\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 10\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 10\n    source_unit: mg\n    source_url: https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291099-081X%28199712%2918%3A9%3C769%3A%3AAID-BDD60%3E3.0.CO%3B2-K\n    source_locator: Abstract, elderly oral bioavailability following the 10 mg dose (PMID 9429741)\n    source_context: The 10 mg single oral dose and the PK inputs refer to 12 healthy elderly volunteers (elderly_healthy).\n      Systemic CL, Vss and terminal half-life come from their 7 mg IV phase, and F from the 10 mg oral phase.\n      The separate young group received 10 mg once daily for seven days. The paper used a previously reported\n      young group for the bioavailability comparison. In the default simulation, synthetic adults carry ages in\n      the 40–59 year range. The model does not reproduce the elderly cohort’s age distribution.\n    selection_reason: Use the study oral dose.\n    checked_date: '2026-12-03'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: Pharmacokinetics and bioavailability of montelukast sodium (MK-0476) in healthy young\n      and elderly volunteers\n    source_quote: Following a 10 mg oral dose,\n    source_population: Healthy elderly volunteers (n=12) in the oral bioavailability arm; separate healthy\n      young group (n=12)\n    context_ja: 「elderly_healthy」はPKの出典集団で、健康高齢者12例を指す。CL・Vss・終末半減期はこの群の7 mg静注時、Fは10 mg単回経口投与時の値。若年群の経口投与は10 mgを1日1回7日間で、Fの比較には既報の若年群の値を使用。シミュレーションの標準設定では合成成人に40～59歳の範囲で年齢を付与する。試験の高齢者の年齢分布は再現していない。\n    evidence_kind: human_PK_study\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 1.8479999999999999\n    V: 9.7\n    KA: 1.2\n    F1: 0.61\n    ALAG1: 0.5\n  notes:\n  - 'Systemic CL/V parameterization: theta.F1 is the selected bioavailability; exposure is F*Dose/CL_systemic.'\n  - 'Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture.\n    t_half is checked downstream and is not used to recalibrate theta.'\n  - 'Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug,\n    so terminal t_half WARN/FAILED can be expected in demo validation.'\n  - Parameter-source population is healthy elderly volunteers, N=12, from source_1. CL30.8 mL/min, Vss9.7\n    L and terminal half-life6.7 h followed7 mg IV over5 min. These are not the general healthy-young-adult\n    label values.\n  - F1=0.61 is the elderly mean after10 mg oral; the prior0.615 mixed elderly61% with a previously measured\n    young-subject62%. Do not replace elderly CL/t_half with a different population label value.\n  - The selected 10 mg oral dose follows the source study. The IV comparison used 7 mg.\n    The generated body-weight distribution does not reconstruct the elderly cohort. KA, lag, IIV and residual\n    errors remain generic fixture assumptions.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://pubmed.ncbi.nlm.nih.gov/9429741/\n  pk_summary_raw:\n    half_life: 6.7 hours\n    clearance: 30.8 mL/min\n    volume: 9.7 L\n    bioavailability: 61-62%\n    elimination: 胆汁排泄\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "source_correction_date": "2026-10-28",
+        "status": "clinical_hold",
+        "review_date": "2026-10-28",
+        "correction_notes": "F was corrected from 0.615, an average of elderly and young-subject estimates, to the elderly mean of 0.61 in source_1. With systemic CL and V, F1 was changed from 1.0 to 0.61. The elderly CL, Vss and terminal half-life values were retained.",
+        "reasons": [
+          "CL 30.8 mL/min, Vss 9.7 L and terminal half-life 6.7 h come from 12 healthy elderly volunteers after 7 mg IV over 5 min in source_1. Oral F 0.61 comes from 10 mg in that population. These inputs do not reconstruct a general healthy-young-adult model, and the generated body-weight distribution does not reconstruct the elderly cohort.",
+          "The one-compartment model using the retained CL and V does not reproduce the reported terminal half-life. KA, lag, IIV and residual errors are generic fixture assumptions.",
+          "The selected oral dose is 10 mg, matching the source oral study dose. The elderly cohort, first-order absorption and generic variability assumptions require independent concentration-time qualification."
+        ]
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 6.7,
+        "implied_h": 3.6382725386533923,
+        "ratio": 0.5430257520378198,
+        "threshold_fold": 1.5,
+        "hold_candidate": true,
+        "circular": false
+      },
+      "context_source": {
+        "spec_path": "drugs/montelukast/spec_pk1_oral.yml",
+        "pk_path": "drugs/montelukast/pk.yml",
+        "targets_path": "drugs/montelukast/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 10,
+        "source_unit": "mg",
+        "source_url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291099-081X%28199712%2918%3A9%3C769%3A%3AAID-BDD60%3E3.0.CO%3B2-K",
+        "source_locator": "Abstract, elderly oral bioavailability following the 10 mg dose (PMID 9429741)",
+        "source_context": "The 10 mg single oral dose and the PK inputs refer to 12 healthy elderly volunteers (elderly_healthy). Systemic CL, Vss and terminal half-life come from their 7 mg IV phase, and F from the 10 mg oral phase. The separate young group received 10 mg once daily for seven days. The paper used a previously reported young group for the bioavailability comparison. In the default simulation, synthetic adults carry ages in the 40–59 year range. The model does not reproduce the elderly cohort’s age distribution.",
+        "selection_reason": "Use the study oral dose.",
+        "checked_date": "2026-12-03",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "Pharmacokinetics and bioavailability of montelukast sodium (MK-0476) in healthy young and elderly volunteers",
+        "source_quote": "Following a 10 mg oral dose,",
+        "source_population": "Healthy elderly volunteers (n=12) in the oral bioavailability arm; separate healthy young group (n=12)",
+        "context_ja": "「elderly_healthy」はPKの出典集団で、健康高齢者12例を指す。CL・Vss・終末半減期はこの群の7 mg静注時、Fは10 mg単回経口投与時の値。若年群の経口投与は10 mgを1日1回7日間で、Fの比較には既報の若年群の値を使用。シミュレーションの標準設定では合成成人に40～59歳の範囲で年齢を付与する。試験の高齢者の年齢分布は再現していない。",
+        "evidence_kind": "human_PK_study"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:06:15+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 1.8479999999999999,
+        "V": 9.7,
+        "KA": 1.2,
+        "F1": 0.61,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "WARN",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 3425.1392994741345,
+      "auc0_inf_geomean": 3260.4025211679423,
+      "auc0_inf_median": 3321.66786365093,
+      "cmax_mean": 429.880941869062,
+      "cmax_geomean": 424.29056182466906,
+      "cmax_median": 416.6166710015715,
+      "tmax_h_mean": 2.37,
+      "tmax_h_median": 2.25,
+      "half_life_h_mean": 4.617698847135912,
+      "half_life_h_median": 4.043491176688577,
+      "half_life_h_geomean": 3.6001234841568586,
+      "half_life_h_harmonic": 2.541738646283431,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "F × Dose / CL (F=0.61)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 3260.4025211679423,
+        "expected": 3300.8658008658012,
+        "rel_error": 0.01225838375108908,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 4.617698847135912,
+        "expected": 6.7,
+        "rel_error": 0.31079121684538624,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 4.617698847135912,
+        "expected": 6.7,
+        "rel_error": 0.31079121684538624,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 4.617698847135912,
+        "expected": 3.6382725386533923,
+        "rel_error": 0.26920091831411513,
+        "unit": "h",
+        "status": "WARN"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 3260.4025211679423,
+        "expected": 3300.8658008658012,
+        "rel_error": 0.01225838375108908,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [
+      "targets.t_half: observed=4.6177 h, expected=6.7 h, rel_error=0.311",
+      "pk_parsed.half_life_h: observed=4.6177 h, expected=6.7 h, rel_error=0.311",
+      "derived.ke_1_per_h implied half-life: observed=4.6177 h, expected=3.63827 h, rel_error=0.269"
+    ],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 5598.047733064457,
+        "auc0_inf": 5625.322990148139,
+        "cmax": 352.575235070763,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.07548161658431884,
+        "half_life_h": 9.182993315804861
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 3311.7924239744684,
+        "auc0_inf": 3311.7924710530315,
+        "cmax": 577.253374309009,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2760811029429977,
+        "half_life_h": 2.5106650660659633
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 2306.686443931653,
+        "auc0_inf": 2306.6864474497656,
+        "cmax": 466.852038405,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2969612178616732,
+        "half_life_h": 2.3341336809940567
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 4433.988989789005,
+        "auc0_inf": 4434.268317716694,
+        "cmax": 446.659412737406,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.13731520841773737,
+        "half_life_h": 5.04785441137203
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 3300.2325378861474,
+        "auc0_inf": 3300.2709961459122,
+        "cmax": 413.943917662277,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1603701056242306,
+        "half_life_h": 4.322172002455902
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 2703.13388532735,
+        "auc0_inf": 2703.134661771486,
+        "cmax": 367.421540235487,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2154604415870196,
+        "half_life_h": 3.2170507748634627
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 3701.7359020621634,
+        "auc0_inf": 3703.7839991751143,
+        "cmax": 332.35095714619,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.10573941895932415,
+        "half_life_h": 6.555239166072827
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 4182.9779980251,
+        "auc0_inf": 4183.112613056943,
+        "cmax": 484.507109640229,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1460359980400634,
+        "half_life_h": 4.746413143763278
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 3277.8828257533314,
+        "auc0_inf": 3277.9012351231036,
+        "cmax": 416.605779079971,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17094585251237593,
+        "half_life_h": 4.054776236877485
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 105,
+        "auc0_last": 1356.2785347950896,
+        "auc0_inf": 1356.278534797577,
+        "cmax": 341.252546174648,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.8339028139038085,
+        "half_life_h": 0.3779628752978739
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 3331.488533538091,
+        "auc0_inf": 3331.5432562488286,
+        "cmax": 375.628746910112,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15633185573211428,
+        "half_life_h": 4.433819181086816
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 2945.2269270961447,
+        "auc0_inf": 2945.2276636180163,
+        "cmax": 466.091866707855,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.21659821103340882,
+        "half_life_h": 3.20015191839711
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 3797.8460348341787,
+        "auc0_inf": 3797.8589676386737,
+        "cmax": 494.296663815698,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1781797271560137,
+        "half_life_h": 3.890157379986486
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 4049.1142734023247,
+        "auc0_inf": 4057.829225390265,
+        "cmax": 286.96981365759,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.08703485489212445,
+        "half_life_h": 7.9640183397682245
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 1683.7366141633838,
+        "auc0_inf": 1683.7366142174617,
+        "cmax": 389.281054150717,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.019486638540364254,
+        "half_life_h": 35.57038219414669
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 3060.0476832093814,
+        "auc0_inf": 3060.0477516711817,
+        "cmax": 582.815347060952,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2397405332977236,
+        "half_life_h": 2.8912390033735145
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 3499.6703549552376,
+        "auc0_inf": 3499.6889976606476,
+        "cmax": 447.801345994627,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17172354863253325,
+        "half_life_h": 4.036413095813626
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 2796.102072817663,
+        "auc0_inf": 2796.1025378162312,
+        "cmax": 447.119627490883,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.2200312475641173,
+        "half_life_h": 3.150221562771268
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 2144.3490330798104,
+        "auc0_inf": 2144.34979597246,
+        "cmax": 293.353812024981,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.20945057967926317,
+        "half_life_h": 3.309359093784217
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 3377.530249203981,
+        "auc0_inf": 3377.637188822643,
+        "cmax": 396.980110936156,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.14619748770515795,
+        "half_life_h": 4.741170258396243
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 3448.496493326069,
+        "auc0_inf": 3448.541133221787,
+        "cmax": 427.450829254283,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.15894048897639923,
+        "half_life_h": 4.361048496980963
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 3510.9982242284023,
+        "auc0_inf": 3510.9998111897057,
+        "cmax": 467.808378959375,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2086020868347669,
+        "half_life_h": 3.322819973076229
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 120,
+        "auc0_last": 2136.743468006471,
+        "auc0_inf": 2136.743468039601,
+        "cmax": 456.912789004977,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4963093444471145,
+        "half_life_h": 0.463237888029138
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 3219.8942869182,
+        "auc0_inf": 3219.9799354706547,
+        "cmax": 376.927970622749,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.14874796175800054,
+        "half_life_h": 4.659876830363786
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 5021.506537045576,
+        "auc0_inf": 5021.56674353317,
+        "cmax": 549.019632133655,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.1615175035809724,
+        "half_life_h": 4.291467891666954
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 2062.8216225923907,
+        "auc0_inf": 2062.821623930826,
+        "cmax": 383.282720737987,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.37948770627603956,
+        "half_life_h": 1.8265339537922993
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 2706.4657789070748,
+        "auc0_inf": 2706.468301442761,
+        "cmax": 404.450462972829,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1958333316727625,
+        "half_life_h": 3.5394749945744386
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 3739.5299738623567,
+        "auc0_inf": 3739.651886829546,
+        "cmax": 394.348462350496,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.14675122748881808,
+        "half_life_h": 4.723280291558451
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 4085.607742246174,
+        "auc0_inf": 4085.8177366864084,
+        "cmax": 414.269707474237,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.14030855568872758,
+        "half_life_h": 4.940163321883819
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 3767.476691078703,
+        "auc0_inf": 3767.5747507109922,
+        "cmax": 413.17190664169,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.14973617911004844,
+        "half_life_h": 4.62912293261148
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 3187.6656676809434,
+        "auc0_inf": 3187.667515003714,
+        "cmax": 513.614438367578,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.20221778728940532,
+        "half_life_h": 3.4277260662927893
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 2854.994258069052,
+        "auc0_inf": 2854.9942742331277,
+        "cmax": 475.554625795629,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2948174168700035,
+        "half_life_h": 2.3511066202224438
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 2521.2675699106953,
+        "auc0_inf": 2521.2675914055535,
+        "cmax": 416.627562923172,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2639916086405183,
+        "half_life_h": 2.6256409593072148
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 2376.048331201202,
+        "auc0_inf": 2376.0483315124256,
+        "cmax": 508.507844812641,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.711026796949012,
+        "half_life_h": 0.9748538079495913
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 3910.9832596828364,
+        "auc0_inf": 3910.999791558461,
+        "cmax": 484.994037437321,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.17552488736045468,
+        "half_life_h": 3.948996583809286
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 5522.138194611071,
+        "auc0_inf": 5533.0837332175515,
+        "cmax": 375.813727753262,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.08867855631262295,
+        "half_life_h": 7.816401274242207
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 3172.5544786791083,
+        "auc0_inf": 3172.6380021128293,
+        "cmax": 352.340649812696,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1494105774546366,
+        "half_life_h": 4.6392109070751415
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 4752.710492435546,
+        "auc0_inf": 4752.712305126036,
+        "cmax": 562.389144788525,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.21337700000328574,
+        "half_life_h": 3.2484624891589613
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 6669.602094082964,
+        "auc0_inf": 6687.555111541607,
+        "cmax": 415.039901625678,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.0848480763688812,
+        "half_life_h": 8.169273956741856
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 4377.209176917433,
+        "auc0_inf": 4377.257236281791,
+        "cmax": 433.834893066297,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.16458823287004432,
+        "half_life_h": 4.211401802383047
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 3853.9494926558004,
+        "auc0_inf": 3854.0010335127868,
+        "cmax": 430.859167032181,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.15948808120083857,
+        "half_life_h": 4.34607511320602
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 2388.190225081388,
+        "auc0_inf": 2388.1928047912875,
+        "cmax": 341.261214235953,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.19428538580342636,
+        "half_life_h": 3.567675343637304
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 5098.204876159171,
+        "auc0_inf": 5098.260725532187,
+        "cmax": 565.006999949026,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.16255351142966923,
+        "half_life_h": 4.264116932717531
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 2097.794078244364,
+        "auc0_inf": 2097.7943698902163,
+        "cmax": 375.731689804476,
+        "tmax_h": 1.5,
+        "terminal_ke_1_per_h": 0.2229249577352892,
+        "half_life_h": 3.1093296488723277
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 110,
+        "auc0_last": 1742.8458716969076,
+        "auc0_inf": 1742.8458717037574,
+        "cmax": 377.077696523392,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 1.4659418371703516,
+        "half_life_h": 0.472834025869607
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 4051.5693955969227,
+        "auc0_inf": 4051.5938044992395,
+        "cmax": 469.027374802471,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.17112339932606968,
+        "half_life_h": 4.050569257563528
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 3954.1698008639537,
+        "auc0_inf": 3954.9317876626114,
+        "cmax": 383.801892396473,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.1208709854777541,
+        "half_life_h": 5.734603534671409
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 2977.832162429195,
+        "auc0_inf": 2977.834468379488,
+        "cmax": 398.441529349674,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.2000411233967645,
+        "half_life_h": 3.4650234351321205
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 3070.3679540152402,
+        "auc0_inf": 3070.377660080857,
+        "cmax": 422.293298923648,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.17867147333620803,
+        "half_life_h": 3.8794507462063783
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 4050.126135757278,
+        "auc0_inf": 4050.168899111581,
+        "cmax": 524.426244690177,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.1616115494989101,
+        "half_life_h": 4.288970576107371
+      }
+    }
+  },
+  "raw_sha256": "3cadcc46777204a85966beed8d14e59ef405a7df2db482fd0f9fb284527ae3ed",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

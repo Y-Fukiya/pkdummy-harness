@@ -5,7 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tools.sample_clinical_timepoints import sample_clinical_timepoints
+import pytest
+
+from tools.sample_clinical_timepoints import load_schedule_csv, sample_clinical_timepoints
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,3 +178,22 @@ def test_sample_clinical_timepoints_cli_reads_schedule_csv(tmp_path: Path) -> No
     rows = read_csv(out_csv)
     assert [row["TPT"] for row in rows] == ["15 min", "45 min"]
     assert [row["CP"] for row in rows] == ["2.5", "7.5"]
+
+
+@pytest.mark.parametrize(("time", "number", "error"), [
+    ("1.00", "3", "duplicate NOMTIME_H"),
+    ("2", "2.50", "duplicate TPTNUM"),
+    ("-1", "3", "invalid NOMTIME_H"),
+    ("NaN", "3", "invalid NOMTIME_H"),
+    ("+Infinity", "3", "invalid NOMTIME_H"),
+    ("2", "NaN", "invalid TPTNUM"),
+    ("2", "-Infinity", "invalid TPTNUM"),
+])
+def test_csv_rejects_invalid_or_equivalent_numeric_keys(tmp_path, time, number, error):
+    schedule = tmp_path / "visits.csv"
+    schedule.write_text(
+        f"NOMTIME_H,TPT,TPTNUM\n1,First visit,2.5\n{time},Different label,{number}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=error):
+        load_schedule_csv(schedule)

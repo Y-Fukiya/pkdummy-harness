@@ -1,0 +1,1144 @@
+{
+  "slug": "fluvoxamine",
+  "name": "Fluvoxamine",
+  "pk": {
+    "id": "osp::fluvoxamine",
+    "name": "Fluvoxamine",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae"
+      },
+      {
+        "id": "source_2",
+        "url": "https://link.springer.com/article/10.2165/00003088-199500291-00003"
+      },
+      {
+        "id": "source_3",
+        "url": "https://www.clinpgx.org/pmid/7988100"
+      },
+      {
+        "id": "source_4",
+        "url": "https://psychopharmacologyinstitute.com/section/fluvoxamine-essentials-mechanism-of-action-indications-pharmacokinetics-and-dosing-2051-4052/"
+      },
+      {
+        "id": "source_5",
+        "url": "https://en.wikipedia.org/wiki/Fluvoxamine"
+      },
+      {
+        "id": "source_6",
+        "url": "https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/021519lbl.pdf"
+      },
+      {
+        "id": "source_7",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/9184622/"
+      },
+      {
+        "id": "source_8",
+        "url": "https://go.drugbank.com/drugs/DB00176"
+      }
+    ],
+    "pk_raw": {
+      "half_life": "9-28 hours",
+      "clearance": null,
+      "volume_of_distribution": "25 L/kg",
+      "bioavailability": "53%",
+      "elimination_route": "肝代謝 (CYP450), 腎排泄 (98%; 94%が代謝物, 4%が未変化体)"
+    },
+    "pk_parsed": {
+      "half_life_h": 18.5,
+      "half_life_h_range": [
+        9.0,
+        28.0
+      ],
+      "clearance": {
+        "value": 65.56797653945428,
+        "unit": "L/h",
+        "derived_from": "volume and half_life_h assuming ke=ln(2)/t1/2"
+      },
+      "volume": {
+        "value": 25.0,
+        "unit": "L/kg"
+      },
+      "bioavailability_frac": 0.53,
+      "bioavailability_frac_range": [
+        0.53,
+        0.53
+      ],
+      "weight_ref_kg_for_abs": 70.0,
+      "clearance_basis": "apparent",
+      "volume_basis": "apparent",
+      "clearance_basis_source": "confirmed",
+      "clearance_basis_note": "Source_1 reports oral bioavailability 53% and mean apparent V 25 L/kg. The repository retains the multi-context 9-28 h summary and derives an apparent CL for the one-compartment fixture from its midpoint."
+    },
+    "derived": {
+      "ke_1_per_h": 0.037467415165402446,
+      "CL_abs_L_per_h_at_70kg": 65.56797653945428,
+      "V_abs_L_at_70kg": 1750.0,
+      "CL_apparent_L_per_h_at_70kg": 65.56797653945428,
+      "V_apparent_L_at_70kg": 1750.0,
+      "CL_systemic_L_per_h_at_70kg": 34.75102756591077,
+      "V_systemic_L_at_70kg": 927.5,
+      "notes": [
+        "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
+        "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "one_compartment_apparent_clearance_derived_from_apparent_V_and_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": 25.0,
+        "raw_unit": "L/kg",
+        "normalized_value": 65.56797653945428,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "(25 L/kg * 70 kg) * ln(2) / 18.5 h",
+          "assumptions": {
+            "parameter_basis": "apparent_CL_over_F_and_V_over_F",
+            "half_life_range_h": [
+              9.0,
+              28.0
+            ],
+            "representative_half_life_h": 18.5
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "Source_1 reports mean apparent V 25 L/kg; the repository's apparent CL is derived with the midpoint of the broader 9-28 h multi-context summary. This CL is a fixture value, not a directly reported clearance.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "(25 L/kg * 70 kg) * ln(2) / 18.5 h",
+          "depends_on": [
+            "V_abs_L_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "mean_apparent_volume_of_distribution",
+        "value_basis": "literature_reported",
+        "raw_value": 25.0,
+        "raw_unit": "L/kg",
+        "normalized_value": 1750.0,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "body_weight_scaled",
+          "formula": "25 L/kg * 70 kg",
+          "assumptions": {
+            "parameter_basis": "apparent_V_over_F"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports mean apparent volume of distribution 25 L/kg. The value is scaled to the repository's explicit 70 kg reference.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed source_1, Distribution/Protein Binding",
+        "exact_quote": "The mean apparent volume of distribution for fluvoxamine is approximately 25 L/kg",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "25 L/kg * 70 kg"
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "oral_half_life_multi_context_summary",
+        "value_basis": "derived_from_reported",
+        "raw_value": "9-28",
+        "raw_unit": "h",
+        "normalized_value": 18.5,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "(9 h + 28 h) / 2",
+          "assumptions": {
+            "range_summary": "midpoint_across_reported_contexts",
+            "label_context_note": "source_1 reports context-specific values including healthy young and elderly subjects"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "The 9-28 h value is a multi-context summary; source_1 reports context-specific half-lives rather than a single universal mean. The midpoint is retained only as a fixture check.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "range_midpoint_mixed_contexts",
+          "rationale": "(9 h + 28 h) / 2 Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    },
+    "fixture_limitations": [
+      {
+        "code": "nonlinear_exposure",
+        "statement": "In 30 healthy volunteers given 100, 200 or 300 mg/day for 10 days, concentrations rose more than proportionally with dose. The fixed linear fixture cannot reproduce this nonlinearity. The label does not establish CYP2D6 saturation as its cause.",
+        "source_id": "source_1",
+        "source_locator": "12.3 Absorption; 7.1 CYP2D6 metabolism",
+        "checked_date": "2026-10-28"
+      }
+    ]
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_fluvoxamine",
+      "title": "Fluvoxamine (template from label/PopPK summary)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 50
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 50,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae",
+        "source_locator": "2.1 Adults, first paragraph; 1.1 Obsessive-Compulsive Disorder",
+        "source_context": "Adults start immediate-release tablets at 50 mg at bedtime.",
+        "selection_reason": "Use one 50 mg initial administration.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "FLUVOXAMINE MALEATE tablet",
+        "source_quote": "50 mg, administered as a single daily dose at bedtime.",
+        "source_population": "Adults initiating immediate-release fluvoxamine maleate for obsessive-compulsive disorder.",
+        "context_ja": "米国添付文書の成人強迫症に対する開始量は就寝時1回50 mg。日本の成人用法での開始量50 mg/日・1日2回分割とは1回量が異なる。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 65.56797653945428,
+        "V": 1750.0,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to your chosen bioavailability AND adjust CL/V accordingly if your sources report systemic CL/V.",
+        "The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life. Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "out_dir": "outputs",
+      "seed": 20260217,
+      "write": {
+        "raw_csv": true,
+        "nonmem_csv": true,
+        "summary_md": true
+      }
+    },
+    "meta": {
+      "sources": [
+        "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae",
+        "https://link.springer.com/article/10.2165/00003088-199500291-00003",
+        "https://www.clinpgx.org/pmid/7988100",
+        "https://psychopharmacologyinstitute.com/section/fluvoxamine-essentials-mechanism-of-action-indications-pharmacokinetics-and-dosing-2051-4052/",
+        "https://en.wikipedia.org/wiki/Fluvoxamine",
+        "https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/021519lbl.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9184622/",
+        "https://go.drugbank.com/drugs/DB00176"
+      ],
+      "pk_summary_raw": {
+        "half_life": "9-28 hours",
+        "clearance": null,
+        "volume": "25 L/kg",
+        "bioavailability": "53%",
+        "elimination": "肝代謝 (CYP450), 腎排泄 (98%; 94%が代謝物, 4%が未変化体)"
+      }
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "59b872a458b0584b0acb98fe4d560feadadb590cf24fdeeab2149cec03b73da8",
+      "text": "id: osp::fluvoxamine\nname: Fluvoxamine\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae\n- id: source_2\n  url: https://link.springer.com/article/10.2165/00003088-199500291-00003\n- id: source_3\n  url: https://www.clinpgx.org/pmid/7988100\n- id: source_4\n  url: https://psychopharmacologyinstitute.com/section/fluvoxamine-essentials-mechanism-of-action-indications-pharmacokinetics-and-dosing-2051-4052/\n- id: source_5\n  url: https://en.wikipedia.org/wiki/Fluvoxamine\n- id: source_6\n  url: https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/021519lbl.pdf\n- id: source_7\n  url: https://pubmed.ncbi.nlm.nih.gov/9184622/\n- id: source_8\n  url: https://go.drugbank.com/drugs/DB00176\npk_raw:\n  half_life: 9-28 hours\n  clearance: null\n  volume_of_distribution: 25 L/kg\n  bioavailability: 53%\n  elimination_route: 肝代謝 (CYP450), 腎排泄 (98%; 94%が代謝物, 4%が未変化体)\npk_parsed:\n  half_life_h: 18.5\n  half_life_h_range:\n  - 9.0\n  - 28.0\n  clearance:\n    value: 65.56797653945428\n    unit: L/h\n    derived_from: volume and half_life_h assuming ke=ln(2)/t1/2\n  volume:\n    value: 25.0\n    unit: L/kg\n  bioavailability_frac: 0.53\n  bioavailability_frac_range:\n  - 0.53\n  - 0.53\n  weight_ref_kg_for_abs: 70.0\n  clearance_basis: apparent\n  volume_basis: apparent\n  clearance_basis_source: confirmed\n  clearance_basis_note: Source_1 reports oral bioavailability 53% and mean apparent\n    V 25 L/kg. The repository retains the multi-context 9-28 h summary and derives\n    an apparent CL for the one-compartment fixture from its midpoint.\nderived:\n  ke_1_per_h: 0.037467415165402446\n  CL_abs_L_per_h_at_70kg: 65.56797653945428\n  V_abs_L_at_70kg: 1750.0\n  CL_apparent_L_per_h_at_70kg: 65.56797653945428\n  V_apparent_L_at_70kg: 1750.0\n  CL_systemic_L_per_h_at_70kg: 34.75102756591077\n  V_systemic_L_at_70kg: 927.5\n  notes:\n  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).\n  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs\n    as apparent and set F1=1.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: one_compartment_apparent_clearance_derived_from_apparent_V_and_half_life\n    value_basis: derived_from_reported\n    raw_value: 25.0\n    raw_unit: L/kg\n    normalized_value: 65.56797653945428\n    normalized_unit: L/h\n    conversion:\n      method: derived_formula\n      formula: (25 L/kg * 70 kg) * ln(2) / 18.5 h\n      assumptions:\n        parameter_basis: apparent_CL_over_F_and_V_over_F\n        half_life_range_h:\n        - 9.0\n        - 28.0\n        representative_half_life_h: 18.5\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: Source_1 reports mean apparent V 25 L/kg; the repository's apparent\n      CL is derived with the midpoint of the broader 9-28 h multi-context summary.\n      This CL is a fixture value, not a directly reported clearance.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: (25 L/kg * 70 kg) * ln(2) / 18.5 h\n      depends_on:\n      - V_abs_L_at_70kg\n      - t_half_h\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: mean_apparent_volume_of_distribution\n    value_basis: literature_reported\n    raw_value: 25.0\n    raw_unit: L/kg\n    normalized_value: 1750.0\n    normalized_unit: L\n    conversion:\n      method: body_weight_scaled\n      formula: 25 L/kg * 70 kg\n      assumptions:\n        parameter_basis: apparent_V_over_F\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports mean apparent volume of distribution\n      25 L/kg. The value is scaled to the repository's explicit 70 kg reference.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed source_1, Distribution/Protein Binding\n    exact_quote: The mean apparent volume of distribution for fluvoxamine is approximately\n      25 L/kg\n    selection:\n      rule: recorded_point_value\n      rationale: 25 L/kg * 70 kg\n  t_half_h:\n    source_id: source_1\n    source_field: oral_half_life_multi_context_summary\n    value_basis: derived_from_reported\n    raw_value: 9-28\n    raw_unit: h\n    normalized_value: 18.5\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: (9 h + 28 h) / 2\n      assumptions:\n        range_summary: midpoint_across_reported_contexts\n        label_context_note: source_1 reports context-specific values including healthy\n          young and elderly subjects\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: The 9-28 h value is a multi-context summary; source_1 reports context-specific\n      half-lives rather than a single universal mean. The midpoint is retained only\n      as a fixture check.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: range_midpoint_mixed_contexts\n      rationale: (9 h + 28 h) / 2 Retained as an explicit legacy fixture choice, not\n        a jointly fitted or clinically qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\nfixture_limitations:\n- code: nonlinear_exposure\n  statement: In 30 healthy volunteers given 100, 200 or 300 mg/day for 10 days, concentrations\n    rose more than proportionally with dose. The fixed linear fixture cannot reproduce\n    this nonlinearity. The label does not establish CYP2D6 saturation as its cause.\n  source_id: source_1\n  source_locator: 12.3 Absorption; 7.1 CYP2D6 metabolism\n  checked_date: '2026-10-28'\n"
+    },
+    "targets.yml": {
+      "sha256": "d660460ef4c8a5aa2f0c3583acbadfd1e5b557efb455ddbecead9b191e113ec7",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: fluvoxamine_dose50mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 50\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 762.5673787555951\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 18.5\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic\n  CL for IV).\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life.\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "ed34d4e670e5f02ebd021e2829b1df8bbac18dc1b68687ef4ffb1b3a99a9b4ce",
+      "text": "version: 0.1\nstudy:\n  id: OSP_fluvoxamine\n  title: Fluvoxamine (template from label/PopPK summary)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 50\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 50\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae\n    source_locator: 2.1 Adults, first paragraph; 1.1 Obsessive-Compulsive Disorder\n    source_context: Adults start immediate-release tablets at 50 mg at bedtime.\n    selection_reason: Use one 50 mg initial administration.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: FLUVOXAMINE MALEATE tablet\n    source_quote: 50 mg, administered as a single daily dose at bedtime.\n    source_population: Adults initiating immediate-release fluvoxamine maleate for obsessive-compulsive\n      disorder.\n    context_ja: 米国添付文書の成人強迫症に対する開始量は就寝時1回50 mg。日本の成人用法での開始量50 mg/日・1日2回分割とは1回量が異なる。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 65.56797653945428\n    V: 1750.0\n    KA: 1.2\n    F1: 1.0\n    ALAG1: 0.5\n  notes:\n  - Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to\n    your chosen bioavailability AND adjust CL/V accordingly if your sources report\n    systemic CL/V.\n  - The fixture derives CL from V and the selected half-life using CL = ln(2) × V / half-life.\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  out_dir: outputs\n  seed: 20260217\n  write:\n    raw_csv: true\n    nonmem_csv: true\n    summary_md: true\nmeta:\n  sources:\n  - https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae\n  - https://link.springer.com/article/10.2165/00003088-199500291-00003\n  - https://www.clinpgx.org/pmid/7988100\n  - https://psychopharmacologyinstitute.com/section/fluvoxamine-essentials-mechanism-of-action-indications-pharmacokinetics-and-dosing-2051-4052/\n  - https://en.wikipedia.org/wiki/Fluvoxamine\n  - https://www.accessdata.fda.gov/drugsatfda_docs/label/2007/021519lbl.pdf\n  - https://pubmed.ncbi.nlm.nih.gov/9184622/\n  - https://go.drugbank.com/drugs/DB00176\n  pk_summary_raw:\n    half_life: 9-28 hours\n    clearance: null\n    volume: 25 L/kg\n    bioavailability: 53%\n    elimination: 肝代謝 (CYP450), 腎排泄 (98%; 94%が代謝物, 4%が未変化体)\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 18.5,
+        "implied_h": 18.5,
+        "ratio": 1.0,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/fluvoxamine/spec_pk1_oral.yml",
+        "pk_path": "drugs/fluvoxamine/pk.yml",
+        "targets_path": "drugs/fluvoxamine/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 50,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=35b377d9-5b7a-4d8e-b6c1-4291d02f5dae",
+        "source_locator": "2.1 Adults, first paragraph; 1.1 Obsessive-Compulsive Disorder",
+        "source_context": "Adults start immediate-release tablets at 50 mg at bedtime.",
+        "selection_reason": "Use one 50 mg initial administration.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "FLUVOXAMINE MALEATE tablet",
+        "source_quote": "50 mg, administered as a single daily dose at bedtime.",
+        "source_population": "Adults initiating immediate-release fluvoxamine maleate for obsessive-compulsive disorder.",
+        "context_ja": "米国添付文書の成人強迫症に対する開始量は就寝時1回50 mg。日本の成人用法での開始量50 mg/日・1日2回分割とは1回量が異なる。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:54+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 65.56797653945428,
+        "V": 1750.0,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 794.2951516592889,
+      "auc0_inf_geomean": 756.4904435257758,
+      "auc0_inf_median": 770.6640490202019,
+      "cmax_mean": 24.85120958196608,
+      "cmax_geomean": 24.437330974341794,
+      "cmax_median": 24.124798000865802,
+      "tmax_h_mean": 3.59,
+      "tmax_h_median": 3.5,
+      "half_life_h_mean": 20.6473176389672,
+      "half_life_h_median": 20.29759266007634,
+      "half_life_h_geomean": 19.149326076618692,
+      "half_life_h_harmonic": 17.700535371793336,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / (CL/F)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 756.4904435257758,
+        "expected": 762.5673787555951,
+        "rel_error": 0.007969046931611424,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 20.6473176389672,
+        "expected": 18.5,
+        "rel_error": 0.11607122372795667,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 20.6473176389672,
+        "expected": 18.5,
+        "rel_error": 0.11607122372795667,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 20.6473176389672,
+        "expected": 18.5,
+        "rel_error": 0.11607122372795667,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 756.4904435257758,
+        "expected": 762.5673787555951,
+        "rel_error": 0.007969046931611424,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 845.3081988974814,
+        "auc0_inf": 1301.4939271522462,
+        "cmax": 18.2710191535996,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.014844457493796703,
+        "half_life_h": 46.694005547161424
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 747.0793984553112,
+        "auc0_inf": 769.5276184795622,
+        "cmax": 33.9677896130533,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04997507532478371,
+        "half_life_h": 13.869857645140932
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 527.3849480812976,
+        "auc0_inf": 537.5664315668914,
+        "cmax": 27.0200983618218,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.05593334056406851,
+        "half_life_h": 12.392379456864086
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 873.8325509841615,
+        "auc0_inf": 1026.8391703618554,
+        "cmax": 25.1607766945208,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.02700327030411165,
+        "half_life_h": 25.66900870723067
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 683.8444231201388,
+        "auc0_inf": 765.7847233825262,
+        "cmax": 22.3854736994812,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.031542161108005784,
+        "half_life_h": 21.975259659174593
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 594.2311329018323,
+        "auc0_inf": 626.4247646139597,
+        "cmax": 22.6666608818039,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.042222286014318045,
+        "half_life_h": 16.416618946801965
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 662.1855290387039,
+        "auc0_inf": 858.5530240555141,
+        "cmax": 17.0063850709439,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0207951826318844,
+        "half_life_h": 33.33210353715149
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 843.4606671992908,
+        "auc0_inf": 970.2559825914213,
+        "cmax": 25.9640340860569,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0287202540712308,
+        "half_life_h": 24.13443762860976
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 689.8197411871841,
+        "auc0_inf": 760.2447693826026,
+        "cmax": 23.299535249915,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.03363182462057013,
+        "half_life_h": 20.60985951193376
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 145,
+        "auc0_last": 315.6238787729921,
+        "auc0_inf": 316.02701714760093,
+        "cmax": 23.6583983953637,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.09453199077345609,
+        "half_life_h": 7.332408583471577
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 683.5459376397216,
+        "auc0_inf": 771.8004795608417,
+        "cmax": 21.3750155207245,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.030746465659733158,
+        "half_life_h": 22.543962881161963
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 649.8476808720334,
+        "auc0_inf": 684.2962152172274,
+        "cmax": 26.1816470984657,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04219628719629703,
+        "half_life_h": 16.42673388147697
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 806.8881298880589,
+        "auc0_inf": 880.8182148004609,
+        "cmax": 27.9650031782392,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.03504376576178336,
+        "half_life_h": 19.779471911544682
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 658.6305272457998,
+        "auc0_inf": 939.0266758720043,
+        "cmax": 15.0951515470213,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.017116576262137473,
+        "half_life_h": 40.49566747137473
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 390.22127471815446,
+        "auc0_inf": 392.3881211823727,
+        "cmax": 24.4849511190857,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07349544752477866,
+        "half_life_h": 9.431158036370265
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 691.4328567325775,
+        "auc0_inf": 713.3969720936194,
+        "cmax": 32.0714424312849,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.04902379535518209,
+        "half_life_h": 14.13899465633021
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 737.3101179543961,
+        "auc0_inf": 811.7365192967138,
+        "cmax": 24.9940349461998,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.03377291876209909,
+        "half_life_h": 20.523757080119896
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 619.4675163885602,
+        "auc0_inf": 649.545234812402,
+        "cmax": 25.4095381341023,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.043398300138457135,
+        "half_life_h": 15.97175876355851
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 470.38294887212436,
+        "auc0_inf": 496.9979699823986,
+        "cmax": 17.8659464935171,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04159765018626327,
+        "half_life_h": 16.66313307257058
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 681.5758370653514,
+        "auc0_inf": 783.6748983744915,
+        "cmax": 21.0661747490225,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.02874625000986053,
+        "half_life_h": 24.11261226498003
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 712.6876938189326,
+        "auc0_inf": 800.0864476302705,
+        "cmax": 23.160836976116,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.031255828545149855,
+        "half_life_h": 22.176573548791907
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 767.8396923186823,
+        "auc0_inf": 813.5868138476699,
+        "cmax": 28.6694605343117,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04093554770276786,
+        "half_life_h": 16.932647038043125
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 494.175239469059,
+        "auc0_inf": 496.9047181123732,
+        "cmax": 30.0212994972665,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.07382482798309242,
+        "half_life_h": 9.389079521034466
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 652.8374749858823,
+        "auc0_inf": 746.8406600388611,
+        "cmax": 20.3070484052634,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.029256407418996933,
+        "half_life_h": 23.692149573698757
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 1037.9266431417275,
+        "auc0_inf": 1162.7115329030175,
+        "cmax": 32.4854868205871,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.03176293619445869,
+        "half_life_h": 21.82251591340194
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 470.9882524636314,
+        "auc0_inf": 479.3087594554636,
+        "cmax": 23.5881808207709,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.05740860279182858,
+        "half_life_h": 12.073925280386835
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 587.88285117392,
+        "auc0_inf": 628.7923219759388,
+        "cmax": 22.2218973283573,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.03854850044612779,
+        "half_life_h": 17.981171058226526
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 752.7331791479368,
+        "auc0_inf": 866.0613092565109,
+        "cmax": 22.5096278112686,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.02885901279017733,
+        "half_life_h": 24.018395417734805
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 810.6716788618414,
+        "auc0_inf": 946.0628830789118,
+        "cmax": 23.5327877331565,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.027600214469019058,
+        "half_life_h": 25.113833131188002
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 763.4909016599735,
+        "auc0_inf": 872.7801909281708,
+        "cmax": 23.2768209034148,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.0294471129295657,
+        "half_life_h": 23.53871437984016
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 698.1514283774154,
+        "auc0_inf": 742.1670817385012,
+        "cmax": 27.5097592581518,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.03977696275447884,
+        "half_life_h": 17.42584482476349
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 646.2704252052649,
+        "auc0_inf": 662.6141847883806,
+        "cmax": 29.7128225684174,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05252450729555293,
+        "half_life_h": 13.196643171912852
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 570.0410621339029,
+        "auc0_inf": 585.1292293594436,
+        "cmax": 25.9602254120374,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.05189347042168266,
+        "half_life_h": 13.357117474076805
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 545.1924982274068,
+        "auc0_inf": 554.39745154329,
+        "cmax": 28.8745451820644,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.057750397474393034,
+        "half_life_h": 12.002465972070445
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 827.0761245487665,
+        "auc0_inf": 906.3919357257423,
+        "cmax": 27.9449266379402,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.034534023800929736,
+        "half_life_h": 20.07142824003278
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 903.9877390731898,
+        "auc0_inf": 1279.819501428284,
+        "cmax": 20.5380110429361,
+        "tmax_h": 5.5,
+        "terminal_ke_1_per_h": 0.01743982496416141,
+        "half_life_h": 39.74507668421861
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 642.8169130181153,
+        "auc0_inf": 735.08991939455,
+        "cmax": 19.6492285466029,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.029388628280065943,
+        "half_life_h": 23.585557446044568
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 1041.0006912162544,
+        "auc0_inf": 1100.2020149993316,
+        "cmax": 37.5198582904622,
+        "tmax_h": 5.5,
+        "terminal_ke_1_per_h": 0.041949705640925594,
+        "half_life_h": 16.523290687496978
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 1064.4379294110065,
+        "auc0_inf": 1546.3350316446458,
+        "cmax": 23.3733345696822,
+        "tmax_h": 6.5,
+        "terminal_ke_1_per_h": 0.016686510779857056,
+        "half_life_h": 41.53937211347207
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 906.5441321478557,
+        "auc0_inf": 1012.798223546198,
+        "cmax": 27.5412529914554,
+        "tmax_h": 6.0,
+        "terminal_ke_1_per_h": 0.0323688064684986,
+        "half_life_h": 21.41404815881975
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 794.6829824343437,
+        "auc0_inf": 892.6609821267159,
+        "cmax": 24.9825921532798,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.03136857345371058,
+        "half_life_h": 22.096866520971904
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 517.17865403018,
+        "auc0_inf": 554.3055753284077,
+        "cmax": 19.2064864411992,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.038199367750382296,
+        "half_life_h": 18.145514477867458
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 1056.1140165370512,
+        "auc0_inf": 1180.5856633458877,
+        "cmax": 33.3155663954918,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.03199658696120844,
+        "half_life_h": 21.66315993016046
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 467.3496201927614,
+        "auc0_inf": 489.3107880392042,
+        "cmax": 19.9887083036677,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.04367403482574915,
+        "half_life_h": 15.870921551568726
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 404.3909779711824,
+        "auc0_inf": 405.0548149318141,
+        "cmax": 27.8348287885821,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.09148990007179325,
+        "half_life_h": 7.57621529825723
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 850.4346030816711,
+        "auc0_inf": 938.4000280203785,
+        "cmax": 27.7873001748382,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.03365188172264033,
+        "half_life_h": 20.59757568010259
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 746.1210709995906,
+        "auc0_inf": 916.4204673394551,
+        "cmax": 20.3801952730428,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.023771205627469483,
+        "half_life_h": 29.15910919381218
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 647.0140366974135,
+        "auc0_inf": 690.2059897880829,
+        "cmax": 23.7646448826459,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.03934109855215018,
+        "half_life_h": 17.61890760729816
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 653.8386069364254,
+        "auc0_inf": 712.825397472495,
+        "cmax": 23.082083036472,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.035167805138392905,
+        "half_life_h": 19.70970829235039
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 841.7767788965422,
+        "auc0_inf": 940.5089352497308,
+        "cmax": 27.9115858945988,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.031774076799694795,
+        "half_life_h": 21.81486451768768
+      }
+    }
+  },
+  "raw_sha256": "016d105cf75caa4f4267be903370522dd862e99d02aad417c618257b6bdfae78",
+  "display_grid_points": 145,
+  "sampling_override": []
+}

@@ -1,0 +1,1090 @@
+{
+  "slug": "carbamazepine",
+  "name": "Carbamazepine",
+  "pk": {
+    "id": "OSP_carbamazepine",
+    "name": "Carbamazepine",
+    "route_inferred": "po",
+    "sources": [
+      {
+        "id": "source_1",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=52f0f753-a70c-4572-a85c-97ea7a2601a9"
+      },
+      {
+        "id": "source_2",
+        "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1fc170d7-db1a-486d-8c10-faa6e3da3b1e"
+      }
+    ],
+    "pk_raw": {
+      "text": "Label: oral clearance ~80 mL/min at steady state; half-life 12-17 h. Use t1/2 14.5 h; one-comp V derived."
+    },
+    "pk_parsed": {
+      "half_life_h": 14.5,
+      "clearance": {
+        "value": 4.8,
+        "unit": "L/h"
+      },
+      "volume": {
+        "value": 100.41157484587185,
+        "unit": "L"
+      },
+      "bioavailability_frac": 1.0,
+      "clearance_basis": "apparent",
+      "volume_basis": "apparent",
+      "clearance_basis_source": "confirmed",
+      "clearance_basis_note": "Source_1 reports oral apparent clearance at steady state (approximately 80 mL/min); it is retained as CL/F rather than converted to systemic CL.",
+      "weight_ref_kg_for_abs": 70.0
+    },
+    "derived": {
+      "ke_1_per_h": 0.04780325383172036,
+      "CL_abs_L_per_h_at_70kg": 4.8,
+      "V_abs_L_at_70kg": 100.41157484587185,
+      "CL_apparent_L_per_h_at_70kg": 4.8,
+      "V_apparent_L_at_70kg": 100.41157484587185,
+      "CL_systemic_L_per_h_at_70kg": 4.8,
+      "V_systemic_L_at_70kg": 100.41157484587185,
+      "notes": [
+        "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
+        "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
+        "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+      ]
+    },
+    "value_provenance": {
+      "CL_abs_L_per_h_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "oral_apparent_clearance_at_steady_state",
+        "value_basis": "label_reported",
+        "raw_value": 80,
+        "raw_unit": "mL/min",
+        "normalized_value": 4.8,
+        "normalized_unit": "L/h",
+        "conversion": {
+          "method": "unit_conversion",
+          "formula": "80 mL/min * 60 min/h / 1000 mL/L",
+          "assumptions": {
+            "route_context": "oral_steady_state",
+            "parameter_basis": "apparent_CL_over_F"
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports approximately 80 mL/min oral apparent clearance at steady state. The canonical value is a unit conversion and remains CL/F, not systemic CL.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "source_locator": "DailyMed label, Pharmacokinetics, repeated dosing",
+        "exact_quote": "The apparent oral clearance following a single dose was 25 ± 5 mL/min and following multiple dosing was 80 ± 30 mL/min",
+        "selection": {
+          "rule": "recorded_point_value",
+          "rationale": "80 mL/min * 60 min/h / 1000 mL/L"
+        }
+      },
+      "V_abs_L_at_70kg": {
+        "source_id": "source_1",
+        "source_field": "one_compartment_volume_derived_from_oral_CL_and_half_life",
+        "value_basis": "derived_from_reported",
+        "raw_value": 80,
+        "raw_unit": "mL/min",
+        "normalized_value": 100.41157484587185,
+        "normalized_unit": "L",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "CL_apparent_L_per_h_at_70kg * half_life_h / ln(2)",
+          "assumptions": {
+            "source_reported_half_life_range_h": [
+              12.0,
+              17.0
+            ],
+            "representative_half_life_h": 14.5
+          }
+        },
+        "role": "simulation_parameter",
+        "reviewer_status": "checked",
+        "reviewer_note": "The one-compartment V is derived from the label's oral apparent clearance and the midpoint of the reported 12-17 h half-life range; no directly reported V is claimed.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "derived_value",
+          "rationale": "CL_apparent_L_per_h_at_70kg * half_life_h / ln(2)",
+          "depends_on": [
+            "CL_abs_L_per_h_at_70kg",
+            "t_half_h"
+          ]
+        }
+      },
+      "t_half_h": {
+        "source_id": "source_1",
+        "source_field": "oral_half_life_range_at_steady_state",
+        "value_basis": "derived_from_reported",
+        "raw_value": "12-17",
+        "raw_unit": "h",
+        "normalized_value": 14.5,
+        "normalized_unit": "h",
+        "conversion": {
+          "method": "derived_formula",
+          "formula": "(12 h + 17 h) / 2",
+          "assumptions": {
+            "range_summary": "midpoint"
+          }
+        },
+        "role": "check_only",
+        "reviewer_status": "checked",
+        "reviewer_note": "DailyMed source_1 reports a 12-17 h range. The canonical 14.5 h is a midpoint fixture and is not a directly observed mean.",
+        "source_review_status": "checked",
+        "fixture_limitation_status": "acknowledged",
+        "selection": {
+          "rule": "range_midpoint",
+          "rationale": "(12 h + 17 h) / 2 Retained as an explicit legacy fixture choice, not a jointly fitted or clinically qualified parameter set."
+        }
+      }
+    },
+    "simulation_validity": {
+      "status": "not_assessed",
+      "reasons": []
+    },
+    "fixture_limitations": [
+      {
+        "code": "autoinduction",
+        "statement": "Autoinduction completes after 3-5 weeks of a fixed regimen. Initial half-life 25-65 h shortens to 12-17 h with repeated dosing. The selected steady-state clearance and 14.5 h half-life do not represent an untreated subject receiving a first dose.",
+        "source_id": "source_2",
+        "source_locator": "CLINICAL PHARMACOLOGY, Pharmacokinetics",
+        "checked_date": "2026-10-28"
+      }
+    ]
+  },
+  "spec": {
+    "version": 0.1,
+    "study": {
+      "id": "OSP_carbamazepine",
+      "title": "Carbamazepine (template from label/PopPK source)"
+    },
+    "population": {
+      "n": 100,
+      "covariates": {
+        "wt_kg": {
+          "dist": "lognormal",
+          "median": 70.0,
+          "cv": 0.25,
+          "min": 40,
+          "max": 120
+        }
+      }
+    },
+    "regimen": {
+      "route": "oral",
+      "units": {
+        "dose": "mg"
+      },
+      "arms": {
+        "A": {
+          "n": 100,
+          "dose_mg": 200
+        }
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1fc170d7-db1a-486d-8c10-faa6e3da3b1e",
+        "source_locator": "Dosage and Administration — dosing table, Epilepsy, Over 12 yr, Initial Dose, Extended-Release Tablets",
+        "source_context": "Extended-release tablets start at 200 mg twice daily in adults.",
+        "selection_reason": "Use one 200 mg administration. The existing first-order depot approximates the formulation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "CARBAMAZEPINE tablet, film coated, extended release",
+        "source_quote": "200 mg twice a day",
+        "source_population": "Patients over 12 years of age initiating extended-release carbamazepine for epilepsy, including adults.",
+        "context_ja": "米国添付文書のてんかんに対する徐放錠開始時の1回200 mg（1日2回、計400 mg）。徐放性や自己誘導による時間変化を単純モデルは再現しない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "sampling": {
+      "t_end_h": 72.0,
+      "dt_h": 0.5,
+      "include_t0": true
+    },
+    "model": {
+      "template": "pk1_oral_ode",
+      "units": {
+        "conc": "ng/mL",
+        "mult": 1000
+      },
+      "theta": {
+        "CL": 4.8,
+        "V": 100.41157484587185,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "notes": [
+        "Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to your chosen bioavailability AND adjust CL/V accordingly if your sources report systemic CL/V.",
+        "The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2). Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting."
+      ]
+    },
+    "iiv": {
+      "eta": {
+        "CL": 0.09,
+        "V": 0.04,
+        "KA": 0.16
+      },
+      "corr": false
+    },
+    "residual": {
+      "type": "prop+add",
+      "prop": 0.25,
+      "add": 0.0
+    },
+    "output": {
+      "include": [
+        "IPRED",
+        "DV",
+        "CP",
+        "AUC"
+      ],
+      "format": "csv"
+    },
+    "meta": {
+      "generated_by": "tools/template_gen.py"
+    }
+  },
+  "inputs": {
+    "pk.yml": {
+      "sha256": "68e02d5a7260c16d346dba7ebd167f3a23bddaa62905822229cbaa273571e304",
+      "text": "id: OSP_carbamazepine\nname: Carbamazepine\nroute_inferred: po\nsources:\n- id: source_1\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=52f0f753-a70c-4572-a85c-97ea7a2601a9\n- id: source_2\n  url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1fc170d7-db1a-486d-8c10-faa6e3da3b1e\npk_raw:\n  text: 'Label: oral clearance ~80 mL/min at steady state; half-life 12-17 h. Use\n    t1/2 14.5 h; one-comp V derived.'\npk_parsed:\n  half_life_h: 14.5\n  clearance:\n    value: 4.8\n    unit: L/h\n  volume:\n    value: 100.41157484587185\n    unit: L\n  bioavailability_frac: 1.0\n  clearance_basis: apparent\n  volume_basis: apparent\n  clearance_basis_source: confirmed\n  clearance_basis_note: Source_1 reports oral apparent clearance at steady state (approximately\n    80 mL/min); it is retained as CL/F rather than converted to systemic CL.\n  weight_ref_kg_for_abs: 70.0\nderived:\n  ke_1_per_h: 0.04780325383172036\n  CL_abs_L_per_h_at_70kg: 4.8\n  V_abs_L_at_70kg: 100.41157484587185\n  CL_apparent_L_per_h_at_70kg: 4.8\n  V_apparent_L_at_70kg: 100.41157484587185\n  CL_systemic_L_per_h_at_70kg: 4.8\n  V_systemic_L_at_70kg: 100.41157484587185\n  notes:\n  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).\n  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs\n    as apparent and set F1=1.'\n  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels\n    typically report systemic parameters.'\nvalue_provenance:\n  CL_abs_L_per_h_at_70kg:\n    source_id: source_1\n    source_field: oral_apparent_clearance_at_steady_state\n    value_basis: label_reported\n    raw_value: 80\n    raw_unit: mL/min\n    normalized_value: 4.8\n    normalized_unit: L/h\n    conversion:\n      method: unit_conversion\n      formula: 80 mL/min * 60 min/h / 1000 mL/L\n      assumptions:\n        route_context: oral_steady_state\n        parameter_basis: apparent_CL_over_F\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports approximately 80 mL/min oral apparent\n      clearance at steady state. The canonical value is a unit conversion and remains\n      CL/F, not systemic CL.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    source_locator: DailyMed label, Pharmacokinetics, repeated dosing\n    exact_quote: The apparent oral clearance following a single dose was 25 ± 5 mL/min\n      and following multiple dosing was 80 ± 30 mL/min\n    selection:\n      rule: recorded_point_value\n      rationale: 80 mL/min * 60 min/h / 1000 mL/L\n  V_abs_L_at_70kg:\n    source_id: source_1\n    source_field: one_compartment_volume_derived_from_oral_CL_and_half_life\n    value_basis: derived_from_reported\n    raw_value: 80\n    raw_unit: mL/min\n    normalized_value: 100.41157484587185\n    normalized_unit: L\n    conversion:\n      method: derived_formula\n      formula: CL_apparent_L_per_h_at_70kg * half_life_h / ln(2)\n      assumptions:\n        source_reported_half_life_range_h:\n        - 12.0\n        - 17.0\n        representative_half_life_h: 14.5\n    role: simulation_parameter\n    reviewer_status: checked\n    reviewer_note: The one-compartment V is derived from the label's oral apparent\n      clearance and the midpoint of the reported 12-17 h half-life range; no directly\n      reported V is claimed.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: derived_value\n      rationale: CL_apparent_L_per_h_at_70kg * half_life_h / ln(2)\n      depends_on:\n      - CL_abs_L_per_h_at_70kg\n      - t_half_h\n  t_half_h:\n    source_id: source_1\n    source_field: oral_half_life_range_at_steady_state\n    value_basis: derived_from_reported\n    raw_value: 12-17\n    raw_unit: h\n    normalized_value: 14.5\n    normalized_unit: h\n    conversion:\n      method: derived_formula\n      formula: (12 h + 17 h) / 2\n      assumptions:\n        range_summary: midpoint\n    role: check_only\n    reviewer_status: checked\n    reviewer_note: DailyMed source_1 reports a 12-17 h range. The canonical 14.5 h\n      is a midpoint fixture and is not a directly observed mean.\n    source_review_status: checked\n    fixture_limitation_status: acknowledged\n    selection:\n      rule: range_midpoint\n      rationale: (12 h + 17 h) / 2 Retained as an explicit legacy fixture choice,\n        not a jointly fitted or clinically qualified parameter set.\nsimulation_validity:\n  status: not_assessed\n  reasons: []\nfixture_limitations:\n- code: autoinduction\n  statement: Autoinduction completes after 3-5 weeks of a fixed regimen. Initial half-life\n    25-65 h shortens to 12-17 h with repeated dosing. The selected steady-state clearance\n    and 14.5 h half-life do not represent an untreated subject receiving a first dose.\n  source_id: source_2\n  source_locator: CLINICAL PHARMACOLOGY, Pharmacokinetics\n  checked_date: '2026-10-28'\n"
+    },
+    "targets.yml": {
+      "sha256": "b417db79f1e8b1f6b0b1331559956f59665bb36c3344d3fcc5964285756357a4",
+      "text": "scenario:\n  purpose: source_referenced_simulation\n  clinical_dose_verified: false\n  id: carbamazepine_dose200mg_po_single\n  route: po\n  regimen: single\n  dose:\n    value: 200\n    unit: mg\n  population:\n    species: human\n    group: synthetic_adults\ntargets:\n  auc:\n    type: AUC0-inf\n    value: 41666.66666666667\n    unit: ng*h/mL\n    summary: geometric_mean\n    variability:\n      type: gcv_percent\n      value: 35\n    basis: dose_over_cl\n    target_basis: dose_over_cl_not_literature_auc\n    independent_literature_target: false\n    source_value: CL_abs_L_per_h_at_70kg\n    role: consistency_check\n  t_half:\n    phase: terminal\n    value: 14.5\n    unit: h\n    summary: arithmetic_mean\n    variability:\n      type: sd\n      value: 1.0\n    role: check_only\n    used_to_calibrate_cl_v: false\n    structural_mismatch:\n      acknowledged: false\n      reason: null\nnotes:\n- AUC is computed as Dose/CL using the extracted CL. For oral, this is often apparent\n  CL/F unless you explicitly choose systemic parameters.\n- Variability fields are placeholders unless you replace them with drug-specific PopPK\n  values.\n- 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.\n  It is an integration consistency check, not an independent literature AUC or clinical\n  validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary\n  and add the source, raw text, unit conversion, and derivation note.'\n- The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n  Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\n- '1-compartment attainability label: no CL/V/t_half warning is currently flagged\n  by validate_library at the repository threshold. This is still a workflow-fixture\n  label, not evidence of clinical model validity.'\n"
+    },
+    "spec_pk1_oral.yml": {
+      "sha256": "6f04408b8ee6c8c40128d917eac9ed46043412a5fddf8befcca80c9f798a10b7",
+      "text": "version: 0.1\nstudy:\n  id: OSP_carbamazepine\n  title: Carbamazepine (template from label/PopPK source)\npopulation:\n  n: 100\n  covariates:\n    wt_kg:\n      dist: lognormal\n      median: 70.0\n      cv: 0.25\n      min: 40\n      max: 120\nregimen:\n  route: oral\n  units:\n    dose: mg\n  arms:\n    A:\n      n: 100\n      dose_mg: 200\n  dose_reference:\n    status: source_checked\n    route: oral\n    source_dose: 200\n    source_unit: mg\n    source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1fc170d7-db1a-486d-8c10-faa6e3da3b1e\n    source_locator: Dosage and Administration — dosing table, Epilepsy, Over 12 yr, Initial Dose, Extended-Release\n      Tablets\n    source_context: Extended-release tablets start at 200 mg twice daily in adults.\n    selection_reason: Use one 200 mg administration. The existing first-order depot approximates the formulation.\n    checked_date: '2026-12-02'\n    simulation_scope: single_administration\n    infusion_h: 0.0\n    citation_version: 1\n    source_title: CARBAMAZEPINE tablet, film coated, extended release\n    source_quote: 200 mg twice a day\n    source_population: Patients over 12 years of age initiating extended-release carbamazepine for epilepsy,\n      including adults.\n    context_ja: 米国添付文書のてんかんに対する徐放錠開始時の1回200 mg（1日2回、計400 mg）。徐放性や自己誘導による時間変化を単純モデルは再現しない。\n    evidence_kind: US_label_regimen\nsampling:\n  t_end_h: 72.0\n  dt_h: 0.5\n  include_t0: true\nmodel:\n  template: pk1_oral_ode\n  units:\n    conc: ng/mL\n    mult: 1000\n  theta:\n    CL: 4.8\n    V: 100.41157484587185\n    KA: 1.2\n    F1: 1.0\n    ALAG1: 0.5\n  notes:\n  - Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to\n    your chosen bioavailability AND adjust CL/V accordingly if your sources report\n    systemic CL/V.\n  - The fixture derives V from CL and the selected half-life using V = CL × half-life / ln(2).\n    Agreement with that half-life checks the calculation. The runner reads the stored CL and V without refitting.\niiv:\n  eta:\n    CL: 0.09\n    V: 0.04\n    KA: 0.16\n  corr: false\nresidual:\n  type: prop+add\n  prop: 0.25\n  add: 0.0\noutput:\n  include:\n  - IPRED\n  - DV\n  - CP\n  - AUC\n  format: csv\nmeta:\n  generated_by: tools/template_gen.py\n"
+    }
+  },
+  "run": {
+    "purpose": "mrgsolve_popPK_fixture",
+    "fixture_context": {
+      "schema_version": "1",
+      "clinical_use": "not_approved",
+      "simulation_validity": {
+        "status": "not_assessed",
+        "reasons": []
+      },
+      "dose_purpose": "source_referenced_simulation",
+      "clinical_dose_verified": false,
+      "half_life_check": {
+        "evaluated": true,
+        "reported_h": 14.5,
+        "implied_h": 14.5,
+        "ratio": 1.0,
+        "threshold_fold": 1.5,
+        "hold_candidate": false,
+        "circular": true
+      },
+      "context_source": {
+        "spec_path": "drugs/carbamazepine/spec_pk1_oral.yml",
+        "pk_path": "drugs/carbamazepine/pk.yml",
+        "targets_path": "drugs/carbamazepine/targets.yml"
+      },
+      "dose_reference": {
+        "status": "source_checked",
+        "route": "oral",
+        "source_dose": 200,
+        "source_unit": "mg",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1fc170d7-db1a-486d-8c10-faa6e3da3b1e",
+        "source_locator": "Dosage and Administration — dosing table, Epilepsy, Over 12 yr, Initial Dose, Extended-Release Tablets",
+        "source_context": "Extended-release tablets start at 200 mg twice daily in adults.",
+        "selection_reason": "Use one 200 mg administration. The existing first-order depot approximates the formulation.",
+        "checked_date": "2026-12-02",
+        "simulation_scope": "single_administration",
+        "infusion_h": 0.0,
+        "citation_version": 1,
+        "source_title": "CARBAMAZEPINE tablet, film coated, extended release",
+        "source_quote": "200 mg twice a day",
+        "source_population": "Patients over 12 years of age initiating extended-release carbamazepine for epilepsy, including adults.",
+        "context_ja": "米国添付文書のてんかんに対する徐放錠開始時の1回200 mg（1日2回、計400 mg）。徐放性や自己誘導による時間変化を単純モデルは再現しない。",
+        "evidence_kind": "US_label_regimen"
+      }
+    },
+    "status": "OK",
+    "created_at": "2026-12-03T18:05:16+0900",
+    "engine": "mrgsolve",
+    "package_version": "1.7.2",
+    "route": "oral",
+    "settings": {
+      "subjects": 50,
+      "observation_times_h": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0,
+        22.5,
+        23.0,
+        23.5,
+        24.0,
+        24.5,
+        25.0,
+        25.5,
+        26.0,
+        26.5,
+        27.0,
+        27.5,
+        28.0,
+        28.5,
+        29.0,
+        29.5,
+        30.0,
+        30.5,
+        31.0,
+        31.5,
+        32.0,
+        32.5,
+        33.0,
+        33.5,
+        34.0,
+        34.5,
+        35.0,
+        35.5,
+        36.0,
+        36.5,
+        37.0,
+        37.5,
+        38.0,
+        38.5,
+        39.0,
+        39.5,
+        40.0,
+        40.5,
+        41.0,
+        41.5,
+        42.0,
+        42.5,
+        43.0,
+        43.5,
+        44.0,
+        44.5,
+        45.0,
+        45.5,
+        46.0,
+        46.5,
+        47.0,
+        47.5,
+        48.0,
+        48.5,
+        49.0,
+        49.5,
+        50.0,
+        50.5,
+        51.0,
+        51.5,
+        52.0,
+        52.5,
+        53.0,
+        53.5,
+        54.0,
+        54.5,
+        55.0,
+        55.5,
+        56.0,
+        56.5,
+        57.0,
+        57.5,
+        58.0,
+        58.5,
+        59.0,
+        59.5,
+        60.0,
+        60.5,
+        61.0,
+        61.5,
+        62.0,
+        62.5,
+        63.0,
+        63.5,
+        64.0,
+        64.5,
+        65.0,
+        65.5,
+        66.0,
+        66.5,
+        67.0,
+        67.5,
+        68.0,
+        68.5,
+        69.0,
+        69.5,
+        70.0,
+        70.5,
+        71.0,
+        71.5,
+        72.0
+      ],
+      "dose_count": 1,
+      "interval_h": 12.0,
+      "seed": 20261028,
+      "iiv_enabled": true,
+      "residual_enabled": true,
+      "omega_source": "spec.iiv.eta interpreted as diagonal OMEGA variances",
+      "residual_source": "spec.residual.prop/add scaled by unit SIGMA EPS terms"
+    },
+    "counts": {
+      "subjects": 50,
+      "observation_rows": 7250,
+      "dose_rows": 50,
+      "output_rows": 7300
+    },
+    "units": {
+      "concentration": "ng/mL",
+      "concentration_multiplier": 1000.0,
+      "dose": "mg"
+    },
+    "validation": {
+      "status": "NOT_RUN",
+      "reason": "mrgsolve runner generates raw simulation only; use the appropriate downstream workflow/adaptor for validation."
+    },
+    "parameters": {
+      "theta": {
+        "CL": 4.8,
+        "V": 100.41157484587185,
+        "KA": 1.2,
+        "F1": 1.0,
+        "ALAG1": 0.5
+      },
+      "iiv": {
+        "eta": {
+          "CL": 0.09,
+          "V": 0.04,
+          "KA": 0.16
+        },
+        "corr": false
+      },
+      "residual": {
+        "type": "prop+add",
+        "prop": 0.25,
+        "add": 0.0
+      }
+    },
+    "safeguards": [
+      "This is an mrgsolve workflow fixture, not a submission-ready PopPK model.",
+      "Canonical pk.yml, targets.yml, and spec files are read-only inputs.",
+      "CP/IPRED are model predictions; DV includes the configured residual error unless --no-residual is used.",
+      "DV is clamped at zero after residual error to keep this fixture concentration non-negative.",
+      "The Python analytical_demo path remains a separate implementation for cross-checking."
+    ]
+  },
+  "validation": {
+    "status": "OK",
+    "summary": {
+      "n_subjects": 50,
+      "auc0_inf_mean": 43389.12691772047,
+      "auc0_inf_geomean": 41322.55126947109,
+      "auc0_inf_median": 42096.92336320541,
+      "cmax_mean": 1693.1948464841978,
+      "cmax_geomean": 1666.0611171071603,
+      "cmax_median": 1636.274946815455,
+      "tmax_h_mean": 3.37,
+      "tmax_h_median": 3.0,
+      "half_life_h_mean": 16.183032204078792,
+      "half_life_h_median": 15.908920893723444,
+      "half_life_h_geomean": 15.008930677645948,
+      "half_life_h_harmonic": 13.873391784222349,
+      "concentration_unit": "ng/mL",
+      "auc_unit": "ng*h/mL",
+      "harness_version": "0.11.0",
+      "nca_recalc_method": "auc=linear_trapezoid; lambda_z=last_3_log_linear_points; auc0inf=auc0last+Clast/lambda_z",
+      "cl_implied_auc_formula": "Dose / (CL/F)"
+    },
+    "comparisons": [
+      {
+        "label": "targets.auc",
+        "observed": 41322.55126947109,
+        "expected": 41666.66666666667,
+        "rel_error": 0.008258769532693899,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      },
+      {
+        "label": "targets.t_half",
+        "observed": 16.183032204078792,
+        "expected": 14.5,
+        "rel_error": 0.11607118648819255,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "pk_parsed.half_life_h",
+        "observed": 16.183032204078792,
+        "expected": 14.5,
+        "rel_error": 0.11607118648819255,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.ke_1_per_h implied half-life",
+        "observed": 16.183032204078792,
+        "expected": 14.5,
+        "rel_error": 0.11607118648819255,
+        "unit": "h",
+        "status": "OK"
+      },
+      {
+        "label": "derived.CL_abs implied AUC",
+        "observed": 41322.55126947109,
+        "expected": 41666.66666666667,
+        "rel_error": 0.008258769532693899,
+        "unit": "ng*h/mL",
+        "status": "OK"
+      }
+    ],
+    "warnings": [],
+    "failures": [],
+    "subject_metrics": {
+      "1": {
+        "subject_id": "1",
+        "n_points": 145,
+        "auc0_last": 52441.76457651924,
+        "auc0_inf": 71106.44723577256,
+        "cmax": 1259.5521771628,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.01893948411019508,
+        "half_life_h": 36.59799688983217
+      },
+      "2": {
+        "subject_id": "2",
+        "n_points": 145,
+        "auc0_last": 41568.04006145091,
+        "auc0_inf": 42030.6033025421,
+        "cmax": 2308.84546146257,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.06376130272479807,
+        "half_life_h": 10.870969552671422
+      },
+      "3": {
+        "subject_id": "3",
+        "n_points": 145,
+        "auc0_last": 29169.168457449177,
+        "auc0_inf": 29355.34843151917,
+        "cmax": 1840.58833529389,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.07136322476230861,
+        "half_life_h": 9.712946449219876
+      },
+      "4": {
+        "subject_id": "4",
+        "n_points": 145,
+        "auc0_last": 51152.96485943276,
+        "auc0_inf": 56097.48475228621,
+        "cmax": 1720.22846877615,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.034452456473655246,
+        "half_life_h": 20.118948008539654
+      },
+      "5": {
+        "subject_id": "5",
+        "n_points": 145,
+        "auc0_last": 39413.76175507998,
+        "auc0_inf": 41830.07740198686,
+        "cmax": 1534.62548297017,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04024344748790121,
+        "half_life_h": 17.223851926908925
+      },
+      "6": {
+        "subject_id": "6",
+        "n_points": 145,
+        "auc0_last": 33444.829069357285,
+        "auc0_inf": 34220.666426192256,
+        "cmax": 1534.97860032258,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05386981285336967,
+        "half_life_h": 12.867079795629687
+      },
+      "7": {
+        "subject_id": "7",
+        "n_points": 145,
+        "auc0_last": 39759.80998349125,
+        "auc0_inf": 46900.585292161115,
+        "cmax": 1172.04554227706,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.02653178385874977,
+        "half_life_h": 26.125163096840023
+      },
+      "8": {
+        "subject_id": "8",
+        "n_points": 145,
+        "auc0_last": 49049.372145762296,
+        "auc0_inf": 53000.469256657125,
+        "cmax": 1782.60818066584,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.036643086765216104,
+        "half_life_h": 18.916178787042682
+      },
+      "9": {
+        "subject_id": "9",
+        "n_points": 145,
+        "auc0_last": 39532.84178240275,
+        "auc0_inf": 41528.753270607514,
+        "cmax": 1595.98124479208,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04290955263474849,
+        "half_life_h": 16.153679961664974
+      },
+      "10": {
+        "subject_id": "10",
+        "n_points": 145,
+        "auc0_last": 17254.219834270712,
+        "auc0_inf": 17257.72721638805,
+        "cmax": 1577.446566787,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.12060981469132148,
+        "half_life_h": 5.747021354223347
+      },
+      "11": {
+        "subject_id": "11",
+        "n_points": 145,
+        "auc0_last": 39512.09630671749,
+        "auc0_inf": 42163.24342386873,
+        "cmax": 1458.11793928845,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.039228242631602406,
+        "half_life_h": 17.669595527624875
+      },
+      "12": {
+        "subject_id": "12",
+        "n_points": 145,
+        "auc0_last": 36550.52984781273,
+        "auc0_inf": 37375.57988067974,
+        "cmax": 1788.07431520617,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.053836642614491836,
+        "half_life_h": 12.87500755801891
+      },
+      "13": {
+        "subject_id": "13",
+        "n_points": 145,
+        "auc0_last": 46076.16461763519,
+        "auc0_inf": 48115.21370227642,
+        "cmax": 1911.17490035069,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04471100917412496,
+        "half_life_h": 15.502830138781158
+      },
+      "14": {
+        "subject_id": "14",
+        "n_points": 145,
+        "auc0_last": 40326.42855836835,
+        "auc0_inf": 51302.52750016359,
+        "cmax": 1039.03470353894,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.021838389684244675,
+        "half_life_h": 31.739848522806465
+      },
+      "15": {
+        "subject_id": "15",
+        "n_points": 145,
+        "auc0_last": 21399.260200138146,
+        "auc0_inf": 21427.472942135944,
+        "cmax": 1659.28982515049,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.09377005213165979,
+        "half_life_h": 7.391988857878821
+      },
+      "16": {
+        "subject_id": "16",
+        "n_points": 145,
+        "auc0_last": 38496.92161898582,
+        "auc0_inf": 38956.11816025259,
+        "cmax": 2198.99235521783,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.06254760461678055,
+        "half_life_h": 11.081914084588055
+      },
+      "17": {
+        "subject_id": "17",
+        "n_points": 145,
+        "auc0_last": 42237.99034958585,
+        "auc0_inf": 44341.320958879274,
+        "cmax": 1712.61229968465,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04308959022940151,
+        "half_life_h": 16.08618640534175
+      },
+      "18": {
+        "subject_id": "18",
+        "n_points": 145,
+        "auc0_last": 34773.918887052874,
+        "auc0_inf": 35477.895475218276,
+        "cmax": 1731.90440049899,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0553702489368848,
+        "half_life_h": 12.518404628269721
+      },
+      "19": {
+        "subject_id": "19",
+        "n_points": 145,
+        "auc0_last": 26501.35246202475,
+        "auc0_inf": 27150.026509623793,
+        "cmax": 1209.89863193893,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.053072864639888806,
+        "half_life_h": 13.060293339413713
+      },
+      "20": {
+        "subject_id": "20",
+        "n_points": 145,
+        "auc0_last": 39628.7764223299,
+        "auc0_inf": 42807.52796376015,
+        "cmax": 1446.28673610205,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.03667625074291081,
+        "half_life_h": 18.899074101622137
+      },
+      "21": {
+        "subject_id": "21",
+        "n_points": 145,
+        "auc0_last": 41112.10076734941,
+        "auc0_inf": 43704.1447790459,
+        "cmax": 1588.14746802382,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.03987812351598041,
+        "half_life_h": 17.381639842761896
+      },
+      "22": {
+        "subject_id": "22",
+        "n_points": 145,
+        "auc0_last": 43315.12583233295,
+        "auc0_inf": 44445.24776351839,
+        "cmax": 1943.04606113184,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.05222811324758503,
+        "half_life_h": 13.271533996912968
+      },
+      "23": {
+        "subject_id": "23",
+        "n_points": 145,
+        "auc0_last": 27103.26500902987,
+        "auc0_inf": 27138.77193390404,
+        "cmax": 2021.16579735241,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.094190318736048,
+        "half_life_h": 7.359006635303675
+      },
+      "24": {
+        "subject_id": "24",
+        "n_points": 145,
+        "auc0_last": 37897.33183071533,
+        "auc0_inf": 40796.43039604668,
+        "cmax": 1393.95172535624,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.037327142338067,
+        "half_life_h": 18.569521724492134
+      },
+      "25": {
+        "subject_id": "25",
+        "n_points": 145,
+        "auc0_last": 59836.78825316648,
+        "auc0_inf": 63520.842231669434,
+        "cmax": 2207.40259072644,
+        "tmax_h": 4.5,
+        "terminal_ke_1_per_h": 0.040525133170095984,
+        "half_life_h": 17.10413085258971
+      },
+      "26": {
+        "subject_id": "26",
+        "n_points": 145,
+        "auc0_last": 26030.64643115985,
+        "auc0_inf": 26179.25347045555,
+        "cmax": 1598.98336142802,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.07324545300796048,
+        "half_life_h": 9.4633475812432
+      },
+      "27": {
+        "subject_id": "27",
+        "n_points": 145,
+        "auc0_last": 33292.532633359224,
+        "auc0_inf": 34344.12311386968,
+        "cmax": 1524.60806168927,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.04918256263733456,
+        "half_life_h": 14.093352265336744
+      },
+      "28": {
+        "subject_id": "28",
+        "n_points": 145,
+        "auc0_last": 43780.288460412,
+        "auc0_inf": 47313.726772816844,
+        "cmax": 1537.17058443064,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.03682011469162205,
+        "half_life_h": 18.825231435731027
+      },
+      "29": {
+        "subject_id": "29",
+        "n_points": 145,
+        "auc0_last": 47357.972750221976,
+        "auc0_inf": 51684.896770776366,
+        "cmax": 1608.20781765629,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.03521406612962519,
+        "half_life_h": 19.68381549601307
+      },
+      "30": {
+        "subject_id": "30",
+        "n_points": 145,
+        "auc0_last": 44313.60536523421,
+        "auc0_inf": 47679.85467288175,
+        "cmax": 1590.12497735295,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.03757046405374265,
+        "half_life_h": 18.449257894936654
+      },
+      "31": {
+        "subject_id": "31",
+        "n_points": 145,
+        "auc0_last": 39428.04988271822,
+        "auc0_inf": 40530.753341877105,
+        "cmax": 1890.37123036798,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.05074992002667944,
+        "half_life_h": 13.658094046169039
+      },
+      "32": {
+        "subject_id": "32",
+        "n_points": 145,
+        "auc0_last": 35872.32156374777,
+        "auc0_inf": 36193.96789206804,
+        "cmax": 2007.97966562277,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06701402982759763,
+        "half_life_h": 10.343314412566402
+      },
+      "33": {
+        "subject_id": "33",
+        "n_points": 145,
+        "auc0_last": 31661.02554511771,
+        "auc0_inf": 31961.620279640574,
+        "cmax": 1755.01659671311,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.06620891163552889,
+        "half_life_h": 10.469091900734252
+      },
+      "34": {
+        "subject_id": "34",
+        "n_points": 145,
+        "auc0_last": 30109.703778964846,
+        "auc0_inf": 30272.006468861673,
+        "cmax": 1970.67832480021,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.07368152637954362,
+        "half_life_h": 9.407340138279023
+      },
+      "35": {
+        "subject_id": "35",
+        "n_points": 145,
+        "auc0_last": 47301.5077592622,
+        "auc0_inf": 49514.64471950455,
+        "cmax": 1906.43955352004,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.044060663911339226,
+        "half_life_h": 15.731655382105137
+      },
+      "36": {
+        "subject_id": "36",
+        "n_points": 145,
+        "auc0_last": 55278.1007201427,
+        "auc0_inf": 69923.51389853767,
+        "cmax": 1408.38858485232,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.022250808208168493,
+        "half_life_h": 31.151550724592738
+      },
+      "37": {
+        "subject_id": "37",
+        "n_points": 145,
+        "auc0_last": 37313.41449342285,
+        "auc0_inf": 40157.37682875716,
+        "cmax": 1345.32032977556,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.03749583656903699,
+        "half_life_h": 18.485977217329957
+      },
+      "38": {
+        "subject_id": "38",
+        "n_points": 145,
+        "auc0_last": 58660.90286125583,
+        "auc0_inf": 60106.812585497166,
+        "cmax": 2518.1283074706,
+        "tmax_h": 5.0,
+        "terminal_ke_1_per_h": 0.053522047920388616,
+        "half_life_h": 12.950684951199312
+      },
+      "39": {
+        "subject_id": "39",
+        "n_points": 145,
+        "auc0_last": 65396.331784047536,
+        "auc0_inf": 84486.60651547393,
+        "cmax": 1597.53706833398,
+        "tmax_h": 6.0,
+        "terminal_ke_1_per_h": 0.02128969098870126,
+        "half_life_h": 32.557878877988806
+      },
+      "40": {
+        "subject_id": "40",
+        "n_points": 145,
+        "auc0_last": 52214.836971458135,
+        "auc0_inf": 55333.51407436267,
+        "cmax": 1858.54545302688,
+        "tmax_h": 5.5,
+        "terminal_ke_1_per_h": 0.04129813466564691,
+        "half_life_h": 16.783982767544387
+      },
+      "41": {
+        "subject_id": "41",
+        "n_points": 145,
+        "auc0_last": 45856.142158141214,
+        "auc0_inf": 48766.461706489135,
+        "cmax": 1703.30585735353,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04002196974154515,
+        "half_life_h": 17.319167073389142
+      },
+      "42": {
+        "subject_id": "42",
+        "n_points": 145,
+        "auc0_last": 29315.567775137017,
+        "auc0_inf": 30277.709383966212,
+        "cmax": 1312.88690169228,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.04873712626232285,
+        "half_life_h": 14.222159444304284
+      },
+      "43": {
+        "subject_id": "43",
+        "n_points": 145,
+        "auc0_last": 60840.15106641096,
+        "auc0_inf": 64496.909213717525,
+        "cmax": 2264.83906077792,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.04082323660834053,
+        "half_life_h": 16.9792313924058
+      },
+      "44": {
+        "subject_id": "44",
+        "n_points": 145,
+        "auc0_last": 26209.242582937168,
+        "auc0_inf": 26718.648189771535,
+        "cmax": 1374.36202188713,
+        "tmax_h": 2.0,
+        "terminal_ke_1_per_h": 0.05572203419138022,
+        "half_life_h": 12.439373232127444
+      },
+      "45": {
+        "subject_id": "45",
+        "n_points": 145,
+        "auc0_last": 22117.03724814763,
+        "auc0_inf": 22123.235936225276,
+        "cmax": 1846.34691033363,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.11672856472940274,
+        "half_life_h": 5.938111054194677
+      },
+      "46": {
+        "subject_id": "46",
+        "n_points": 145,
+        "auc0_last": 48763.502074124095,
+        "auc0_inf": 51265.31039185973,
+        "cmax": 1890.53444355376,
+        "tmax_h": 4.0,
+        "terminal_ke_1_per_h": 0.042935163443077684,
+        "half_life_h": 16.144044297837638
+      },
+      "47": {
+        "subject_id": "47",
+        "n_points": 145,
+        "auc0_last": 44214.693371945825,
+        "auc0_inf": 50063.03103678989,
+        "cmax": 1401.32155955091,
+        "tmax_h": 3.0,
+        "terminal_ke_1_per_h": 0.0303287781676449,
+        "half_life_h": 22.85443801027906
+      },
+      "48": {
+        "subject_id": "48",
+        "n_points": 145,
+        "auc0_last": 36605.671754331684,
+        "auc0_inf": 37704.48884007089,
+        "cmax": 1613.26006848042,
+        "tmax_h": 3.5,
+        "terminal_ke_1_per_h": 0.050193819849548404,
+        "half_life_h": 13.809412844800287
+      },
+      "49": {
+        "subject_id": "49",
+        "n_points": 145,
+        "auc0_last": 37315.47148234622,
+        "auc0_inf": 38935.82623081777,
+        "cmax": 1579.31697920105,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.044869274733375875,
+        "half_life_h": 15.448147639532712
+      },
+      "50": {
+        "subject_id": "50",
+        "n_points": 145,
+        "auc0_last": 48475.54111835434,
+        "auc0_inf": 51371.5273437787,
+        "cmax": 1920.06879426056,
+        "tmax_h": 2.5,
+        "terminal_ke_1_per_h": 0.040539336923217206,
+        "half_life_h": 17.098138084320126
+      }
+    }
+  },
+  "raw_sha256": "8a762e42152b19664eb8b07690535cb28cf61e26c01e6a3d7005c823b4de8714",
+  "display_grid_points": 145,
+  "sampling_override": []
+}
