@@ -362,7 +362,7 @@ def test_extrapolation_uses_last_quantifiable_concentration_in_its_units(tmp_pat
 
 def test_excessive_extrapolation_and_unevaluable_subjects_never_pass(tmp_path):
     sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
-    sim.write_text("ID,time,evid,CP\n1,0,0,100\n1,0.5,0,80\n1,1,0,64\n1,1.5,0,51.2\n2,0,1,\n")
+    sim.write_text("ID,time,evid,CP\n1,0,0,100\n1,0.5,0,80\n1,1,0,64\n1,1.5,0,51.2\n2,0,1,\n", encoding="utf-8")
     write_yaml(pk, {})
     write_yaml(targets, {})
     result = validate_simulation(sim, pk, targets)
@@ -379,7 +379,7 @@ def test_excessive_extrapolation_and_unevaluable_subjects_never_pass(tmp_path):
 def test_insufficient_post_peak_or_flat_tail_reports_missing_comparisons(tmp_path):
     sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
     sim.write_text("ID,time,evid,CP\n1,0,0,0\n1,1,0,4\n1,2,0,10\n1,3,0,5\n1,4,0,2\n"
-                   "2,0,0,10\n2,1,0,7\n2,2,0,7\n2,3,0,7\n")
+                   "2,0,0,10\n2,1,0,7\n2,2,0,7\n2,3,0,7\n", encoding="utf-8")
     write_yaml(pk, {})
     write_yaml(targets, {"targets": {"auc": {"value": 10}, "t_half": {"value": 2}}})
     result = validate_simulation(sim, pk, targets)
@@ -398,7 +398,7 @@ def test_recorded_solver_absolute_amount_floor_is_converted_per_subject(tmp_path
         f"{sid},{t},{c},{volume},ng/mL\n"
         for sid, volume in ((1, 2), (2, 10))
         for t, c in enumerate([1, 0.5, 0.25, 0.125, 0.004])
-    ))
+    ), encoding="utf-8")
     write_yaml(pk, {})
     write_yaml(targets, {})
     write_yaml(Path(f"{sim}.manifest.yml"), {
@@ -429,7 +429,7 @@ def test_fixture_half_life_comparison_and_declared_summary_are_separate(tmp_path
     sim.write_text("ID,time,CP\n" + "".join(
         f"{sid},{t},{100 * 2 ** (-t / half_life)}\n"
         for sid, half_life in ((1, 1.0), (2, 1.0), (3, 4.0)) for t in range(30)
-    ))
+    ), encoding="utf-8")
     write_yaml(pk, {"pk_parsed": {"half_life_h": 1}})
     write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": "arithmetic_mean"}}})
     result = validate_simulation(sim, pk, targets)
@@ -452,7 +452,7 @@ def test_target_comparisons_convert_concentration_auc_and_time_units(tmp_path):
     sim, pk, targets = [tmp_path / n for n in ("sim.csv", "pk.yml", "targets.yml")]
     sim.write_text("ID,time,TIME_UNIT,TIME_H,CP,CONC_UNIT\n" + "".join(
         f"1,{60*t},min,{t},{0.016 * 2**(-t)},{('µg/mL', 'mg/L')[t % 2]}\n" for t in range(7)
-    ))
+    ), encoding="utf-8")
     expected_auc_ng_h_ml = 23.625 + 0.25 / math.log(2)
     write_yaml(pk, {})
     write_yaml(targets, {"targets": {"cmax": {"value": 16, "unit": "ng/mL"},
@@ -476,7 +476,7 @@ def test_mixed_or_unsupported_units_are_not_silently_labeled(tmp_path, column, v
     sim, pk, targets = [tmp_path / n for n in ("sim.csv", "pk.yml", "targets.yml")]
     rows = [dict(ID=1, time=i, CP=8 / 2**i, TIME_UNIT="h", CONC_UNIT="ng/mL") for i in range(4)]
     rows[2][column] = value
-    with sim.open("w", newline="") as f:
+    with sim.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
@@ -498,7 +498,7 @@ def test_adjusted_r2_review_threshold_and_retained_estimates(tmp_path, adjusted_
     r2 = (1 + adjusted_r2) / 2
     amplitude = math.sqrt((1 / r2 - 1) / 3)
     tail = [math.exp(-i + amplitude*d) for i, d in enumerate((1, -2, 1), 1)]
-    sim.write_text("ID,time,CP\n" + "".join(f"1,{i},{c}\n" for i,c in enumerate([10, *tail])))
+    sim.write_text("ID,time,CP\n" + "".join(f"1,{i},{c}\n" for i,c in enumerate([10, *tail])), encoding="utf-8")
     write_yaml(pk, {})
     write_yaml(targets, {})
     result = validate_simulation(sim, pk, targets)
