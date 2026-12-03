@@ -23,14 +23,14 @@ def test_published_snapshot_has_all_37_drugs_and_valid_hashes():
         cwd=ROOT,
         check=True,
     )
-    catalog = json.loads((DATA / "catalog.json").read_text())
-    with (ROOT / "INDEX.csv").open(newline="") as handle:
+    catalog = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
+    with (ROOT / "INDEX.csv").open(newline="", encoding="utf-8") as handle:
         slugs = {row["slug"] for row in csv.DictReader(handle)}
     assert {row["slug"] for row in catalog} == slugs
     assert len(catalog) == 37
     assert {row["subjects"] for row in catalog} == {50}
     for row in catalog:
-        metadata = json.loads((DATA / row["slug"] / "metadata.json").read_text())
+        metadata = json.loads((DATA / row["slug"] / "metadata.json").read_text(encoding="utf-8"))
         assert metadata["run"]["engine"] == "mrgsolve"
         assert row["validation_status"] == metadata["validation"]["status"]
         assert row["route"] == display_route(metadata["spec"], metadata["run"]["route"])
@@ -63,7 +63,7 @@ def test_snapshot_rejects_single_changed_source_value(tmp_path, filename, field)
 def test_sublingual_route_is_not_relabeled_as_gastrointestinal_oral():
     assert display_route({"regimen": {"route": "sublingual"}}, "oral") == "sublingual"
     assert display_route({"regimen": {"route": "iv"}}, "iv_infusion") == "iv_infusion"
-    catalog = json.loads((DATA / "catalog.json").read_text())
+    catalog = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
     assert next(row for row in catalog if row["slug"] == "sufentanil")["route"] == "sublingual"
 
 
@@ -74,7 +74,7 @@ def test_summary_excludes_dose_events_preserves_csv_precision_and_quantiles(tmp_
         base = dict.fromkeys(SAMPLE_FIELDS, "0")
         base.update(ID=str(subject), IPRED=concentration, DV="2.987654321098765", CONC_UNIT="ng/mL")
         rows.extend([{**base, "EVID": "0"}, {**base, "IPRED": "9999", "EVID": "1"}])
-    with raw.open("w", newline="") as handle:
+    with raw.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=[*SAMPLE_FIELDS, "EVID"])
         writer.writeheader()
         writer.writerows(rows)
@@ -97,7 +97,7 @@ def test_nondivisible_horizon_is_extended_without_modifying_spec():
 def test_snapshot_rejects_corrupted_csv(tmp_path):
     copy = tmp_path / "data"
     shutil.copytree(DATA, copy)
-    with (copy / "apixaban/samples.csv").open("a") as handle:
+    with (copy / "apixaban/samples.csv").open("a", encoding="utf-8") as handle:
         handle.write("corruption\n")
     with pytest.raises(ValueError, match="checksum mismatch"):
         check_bundle(copy)
@@ -131,17 +131,17 @@ def test_sample_dose_is_checked_even_when_csv_checksum_matches(tmp_path):
     data = tmp_path / "data"
     shutil.copytree(DATA, data)
     path = data / "aciclovir" / "samples.csv"
-    with path.open(newline="") as handle:
+    with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         rows = list(reader)
         fields = reader.fieldnames
     rows[0]["DOSE_MG"] = "100"
-    with path.open("w", newline="") as handle:
+    with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
-    manifest = json.loads((data / "manifest.json").read_text())
+    manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
     manifest["files"]["aciclovir/samples.csv"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    (data / "manifest.json").write_text(json.dumps(manifest))
+    (data / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="Sample dose differs"):
         check_bundle(data)

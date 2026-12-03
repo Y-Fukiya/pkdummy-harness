@@ -141,7 +141,7 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             request = {"spec_sha256": sha256(spec_path), "runner_sha256": sha256(root / "tools/mrgsolve_runner.R"),
                        "subjects": subjects, "seed": seed, "sampling_override": override, "runtime": runtime}
             receipt = raw.parent / "request.json"
-            cached = json.loads(receipt.read_text()) if receipt.exists() else {}
+            cached = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
             if not (cached.get("request") == request and raw.exists() and cached.get("raw_sha256") == sha256(raw)
                     and Path(f"{raw}.manifest.yml").exists()):
                 completed = subprocess.run(command, cwd=root, capture_output=True, text=True)
