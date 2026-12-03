@@ -17,6 +17,7 @@ import csv
 import math
 import random
 import sys
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -25,11 +26,13 @@ from typing import Any
 import yaml
 
 try:
-    from assay import spec_lloq, lloq_for_unit
+    from assay import is_censored_result, spec_lloq, lloq_for_unit
+    from pc_timing import collection_time, finite_hours, format_duration, timestamp
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import spec_lloq, lloq_for_unit
+    from tools.assay import is_censored_result, spec_lloq, lloq_for_unit
+    from tools.pc_timing import collection_time, finite_hours, format_duration, timestamp
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 
@@ -80,11 +83,11 @@ def _validate_existing_domain_csv(*, domain: str, fieldnames: list[str]) -> None
     }
     _require_columns(domain=domain, fieldnames=fieldnames, required=required_by_domain[domain])
     if domain == "PC":
-        match_columns = {"PCTPTNUM", "TPTNUM", "PCTPT", "TPT", "PCELTM", "TIME_H", "TIME", "time"}
+        match_columns = {"PCTPTNUM", "TPTNUM", "PCTPT", "TPT", "PCELTM", "PCDTC", "TIME_H", "NOMTIME_H", "TIME", "time"}
         if not match_columns.intersection(fieldnames):
             raise ValueError(
                 "Existing PC CSV needs at least one matching column: "
-                "PCTPTNUM, PCTPT, PCELTM, TIME_H, TIME, or time"
+                "PCTPTNUM, PCTPT, PCELTM, PCDTC, TIME_H, NOMTIME_H, TIME, or time"
             )
 
 
@@ -158,13 +161,6 @@ def _norm_num(value: object) -> str:
     return _format_number(parsed)
 
 
-def _pceltm_hours(value: object) -> float | None:
-    text = str(value or "").strip().upper()
-    if not text.startswith("PT") or not text.endswith("H"):
-        return None
-    return _to_float(text[2:-1])
-
-
 def _clean_title(title: str) -> str:
     cleaned = title.split("(")[0].strip()
     return cleaned.upper() if cleaned else "STUDY DRUG"
@@ -220,20 +216,21 @@ def _pc_result(conc: float | None, unit: str, lloq: tuple[float, str] | None) ->
     value = "" if conc is None else _format_number(conc)
     if limit is not None and conc is not None:
         value = format(conc, ".15g")
+    result = f"<{threshold}" if blq else value
     return {
-        "PCORRES": f"<{threshold}" if blq else value,
+        "PCORRES": result,
+        "PCSTRESC": result,
         "PCSTRESN": "" if blq else value,
         "PCLLOQ": threshold,
-        "PCSTAT": "BLQ" if blq else "",
-        "PCREASND": "Below lower limit of quantification" if blq else "",
-        "PCBLFL": "Y" if blq else "",
+        "PCSTAT": "",
+        "PCREASND": "",
     }
 
 
 def _iso_from_hours(start: datetime, hours: float | None) -> str:
     if hours is None:
         return start.isoformat(timespec="seconds")
-    return (start + timedelta(hours=hours)).isoformat(timespec="seconds")
+    return (start + timedelta(hours=hours)).isoformat()
 
 
 def _sex_from_row(row: dict[str, str]) -> str:
@@ -548,6 +545,61 @@ def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str
     return unit or "ng/mL"
 
 
+def _collection_clocks(instant: datetime | None, elapsed: float | None, study_start: datetime) -> tuple[float | None, float | None]:
+    """Return absolute UTC hours and hours on the configured study clock when known."""
+    if instant is None and elapsed is not None:
+        try:
+            instant = study_start + timedelta(hours=elapsed)
+        except OverflowError:
+            return None, None
+    utc = None
+    if instant is not None:
+        if instant.tzinfo is not None:
+            utc = instant.timestamp() / 3600
+        if (instant.tzinfo is None) == (study_start.tzinfo is None):
+            elapsed = (instant - study_start).total_seconds() / 3600
+    return utc, elapsed
+
+
+def _flag_pc_baseline(pc_rows: list[dict], ex_rows: list[dict], study_start: datetime) -> None:
+    """Select the last measured pre-first-dose result for each subject and analyte."""
+    doses_by_subject = defaultdict(list)
+    dose_clocks = {}
+    for row in ex_rows:
+        doses_by_subject[row["USUBJID"]].append(row)
+        clocks = _collection_clocks(timestamp(row.get("EXSTDTC")), finite_hours(row.get("EXTIME_H")), study_start)
+        dose_clocks.setdefault(row["USUBJID"], []).append(clocks)
+    first_dose = {
+        # An incomplete clock cannot establish which exposure came first.
+        subject: tuple(min(times) if None not in times else None for times in zip(*clocks))
+        for subject, clocks in dose_clocks.items()
+    }
+
+    latest = {}
+    for row in pc_rows:
+        row["PCBLFL"] = ""
+        subject = row["USUBJID"]
+        if subject not in first_dose or row.get("PCSTAT"):
+            continue
+        if all(_is_blank(row.get(k)) for k in ("PCSTRESC", "PCSTRESN", "PCORRES")):
+            continue
+        instant, elapsed = collection_time(row, origin=study_start, doses=doses_by_subject[subject])
+        clocks = _collection_clocks(instant, elapsed, study_start)
+        delta = next((pc - ex for pc, ex in zip(clocks, first_dose[subject])
+                      if pc is not None and ex is not None), None)
+        if delta is None or delta > 0:
+            continue
+        phase = str(row.get("DOSE_PHASE") or "").upper()
+        label = str(row.get("PCTPT") or "").upper().replace("-", "").replace(" ", "")
+        if delta == 0 and not (phase == "PREDOSE" or (not phase and "PREDOSE" in label)):
+            continue
+        key = (subject, row.get("PCTESTCD"), row.get("PCSPEC"))
+        if key not in latest or delta > latest[key][0]:
+            latest[key] = (delta, row)
+    for _, row in latest.values():
+        row["PCBLFL"] = "Y"
+
+
 def _make_pc(
     clinical_rows: list[dict[str, str]],
     *,
@@ -584,10 +636,10 @@ def _make_pc(
             "PCORRESU": unit,
             "PCSTRESU": unit,
             "PCMDV": row.get("MDV") or row.get("mdv") or "",
-            "PCDTC": _iso_from_hours(study_start, time_h),
+            "PCDTC": _iso_from_hours(study_start, time_h) if time_h is not None else "",
             "PCTPT": row.get("TPT") or "",
             "PCTPTNUM": row.get("TPTNUM") or "",
-            "PCELTM": f"PT{_format_number(time_h or 0.0)}H",
+            "PCELTM": format_duration(time_h) if time_h is not None else "",
         }
         for field in helper_fields:
             pc_row[field] = row.get(field) or ""
@@ -628,7 +680,7 @@ def _clinical_pc_match_map(
     return match_map
 
 
-def _existing_pc_keys(row: dict[str, str]) -> list[tuple[str, str, str]]:
+def _existing_pc_keys(row: dict[str, str], *, study_start: datetime, doses: list[dict]) -> list[tuple[str, str, str]]:
     usubjid = str(row.get("USUBJID") or _subject_match_key(row)).strip()
     keys: list[tuple[str, str, str]] = []
     if not usubjid:
@@ -639,8 +691,8 @@ def _existing_pc_keys(row: dict[str, str]) -> list[tuple[str, str, str]]:
     tpt = _norm_text(row.get("PCTPT") or row.get("TPT"))
     if tpt:
         keys.append(("tpt", usubjid, tpt))
-    elapsed = _pceltm_hours(row.get("PCELTM"))
-    time_h = _norm_num(elapsed if elapsed is not None else row.get("TIME_H") or row.get("time") or row.get("TIME"))
+    _, elapsed = collection_time(row, origin=study_start, doses=doses)
+    time_h = _norm_num(elapsed)
     if time_h:
         keys.append(("time", usubjid, time_h))
     return keys
@@ -649,6 +701,8 @@ def _existing_pc_keys(row: dict[str, str]) -> list[tuple[str, str, str]]:
 def _fill_existing_pc_skeleton(
     *,
     pc_csv: Path,
+    study_start: datetime,
+    ex_rows: list[dict],
     clinical_rows: list[dict[str, str]],
     study_id: str,
     conc_col: str,
@@ -658,44 +712,71 @@ def _fill_existing_pc_skeleton(
 ) -> tuple[list[str], list[dict[str, str]], list[str]]:
     fieldnames, pc_rows = _read_csv(pc_csv)
     _validate_existing_domain_csv(domain="PC", fieldnames=fieldnames)
-    out_fields = _ensure_fields(fieldnames, ["PCORRES", "PCORRESU", "PCSTRESN", "PCSTRESU", "PCLLOQ", "PCSTAT", "PCREASND", "PCBLFL", "PCMDV"])
+    out_fields = _ensure_fields(fieldnames, ["PCORRES", "PCORRESU", "PCSTRESC", "PCSTRESN", "PCSTRESU", "PCLLOQ", "PCSTAT", "PCREASND", "PCBLFL", "PCMDV"])
     match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id, conc_col=conc_col, conc_unit=conc_unit)
     phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in r for r in clinical_rows)]
     out_fields = _ensure_fields(out_fields, phase_fields)
     matched = 0
     unmatched_blank = 0
+    doses_by_subject = defaultdict(list)
+    for dose in ex_rows:
+        doses_by_subject[dose["USUBJID"]].append(dose)
     for row in pc_rows:
         conc = None
         unit = ""
-        for key in _existing_pc_keys(row):
+        for key in _existing_pc_keys(row, study_start=study_start, doses=doses_by_subject[row.get("USUBJID")]):
             if key in match_map:
                 conc, unit, sample = match_map[key]
                 break
-        has_existing = not _is_blank(row.get("PCSTRESN")) or not _is_blank(row.get("PCORRES"))
+        has_existing = any(not _is_blank(row.get(k)) for k in ("PCSTRESN", "PCORRES", "PCSTRESC"))
+        if str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE" and not overwrite_existing_pc_conc:
+            continue
+        if has_existing and not overwrite_existing_pc_conc:
+            # Keep original and standardized results in their own concentration units.
+            same_unit = str(row.get("PCORRESU") or "").strip().casefold() == str(row.get("PCSTRESU") or "").strip().casefold()
+            if is_censored_result(row):
+                original = str(row.get("PCORRES") or "").strip()
+                standard = str(row.get("PCSTRESC") or "").strip()
+                if (not standard or _to_float(standard) is not None) and not _is_blank(row.get("PCLLOQ")):
+                    standard = f"<{row['PCLLOQ']}"
+                if not standard or _to_float(standard) is not None:
+                    standard = original if same_unit and _to_float(original) is None else ""
+                if same_unit and (not original or _to_float(original) is not None):
+                    original = standard
+                row.update(PCORRES=original, PCSTRESC=standard, PCSTRESN="", PCSTAT="", PCREASND="")
+            elif _is_blank(row.get("PCSTRESC")):
+                row["PCSTRESC"] = row.get("PCSTRESN") or (row.get("PCORRES", "") if same_unit else "")
         if conc is None:
             if not has_existing:
                 unmatched_blank += 1
             continue
         matched += 1
         if overwrite_existing_pc_conc or not has_existing:
-            value = _format_number(conc)
-            row["PCORRES"] = value
-            row["PCSTRESN"] = value
-            if lloq is not None:
+            effective_lloq = lloq
+            if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
+                effective_lloq = (positive_number(row["PCLLOQ"], "PCLLOQ"), row.get("PCSTRESU") or unit)
+            if effective_lloq is not None:
                 for unit_field in ("PCORRESU", "PCSTRESU"):
                     existing_unit = row.get(unit_field)
                     if existing_unit and existing_unit.casefold() != unit.casefold():
                         raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
-                row.update(_pc_result(conc, unit, lloq))
+            row.update(_pc_result(conc, unit, effective_lloq))
             for field in phase_fields:
                 row[field] = sample.get(field, "")
-            if all(_is_blank(row.get(field)) for field in ("PCELTM", "TIME_H", "NOMTIME_H", "TIME", "time")):
+            if _is_blank(row.get("PCTPT")) and sample.get("TPT"):
+                out_fields = _ensure_fields(out_fields, ["PCTPT"])
+                row["PCTPT"] = sample["TPT"]
+            if all(_is_blank(row.get(field)) for field in ("PCELTM", "PCDTC", "TIME_H", "NOMTIME_H", "TIME", "time")):
                 # A skeleton can match on a visit number alone. Keep the actual
                 # sample time available to downstream ADPC/NCA/PopPK writers.
                 time = _to_float(sample.get("TIME_H"))
                 if time is not None:
-                    out_fields = _ensure_fields(out_fields, ["PCELTM"])
-                    row["PCELTM"] = f"PT{_format_number(time)}H"
+                    if not row.get("PCTPTREF") and not row.get("PCRFTDTC") and len(doses_by_subject[row["USUBJID"]]) == 1:
+                        out_fields = _ensure_fields(out_fields, ["PCELTM"])
+                        row["PCELTM"] = format_duration(time)
+                    else:
+                        out_fields = _ensure_fields(out_fields, ["TIME_H"])
+                        row["TIME_H"] = _format_number(time)
         if _is_blank(row.get("PCORRESU")):
             row["PCORRESU"] = unit or "ng/mL"
         if _is_blank(row.get("PCSTRESU")):
@@ -865,6 +946,8 @@ def make_sdtm_like_domains(
     if pc_csv:
         pc_fields, pc_rows, pc_warnings = _fill_existing_pc_skeleton(
             pc_csv=Path(pc_csv),
+            study_start=start,
+            ex_rows=ex_rows,
             clinical_rows=clinical_rows,
             study_id=study_id,
             conc_col=pc_conc_col,
@@ -891,6 +974,7 @@ def make_sdtm_like_domains(
             "PCTEST",
             "PCORRES",
             "PCORRESU",
+            "PCSTRESC",
             "PCSTRESN",
             "PCSTRESU",
             "PCLLOQ",
@@ -909,6 +993,7 @@ def make_sdtm_like_domains(
             if any(field in row for row in clinical_rows)
         )
 
+    _flag_pc_baseline(pc_rows, ex_rows, start)
     for covariate_rows in (dm_rows, vs_rows, lb_rows):
         if any(field in row for row in covariate_rows for field in CONTEXT_FIELDS):
             attach_context(covariate_rows, fixture_context)

@@ -432,12 +432,40 @@ def test_fixture_half_life_comparison_and_declared_summary_are_separate(tmp_path
     ), encoding="utf-8")
     write_yaml(pk, {"pk_parsed": {"half_life_h": 1}})
     write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": "arithmetic_mean"}}})
-    result = validate_simulation(sim, pk, targets)
+    declared = validate_simulation(sim, pk, targets)
+    assert declared.status == "FAILED"
+    assert declared.summary["half_life_comparison_statistic"] == "arithmetic_mean"
+    assert declared.summary["half_life_comparison_statistic_source"] == "targets.t_half.summary"
+    values = {c.label: c.observed for c in declared.comparisons}
+    assert values["targets.t_half"] == pytest.approx(2)
+    assert values["pk_parsed.half_life_h"] == pytest.approx(1)
+
+    write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": "arithmetic_mean", "comparison_statistic": "harmonic_mean"}}})
+    configured = validate_simulation(sim, pk, targets)
+    assert configured.summary["half_life_comparison_statistic"] == "harmonic_mean"
+    assert configured.summary["half_life_comparison_statistic_source"] == "targets.t_half.comparison_statistic"
+    assert configured.summary["half_life_comparison_observed_h"] == pytest.approx(4 / 3)
+
+    result = validate_simulation_run(sim, pk, targets, half_life_comparison_statistic="median").final_result
     assert result.status == "OK"
     assert result.summary["half_life_comparison_statistic"] == "median"
+    assert result.summary["half_life_comparison_statistic_source"] == "runtime_override"
     assert result.summary["half_life_target_declared_summary"] == "arithmetic_mean"
     assert result.summary["half_life_at_declared_target_summary_h"] == pytest.approx(2)
+    assert result.summary["half_life_comparison_observed_h"] == pytest.approx(1)
     assert all(c.observed == pytest.approx(1) for c in result.comparisons)
+
+    report = tmp_path / "report.md"
+    subprocess.run(
+        [sys.executable, "-m", "tools.pk_fixture_cli", "validate-simulation", str(sim), "--pk", str(pk),
+         "--targets", str(targets), "--half-life-comparison-statistic", "median", "--out-md", str(report)],
+        cwd=ROOT, check=True, capture_output=True,
+    )
+    text = report.read_text(encoding="utf-8")
+    assert "uses `median` (1 h)" in text
+    assert "`runtime_override`" in text
+    assert "declares `arithmetic_mean`" in text
+    assert "observed summary is 2 h" in text
 
 
 def test_auc_from_zero_is_unavailable_if_profile_starts_after_zero():

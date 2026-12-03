@@ -139,7 +139,21 @@ python3 tools/validate_simulation.py \
 
 この検証は `sim_full.csv` から `AUC0-inf`, `Cmax`, `Tmax`, terminal `t1/2` を再計算します。現時点で主に判定に使うのは AUC と t1/2 です。
 入力CSVに `CP_UNIT`, `DV_UNIT`, `CONC_UNIT`, `PCSTRESU` などの単位列がある場合は、レポート表示とCL由来AUC比較の単位換算に使います。単位列がない場合は、従来どおり `ng/mL` 前提のfixtureとして扱います。
-現行の検査では、ピーク後の連続した濃度から終末相を求めます。個人の最大濃度に対する数値下限以下、負値、BLQ、設定された測定法のLLOQ未満を除き、最後の有効な時点で終わる3点以上の候補を比較します。対数濃度の傾きが負の候補から調整済みR²で区間を選びます。半減期の代表値は既定で個人値の中央値です。レポートには推定できた人数と、AUCの外挿率が20%を超えた人数も記録します。薬剤別の設定・期間と外挿率は[37剤の検証結果]({{ '/dose-review/' | relative_url }}#sample-validation)で確認できます。
+現行の検査では、ピーク後の連続した濃度から終末相を求めます。個人の最大濃度に対する数値下限以下、負値、BLQ、設定された測定法のLLOQ未満を除き、最後の有効な時点で終わる3点以上の候補を比較します。対数濃度の傾きが負の候補から調整済みR²で区間を選びます。レポートには推定できた人数と、AUCの外挿率が20%を超えた人数も記録します。薬剤別の設定・期間と外挿率は[37剤の検証結果]({{ '/dose-review/' | relative_url }}#sample-validation)で確認できます。
+
+半減期の比較方法は `targets.yml` の `targets.t_half.summary` に従います。算術平均、幾何平均、調和平均、中央値に対応します。未指定の場合や `reported_approximate` のように原典が集計方法を示さない場合は、推定できた被験者の中央値を使います。比較だけ別の方法にするには `targets.t_half.comparison_statistic` を指定します。公開ビューアは `targets.t_half` の比較に中央値を指定しています。検証レポートでは、`pk_parsed.half_life_h` と `derived.ke_1_per_h` 由来の半減期を照合する補助行にも、個人値の中央値を使います。
+
+同じアルプラゾラム50例を中央値でも照合するには、[50例デモ]({{ '/guide/' | relative_url }}#fifty-subjects)の実行後に、次のコマンドで別レポートを作成します。`--half-life-comparison-statistic` がYAMLの指定より優先されます。
+
+```sh
+python3 -m tools.pk_fixture_cli validate-simulation \
+  outputs/demo_alprazolam_50/alprazolam/raw/sim_full.csv \
+  --pk drugs/alprazolam/pk.yml --targets drugs/alprazolam/targets.yml \
+  --spec drugs/alprazolam/spec_pk1_oral.yml --half-life-comparison-statistic median \
+  --out-md outputs/demo_alprazolam_50/alprazolam/median-check.md
+```
+
+既定の算術平均10.30 hと、このレポートの中央値9.99 hは、どちらも同じ12.5 hの目標値と比較します。
 
 `tools/validate_library.py` は、`CL`, `V`, `t1/2` が1-compartment関係 `t1/2 = ln(2) * V / CL` と大きく矛盾する場合に `1-compartment attainability warnings` を出します。この警告がある薬剤では、`validate_simulation.py` の t1/2 `WARN/FAILED` がシミュレーションのドリフトではなく、canonical target側の構造的不整合を反映している可能性があります。
 
@@ -610,8 +624,8 @@ outputs/demo_set_config/
 - 既存の `spec_pk1_*.yml` のthetaを読みますが、`pk.yml`, `targets.yml`, specは更新しません。
 - demo generatorが消費する薬剤固有PKは主に `model.theta` です。`iiv` と `residual` は外部mrgsolve runner向けのspec情報で、demo単体では薬剤固有のIIV/residual errorとしては消費しません。将来配線する場合は、`iiv.eta` を分散（omega squared）として扱うのかCVとして扱うのかを明示してから変換してください。
 - 経口predoseの既定は `DV=0/MDV=0` です。`run_workflow.py` または `sample_clinical_timepoints.py` で `--predose-mdv1` を指定すると、名目0時間の観測を残したままPopPK側で `MDV=1` にできます。
-- `assay.lloq` または top-level `lloq` をspecへ追加すると、限定版PCに `PCLLOQ`, `PCSTAT=BLQ`, `PCBLFL=Y` が出ます。`model.assay.lloq` / `model.lloq` も互換フォールバックとして読みますが、新規specでは `assay.lloq` を使ってください。PopPK smoke inputではBLQ観測に `BLQ=1`, `MDV=1`, `CENS=1`, `LIMIT=LLOQ` を付けます。NONMEM/nlmixr2 adapterにも `CENS/LIMIT` が流れるため、外部control stream側でM3 likelihoodへ接続できます。
-- PCのBLQは `PCORRES="<数値下限"` と `PCSTRESN` 空欄で表し、`PCSTAT=BLQ` と `PCBLFL=Y` はfixture用の簡略フラグです。PopPKのBLQ行はDV空欄・MDV=1で除外し、CENSとLIMITで打ち切り情報を保持します。M3での利用は受け取り側の入力・尤度規約に合わせます。[アシクロビルの実行例]({{ '/features/' | relative_url }}#blq)
+- `assay.lloq` または top-level `lloq` をspecへ追加すると、限定版PCに 測定下限 `PCLLOQ` が出ます。`model.assay.lloq` / `model.lloq` も互換フォールバックとして読みますが、新規specでは `assay.lloq` を使ってください。PopPK smoke inputではBLQ観測に `BLQ=1`, `MDV=1`, `CENS=1`, `LIMIT=LLOQ` を付けます。NONMEM/nlmixr2 adapterにも `CENS/LIMIT` が流れるため、外部control stream側でM3 likelihoodへ接続できます。
+- 測定済みのBLQでは `PCORRES` と `PCSTRESC` に `<50` などの結果を記録し、`PCSTRESN`、`PCSTAT`、`PCREASND` は空欄にします。`PCBLFL=Y` は初回投与前のベースラインだけに付きます。PopPKのBLQ行はDV空欄・MDV=1で除外し、CENSとLIMITで打ち切り情報を保持します。M3での利用は受け取り側の入力・尤度規約に合わせます。[アシクロビルの実行例]({{ '/features/' | relative_url }}#blq)
 - demo generatorは `oral/po/sc/im/iv/iv_bolus/iv_infusion` に対応します。SC/IMは経口と同じ一次吸収式を使う軽量fixtureです。その他の未対応経路は、吸収相なしbolusへ黙って落とさずエラーにします。
 - mrgsolve runnerの代替ではありません。実運用に近いシミュレーションデモでは、外部runnerで作った `sim_full.csv` を `run_workflow.py` に渡してください。
 - WARN/FAILEDは「臨床的に悪い」と同義ではなく、workflow fixtureとして扱うべき境界条件のラベルです。

@@ -316,7 +316,9 @@ def test_make_sdtm_like_domains_marks_blq_when_spec_has_lloq(tmp_path: Path) -> 
 
     pc = read_csv(out_dir / "PC.csv")
     predose = [row for row in pc if row["PCTPT"] == "Pre-dose"]
-    assert {row["PCSTAT"] for row in predose} == {"BLQ"}
+    assert {row["PCSTAT"] for row in predose} == {""}
+    assert {row["PCREASND"] for row in predose} == {""}
+    assert all(row["PCORRES"] == row["PCSTRESC"] == "<" + row["PCLLOQ"] for row in predose)
     assert {row["PCLLOQ"] for row in predose} == {"50"}
     assert {row["PCBLFL"] for row in predose} == {"Y"}
 
@@ -353,7 +355,9 @@ def test_make_sdtm_like_domains_accepts_legacy_model_lloq_locations(
 
     pc = read_csv(out_dir / "PC.csv")
     predose = [row for row in pc if row["PCTPT"] == "Pre-dose"]
-    assert {row["PCSTAT"] for row in predose} == {"BLQ"}
+    assert {row["PCSTAT"] for row in predose} == {""}
+    assert {row["PCREASND"] for row in predose} == {""}
+    assert all(row["PCORRES"] == row["PCSTRESC"] == "<" + row["PCLLOQ"] for row in predose)
     assert {row["PCLLOQ"] for row in predose} == {expected_lloq}
 
 
@@ -502,6 +506,90 @@ def test_make_sdtm_like_domains_reuses_existing_domains_and_fills_pc_concentrati
     manifest = yaml.safe_load((out_dir / "MANIFEST.yml").read_text(encoding="utf-8"))
     assert manifest["domain_sources"]["DM"] == "existing_csv"
     assert manifest["domain_sources"]["PC"] == "existing_pc_skeleton_filled"
+
+
+@pytest.mark.parametrize(("standard", "expected"), [("<50", "<50"), ("BLQ", "BLQ"), ("7", "<50"), ("", "<50")])
+def test_existing_pc_skeleton_measurement_status_and_baseline(tmp_path: Path, standard: str, expected: str) -> None:
+    samples, spec, pc_path = [tmp_path / n for n in ("clinical.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    obj = yaml.safe_load(spec.read_text(encoding="utf-8"))
+    obj["assay"] = {"lloq": {"value": 50, "unit": "ng/mL"}}
+    spec.write_text(yaml.safe_dump(obj), encoding="utf-8")
+    rows = [
+        {"USUBJID": "OSP_test-001", "PCTPTNUM": "1"},
+        {"USUBJID": "OSP_test-001", "PCTPTNUM": "2", "PCSTAT": "NOT DONE", "PCREASND": "MISSED"},
+        {"USUBJID": "OSP_test-002", "PCTPTNUM": "1", "PCSTRESN": "70", "PCELTM": "PT0H", "PCTPT": "Pre-dose"},
+        {"USUBJID": "OSP_test-002", "PCTPTNUM": "2", "PCORRES": "<0.05", "PCORRESU": "µg/mL",
+         "PCSTRESC": standard, "PCSTRESU": "ng/mL", "PCLLOQ": "50", "PCBLFL": "Y",
+         "PCELTM": "PT1H"},
+    ]
+    write_csv(pc_path, rows, list(dict.fromkeys(k for row in rows for k in row)))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm",
+                                    pc_csv=pc_path)
+    first, missed, quantified, censored = read_csv(result.files["PC"])
+    assert first["PCORRES"] == first["PCSTRESC"] == "<50" and first["PCBLFL"] == "Y"
+    assert first["PCSTAT"] == first["PCREASND"] == first["PCSTRESN"] == ""
+    assert (missed["PCSTAT"], missed["PCREASND"], missed["PCSTRESC"], missed["PCBLFL"]) == ("NOT DONE", "MISSED", "", "")
+    assert quantified["PCSTRESN"] == quantified["PCSTRESC"] == "70" and quantified["PCBLFL"] == "Y"
+    assert (censored["PCORRES"], censored["PCORRESU"], censored["PCSTRESC"], censored["PCSTRESU"]) == (
+        "<0.05", "µg/mL", expected, "ng/mL"
+    )
+    assert censored["PCBLFL"] == ""
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    adpc_missed = next(r for r in read_csv(analysis.files["ADPC"]) if r["PCSTAT"] == "NOT DONE")
+    nca_missed = next(r for r in read_csv(analysis.files["NCA_INPUT"]) if r["PCSTAT"] == "NOT DONE")
+    pop_missed = next(r for r in read_csv(analysis.files["POPPK_INPUT"])
+                      if r["USUBJID"] == "OSP_test-001" and r["TPTNUM"] == "2")
+    assert (adpc_missed["AVAL"], nca_missed["CONC"], pop_missed["DV"]) == ("", "", "")
+    assert adpc_missed["BLQ"] == nca_missed["BLQ"] == pop_missed["CENS"] == "0"
+    assert adpc_missed["MDV"] == nca_missed["MDV"] == pop_missed["MDV"] == "1"
+
+
+@pytest.mark.parametrize("elapsed", ["-PT15M", "PT-0.25H"])
+def test_existing_pc_uses_the_collection_reference_for_baseline_and_analysis(tmp_path, elapsed):
+    samples, spec, pc_path, ex_path = [tmp_path / n for n in ("clinical.csv", "spec.yml", "PC.csv", "EX.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    dose = {"EXDOSE": "100", "EXTRT": "TEST", "EXROUTE": "ORAL", "EXSTDTC": "2026-01-01T08:00:00"}
+    second = "2026-01-02T08:00:00"
+    exposures = [
+        {**dose, "USUBJID": "OSP_test-001", "EXTIME_H": "NA"},
+        {**dose, "USUBJID": "OSP_test-002", "EXTIME_H": "NaN"},
+        {**dose, "USUBJID": "OSP_test-002", "EXSTDTC": second, "EXTIME_H": "Inf"},
+    ]
+    write_csv(ex_path, exposures, list(exposures[0]))
+    pc = {"PCSTRESN": "70", "PCELTM": elapsed}
+    records = [
+        {**pc, "USUBJID": "OSP_test-001"},
+        {**pc, "USUBJID": "OSP_test-002", "PCTPTREF": "Day 2 dose", "PCRFTDTC": second},
+        {**pc, "USUBJID": "OSP_test-002", "PCTPTREF": "Day 2 dose"},
+        {**pc, "USUBJID": "OSP_test-001", "PCELTM": "PT1H15M30S"},
+    ]
+    write_csv(pc_path, records, list(dict.fromkeys(k for row in records for k in row)))
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, ex_csv=ex_path,
+                                     pc_csv=pc_path, out_dir=tmp_path / "sdtm")
+    assert [r["PCBLFL"] for r in read_csv(domains.files["PC"])] == ["Y", "", "", ""]
+    # Exercise standalone analysis as well as the baseline pass on the same PC rows.
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    for name in ["ADPC", "NCA_INPUT"]:
+        times = [r["TIME_H"] for r in read_csv(analysis.files[name])]
+        assert times[:3] == ["-0.25", "23.75", ""]
+        assert float(times[3]) == pytest.approx(1 + 15 / 60 + 30 / 3600)
+    second_subject = [r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["USUBJID"] == "OSP_test-002"]
+    assert [r["TIME"] for r in second_subject] == ["0", "23.75", "24", ""]
+
+
+def test_generated_negative_pceltm_uses_iso_duration_sign(tmp_path):
+    samples, spec = tmp_path / "clinical.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)
+    rows[0]["TIME_H"] = "-0.25"
+    write_csv(samples, rows, list(rows[0]))
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm")
+    row = read_csv(domains.files["PC"])[0]
+    assert (row["PCELTM"], row["PCBLFL"]) == ("-PT0.25H", "Y")
 
 
 def test_make_sdtm_like_domains_errors_when_existing_pc_has_no_matching_samples(

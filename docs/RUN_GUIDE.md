@@ -34,7 +34,7 @@ python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out
 
 `outputs/first_pk/alprazolam/workflow/analysis_inputs/` の `ADPC.csv` と `NCA_INPUT.csv` は各24行（3例×8採血時点）、`POPPK_INPUT.csv` は投与3行を加えた27行です。数値検査は `outputs/first_pk/summary.md` で確認できます。この例では Workflow と Validation は OK、Clinical は `not_assessed` です。もう一度実行するときは新しい出力先を指定してください。
 
-半減期の照合には、経口1 mg投与後に文献で報告された9～16 hの中点12.5 hを使います。CL・Vは別に設定しており、この半減期を逆算に使っていません。初回コマンドの既定では個体間変動と残差誤差は0で、3例とも推定半減期は10.01 hです。AUCは投与量とクリアランスから計算した値との整合を確認します。臨床評価は未実施です。[原典のPK要約](https://pubmed.ncbi.nlm.nih.gov/8513649/)・[薬剤別の比較根拠](DOSE_REGIMEN_REVIEW.md)
+半減期の照合には、経口1 mg投与後に文献で報告された9～16 hの中点12.5 hを使います。CL・Vは別に設定しており、この半減期を逆算に使っていません。この設定では `targets.t_half.summary: arithmetic_mean` に従い、個人別の半減期の算術平均を目標値と比較します。初回コマンドは個体間変動と残差誤差が0なので、3例とも10.01 h、算術平均も10.01 hです。AUCは投与量とクリアランスから計算した値との整合を確認します。臨床評価は未実施です。[原典のPK要約](https://pubmed.ncbi.nlm.nih.gov/8513649/)・[薬剤別の比較根拠](DOSE_REGIMEN_REVIEW.md)
 
 ## 50例のDM・EX・PCを作る
 {: #fifty-subjects}
@@ -43,7 +43,9 @@ python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out
 python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
 ```
 
-`outputs/demo_alprazolam_50/alprazolam/workflow/` にDM・EX各50行、PC・ADPC・NCA入力各400行、PopPK入力450行を生成します。こちらは個体間変動と残差誤差を加えた例で、推定半減期の中央値は9.99 h、AUC外挿率は最大2.18%でした。半減期の検査に失敗したときに処理を止める例は、従来のアピキサバンの設定で再現できます。[50例の仕様と失敗例](DEMO_DM_EX_PC_50_SPEC.md)
+`outputs/demo_alprazolam_50/alprazolam/workflow/` にDM・EX各50行、PC・ADPC・NCA入力各400行、PopPK入力450行を生成します。個体間変動と残差誤差を加えたこの50例では、半減期の算術平均 **10.30 h** を目標12.5 hと比較します（相対差17.6%、OK）。同じ50例の中央値は9.99 hで、AUC外挿率は最大2.18%です。半減期の検査に失敗したときに処理を止める例は、従来のアピキサバンの設定で再現できます。[50例の仕様と失敗例](DEMO_DM_EX_PC_50_SPEC.md)
+
+ビューアは同じ薬剤をmrgsolveで別に50例生成し、比較方法を中央値に指定しています。アルプラゾラムのビューアで照合する半減期は10.98 hです。上のPythonデモとはエンジン・個体差の設定・集計方法が異なります。[ビューアの比較条件と検証結果]({{ '/dose-review/' | relative_url }}#sample-validation)
 
 ## 5剤で警告と失敗の読み方を試す
 {: #five-drugs}
@@ -95,7 +97,7 @@ summary.mdと各薬剤の検証レポートから説明してください。
 | `summary.md` の Workflow / Validation | 薬剤ごとの処理状態と、生成濃度から再計算した指標の検査結果。 |
 | 同じ表の Clinical / Clinical use / Dose purpose | 臨床モデルの評価状態、用途、投与設定の位置づけ。用量は計算用で、患者の用量選択には使えません。 |
 
-v0.12.0で同梱の5薬剤設定を実行すると、終了コードは0で、全体は **WARN** でした。薬剤別の `Validation` はアルブテロールとアルプラゾラムが **OK**、アシクロビルが **WARN**、アブシキシマブとフェロジピンが **FAILED** でした。後者2剤では、1-コンパートメントモデルの終末半減期が出典値から外れました。全薬剤で採血データと解析用CSVを出力しています。
+同梱の5薬剤設定を実行すると、終了コードは0で、全体は **WARN** でした。薬剤別の `Validation` はアルブテロールとアルプラゾラムが **OK**、アシクロビルが **WARN**、アブシキシマブとフェロジピンが **FAILED** でした。後者2剤では、1-コンパートメントモデルの終末半減期が出典値から外れました。全薬剤で採血データと解析用CSVを出力しています。
 
 アシクロビル200 mgでは、全身クリアランスとFを使ったAUC比較（F × Dose / CL）はOK、出典の半減期との比較はWARNでした。見かけのクリアランスCL/Fを使う設定ではDose / (CL/F)を使います。いずれも計算上の整合性を検査します。
 

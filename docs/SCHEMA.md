@@ -99,7 +99,9 @@ demo generatorの対応経路は `oral`, `po`, `sublingual`, `sl`, `sc`, `subcut
 
 採血予定の時刻は時間単位です。入力CSVで `time`／`TIME` の単位を `TIME_UNIT` または `TIMEU` に指定した場合、採血前に時間へ換算します（例：60分は1時間）。`TIME_H` は常に時間単位です。
 
-BLQ行には `PCORRES="<数値下限"`（例：`<50`）、`PCSTRESN` 空欄、`PCSTAT=BLQ`、`PCBLFL=Y`、`PCLLOQ` を設定します。PCSTATとPCBLFLはこのSDTM-like出力の簡略フラグです。ADPCのAVAL、NCAのCONC、PopPKのDVは空欄で、BLQ観測には `MDV=1`、PopPKには `CENS=1`、`LIMIT=LLOQ` が付きます。M3推定には受け取り側モデルで打ち切り観測の採否・応答値・尤度を指定してください。[出典付きのアシクロビル実習]({{ '/features/' | relative_url }}#blq)
+この実習の測定済みBLQでは `PCORRES` と `PCSTRESC` に、それぞれの単位に対応する文字結果（両方ng/mLなら `<50`）、`PCLLOQ` に下限値を記録し、`PCSTRESN`、`PCSTAT`、`PCREASND` は空欄にします。`PCBLFL=Y` は被験者・測定項目別に、初回投与前の最後の測定結果に設定します。投与と同一時刻では投与前と確認できる結果が対象です。ADPCのAVAL、NCAのCONC、PopPKのDVは空欄で、BLQ観測には `MDV=1`、PopPKには `CENS=1`、`LIMIT=LLOQ` が付きます。M3推定には受け取り側モデルで打ち切り観測の採否・応答値・尤度を指定してください。[出典付きのアシクロビル実習]({{ '/features/' | relative_url }}#blq)
+
+既存PCの `PCELTM` は時間・分・秒で読み取ります。たとえば `-PT15M` は参照時刻の15分前です。反復投与で `PCRFTDTC` があればその日時を基準にし、参照時刻を特定できない場合は解析時刻とベースラインフラグを空欄にします。
 
 ### `population.subject_source`（任意）
 
@@ -143,6 +145,28 @@ population:
 - `notes` には、人間向けの補足として、AUCの出所と単位変換、CL・V・半減期のどの値を用いて他を導出したか、1-コンパートメントモデルの制約を記録します
 
 AUCがpassしても臨床妥当性の証拠にはなりません。文献AUCで検証したい場合は、`targets.auc.value/unit/summary` を文献値に差し替え、source/raw/parsed/derived の対応と単位変換式を notes に残してください。
+
+<a id="poppk-cmt"></a>
+
+半減期の目標には `targets.t_half.summary` で集団の統計量（`arithmetic_mean`、`geometric_mean`、`harmonic_mean`、`median`）を指定します。比較に別の統計量を使う場合は、同じ階層に `comparison_statistic: median` などを設定します。実行時の `--half-life-comparison-statistic` が最優先です。集団統計の指定がなく、原典の記述（`range_midpoint_fixture`、`reported_approximate`）だけがある場合や欄がない場合は中央値を使い、報告書にその旨を記録します。
+
+## PopPK入力の区画番号（CMT）
+
+`POPPK_INPUT.csv` の既定値は、全投与経路で投与行（`EVID=1`）が1、血中濃度の観測行（`EVID=0`）が2です。解析に使うモデルの区画定義を確認し、投与先と観測先を指定します。
+
+| 投与経路 | 解析モデルの区画 | `--dose-cmt` | `--observation-cmt` |
+| --- | --- | ---: | ---: |
+| 経口 | 吸収区画1、中央区画2 | 1 | 2 |
+| 静注ボーラス・点滴 | 吸収区画1、中央区画2 | 2 | 2 |
+| 静注ボーラス・点滴 | 中央区画1のみ | 1 | 1 |
+
+Rランナーの `sim_full.csv` はモデル自身の区画番号を持ちます。一方、`workflow` と `make-analysis` は指定された番号で別のPopPK入力を生成します。`simulate` やYAMLの `run` で作った結果も、薬剤の `sdtm_like/` から `make-analysis` を使って別の出力先に変換できます。たとえば、同梱の静注CSVを中央区画1のみのモデルに渡すには、リポジトリ直下で次を実行します。
+
+```sh
+python3 -m tools.pk_fixture_cli make-analysis \
+  --sdtm-like-dir examples/minimal_albuterol_iv/sdtm_like \
+  --dose-cmt 1 --observation-cmt 1 --out-dir outputs/albuterol_central1
+```
 
 ## workflow `MANIFEST.yml`
 

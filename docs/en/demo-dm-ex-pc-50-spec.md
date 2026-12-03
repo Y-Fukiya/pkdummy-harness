@@ -16,7 +16,7 @@ This v0.1 specification (27 July 2026) describes synthetic DM, EX and PC records
 python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
 ```
 
-A single 1 mg oral dose of alprazolam and eight sampling times per subject produce 50 DM, 50 EX, 400 PC, 400 ADPC, 400 NCA input and 450 PopPK input records in `outputs/demo_alprazolam_50/alprazolam/workflow/`. The half-life target of 12.5 h is the midpoint of a reported 9–16 h range. [Interpret the checks]({{ '/en/guide/' | relative_url }}#results)
+A single 1 mg oral dose of alprazolam and eight sampling times per subject produce 50 DM, 50 EX, 400 PC, 400 ADPC, 400 NCA input and 450 PopPK input records in `outputs/demo_alprazolam_50/alprazolam/workflow/`. The half-life target of 12.5 h is the midpoint of a reported 9–16 h range. The configuration specifies `targets.t_half.summary: arithmetic_mean`, so the comparison uses the 50-subject arithmetic mean of 10.30 h. The median was 9.99 h. [Interpret the checks]({{ '/en/guide/' | relative_url }}#results)
 
 ## Reproduce a strict validation failure with apixaban
 
@@ -26,7 +26,7 @@ Run the following from the repository root.
 python3 -m tools.pk_fixture_cli run harness_examples/demo_dm_ex_pc_50.yml
 ```
 
-With the supplied seed, the v0.12.0 run produced 7,250 concentration rows. Its median terminal half-life was 4.46 h against the 12 h reference, a difference of approximately 63%. With the supplied `validation.allow_failed: false`, Workflow and Validation both read **FAILED**. The run writes the concentration file and validation report, then stops before producing DM, EX, PC or analysis inputs.
+With the supplied seed, the run produced 7,250 concentration rows. Apixaban’s target is marked `summary: reported_approximate`, which leaves the population statistic unspecified. The comparison therefore uses the 50-subject median of 4.46 h against the 12 h reference, a difference of approximately 63%. With the supplied `validation.allow_failed: false`, Workflow and Validation both read **FAILED**. The run writes the concentration file and validation report, then stops before producing DM, EX, PC or analysis inputs.
 
 For a CSV structure test, copy the configuration, give it a separate `out_dir` and set `validation.allow_failed: true` in the copy. With the same input, this produced 50 DM, 50 EX, 400 PC and 450 PopPK rows. Workflow then read **WARN** and Validation still read **FAILED**. The tables below describe this downstream output. [37-drug verification]({{ '/en/dose-review/' | relative_url }})
 

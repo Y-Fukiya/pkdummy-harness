@@ -51,9 +51,12 @@ def test_source_referenced_blq_scenario(tmp_path):
         assert key == (analysis["USUBJID"], analysis["TPTNUM"]) == (nca_row["USUBJID"], nca_row["TPTNUM"])
         pop = observed[key]
         assert record["PCLLOQ"] == analysis["LLOQ"] == nca_row["LLOQ"] == pop["LIMIT"] == "50"
+        assert record["PCBLFL"] == ("Y" if raw["TPT"] == "Pre-dose" else "")
+        assert record["PCSTAT"] == record["PCREASND"] == ""
+        assert record["PCSTRESC"] == record["PCORRES"]
         if float(raw["DV"]) < 50:
             blq_times[raw["TPT"]] += 1
-            assert record["PCBLFL"] == "Y" and record["PCORRES"] == "<50"
+            assert record["PCORRES"] == "<50"
             assert record["PCSTRESN"] == analysis["AVAL"] == nca_row["CONC"] == pop["DV"] == ""
             assert analysis["BLQ"] == nca_row["BLQ"] == pop["CENS"] == pop["MDV"] == nca_row["MDV"] == "1"
         else:
@@ -79,3 +82,53 @@ def test_assay_override_rejects_wrong_drug_or_unit():
     issues = validate_harness_config(cfg)
     assert any("selected drug" in issue for issue in issues)
     assert any("lloq.unit" in issue for issue in issues)
+
+
+def test_quantified_baseline_and_character_censoring_are_independent():
+    from tools.make_analysis_inputs import _pc_blq
+    from tools.validate_simulation import compute_subject_metrics
+
+    # A baseline at the limit is a quantified result even with PCBLFL=Y.
+    assert _pc_blq({"PCBLFL": "Y", "PCSTRESN": "50", "PCLLOQ": "50"}) == "0"
+    for field in ("PCORRES", "PCSTRESC"):
+        assert _pc_blq({field: "<50", "PCBLFL": "", "PCLLOQ": "50"}) == "1"
+    assert _pc_blq({"PCSTAT": "BLQ"}) == "1"  # Historical export.
+    assert _pc_blq({"PCSTAT": "NOT DONE", "PCLLOQ": "50"}) == "0"
+
+    rows = [{"ID": "1", "time": i, "IPRED": 64 / 2**i} for i in range(6)]
+    reference = compute_subject_metrics(rows)["1"]
+    rows[0]["PCBLFL"] = "Y"
+    assert compute_subject_metrics(rows)["1"] == reference
+    rows[-1]["PCSTRESC"] = "<4"
+    assert compute_subject_metrics(rows)["1"].tlast_h == 4
+
+
+def test_last_measured_pre_first_dose_per_analyte():
+    from datetime import datetime
+    from tools.make_sdtm_like_domains import _flag_pc_baseline
+
+    records = [
+        {"PCTESTCD": "P", "TIME_H": "-2", "PCSTRESN": "3"},
+        {"PCTESTCD": "P", "TIME_H": "-1", "PCSTRESN": "4"},
+        {"PCTESTCD": "P", "TIME_H": "0", "PCSTAT": "NOT DONE", "DOSE_PHASE": "PREDOSE"},
+        {"PCTESTCD": "P", "TIME_H": "0", "PCSTRESN": "7", "DOSE_PHASE": "POSTDOSE"},
+        {"PCTESTCD": "M", "TIME_H": "0", "PCSTRESC": "<2", "DOSE_PHASE": "PREDOSE"},
+        {"PCTESTCD": "M", "TIME_H": "24", "PCSTRESC": "<2", "DOSE_PHASE": "PREDOSE"},
+    ]
+    for row in records:
+        row["USUBJID"] = "S"
+    _flag_pc_baseline(records, [{"USUBJID": "S", "EXTIME_H": "0"}, {"USUBJID": "S", "EXTIME_H": "24"}],
+                      datetime(2026, 1, 1, 8))
+    assert [r["PCBLFL"] for r in records] == ["", "Y", "", "", "Y", ""]
+
+
+def test_baseline_compares_timezone_aware_datetimes_with_a_naive_study_origin():
+    from datetime import datetime
+    from tools.make_sdtm_like_domains import _flag_pc_baseline
+
+    pc = [
+        {"USUBJID": "S", "PCDTC": "2026-01-01T16:59:00+09:00", "PCSTRESN": "5"},
+        {"USUBJID": "S", "PCDTC": "2026-01-01T17:01:00+09:00", "PCSTRESN": "6"},
+    ]
+    _flag_pc_baseline(pc, [{"USUBJID": "S", "EXSTDTC": "2026-01-01T08:00:00Z"}], datetime(2026, 1, 1))
+    assert [r["PCBLFL"] for r in pc] == ["Y", ""]

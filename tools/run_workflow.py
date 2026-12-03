@@ -34,7 +34,7 @@ if __package__ in {None, ""}:
 
 from tools import __version__
 from tools.run_directory import reserve_run_directory
-from tools.make_analysis_inputs import make_analysis_inputs
+from tools.make_analysis_inputs import add_poppk_cmt_arguments, make_analysis_inputs
 from tools.make_sdtm_like_domains import make_sdtm_like_domains
 from tools.sample_clinical_timepoints import (
     Method,
@@ -506,8 +506,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--study-start", default="2026-01-01T08:00:00")
     parser.add_argument("--pc-conc-col", default="DV")
     parser.add_argument("--pc-conc-unit", default=None, help="Optional concentration unit override for generated PC units")
-    parser.add_argument("--dose-cmt", default="1", help="CMT value for PopPK dosing rows")
-    parser.add_argument("--observation-cmt", default="2", help="CMT value for PopPK observation rows")
+    add_poppk_cmt_arguments(parser)
     parser.add_argument("--strict-subject-match", action="store_true")
     parser.add_argument("--overwrite-existing-pc-conc", action="store_true")
     parser.add_argument("--warn-rel", type=float, default=0.25)

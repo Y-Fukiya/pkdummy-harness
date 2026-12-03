@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 if __package__:
@@ -34,3 +35,16 @@ def lloq_for_unit(lloq: tuple[float, str] | None, unit: str) -> float | None:
     if limit_unit and limit_unit.casefold() != unit.casefold():
         raise ValueError(f"Assay LLOQ unit {limit_unit!r} differs from concentration unit {unit!r}.")
     return limit
+
+
+def is_censored_result(row: dict[str, Any]) -> bool:
+    """Recognize result qualifiers, including PCSTAT from older fixture exports."""
+    if str(row.get("PCSTAT", "")).strip().upper() == "BLQ":
+        return True
+    if any(str(row.get(k, "")).strip().upper() in {"1", "Y", "TRUE"} for k in ("BLQ", "CENS")):
+        return True
+    for key in ("PCORRES", "PCSTRESC"):
+        result = str(row.get(key) or "").strip().upper()
+        if result in {"BLQ", "BQL"} or re.fullmatch(r"<\s*(?:L?LOQ|[+]?(?:[0-9]*\.[0-9]+|[0-9]+)(?:E[+-]?[0-9]+)?)", result):
+            return True
+    return False

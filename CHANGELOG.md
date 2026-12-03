@@ -7,6 +7,14 @@ harness is a fixture generator whose value is reproducibility and auditability,
 changes to the validation recalculation method (the trust anchor) and to the
 drug library's derived semantics are called out explicitly.
 
+## [0.12.1] - 2026-12-03
+
+- SDTM-like PC records a measured BLQ result in `PCORRES` and `PCSTRESC`, leaves the numeric result and completion-status fields empty, and uses `PCBLFL` for the pre-treatment baseline. Downstream BLQ processing preserves quantifiable baseline results.
+- Terminal half-life comparisons honor the population statistic declared in the target. The 37-drug sample viewer explicitly selects the median for its cross-drug comparison. The validation report records the statistic and how it was selected.
+- The analysis-input instructions describe dose and observation compartment numbers for oral, IV bolus and infusion models.
+
+[English release notes](docs/en/release-0.12.1.md) · [日本語のリリースノート](docs/releases/v0.12.1.ja.md)
+
 ## [0.12.0] - 2026-12-03
 
 See the [English release notes](docs/en/release-0.12.0.md) or [日本語のリリースノート](docs/releases/v0.12.0.ja.md). The version applies to newly generated outputs. Historical audit files keep their original dates and methods.

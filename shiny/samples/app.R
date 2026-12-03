@@ -244,9 +244,12 @@ server <- function(input, output, session) {
     m <- metadata(); x <- m$validation$summary
     assay <- if (is.null(x$assay_lloq)) "測定法の定量下限は未設定です。" else
       paste0("測定法の定量下限は ", fmt(x$assay_lloq), " ", x$concentration_unit, " です。")
-    statistic <- if (identical(x$half_life_comparison_statistic, "geometric_mean")) "幾何平均" else "中央値"
+    declared <- switch(display_value(x$half_life_target_declared_summary),
+      arithmetic_mean = paste0("算術平均（同じ50例の算術平均は ", fmt(x$half_life_at_declared_target_summary_h), " h）"),
+      range_midpoint_fixture = "出典範囲の中点", reported_approximate = "出典の概数",
+      display_value(x$half_life_target_declared_summary))
     p(paste0("個人ごとにピーク後の評価可能な末尾3点以上から、負の傾きと調整済みR²で連続区間を選びます。数値誤差域と定量下限未満の値を除きます。", assay,
-             " 半減期を推定できたのは ", x$n_lambda_z_estimable, "/", x$n_subjects, " 例、中央値は ", fmt(x$half_life_h_median), " hです。設定目標との比較には", statistic, "を使用しました。選んだ区間の調整済みR²が",
+             " 半減期を推定できたのは ", x$n_lambda_z_estimable, "/", x$n_subjects, " 例です。ビューアは全薬剤で明示的に個人別半減期の中央値（", fmt(x$half_life_comparison_observed_h), " h）を目標値と比較します。targets.ymlに記録された目標の要約は", declared, "です。選んだ区間の調整済みR²が",
              fmt(x$lambda_z_adj_r2_review_threshold), "未満の要確認例は", x$n_lambda_z_low_fit, "例です。"))
   })
   output$terminal_fits <- renderTable({

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -19,8 +18,12 @@ from typing import Any
 import yaml
 
 try:
+    from pc_timing import collection_time, exposure_origin, finite_hours, timestamp
+    from assay import is_censored_result
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
+    from tools.pc_timing import collection_time, exposure_origin, finite_hours, timestamp
+    from tools.assay import is_censored_result
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 
 
@@ -210,20 +213,6 @@ def _pivot_lb(rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
     return out
 
 
-def _elapsed_hours(row: dict[str, str]) -> str:
-    for key in ("TIME_H", "NOMTIME_H", "TIME", "time"):
-        parsed = _to_float(row.get(key))
-        if parsed is not None:
-            return _format_number(parsed)
-    text = _upper(row.get("PCELTM"))
-    match = re.fullmatch(r"PT([0-9.+-]+)H", text)
-    if match:
-        parsed = _to_float(match.group(1))
-        if parsed is not None:
-            return _format_number(parsed)
-    return ""
-
-
 def _conc(row: dict[str, str]) -> str:
     for key in ("PCSTRESN", "PCORRES", "DV", "CP", "IPRED"):
         parsed = _to_float(row.get(key))
@@ -250,7 +239,9 @@ def _pc_unit(row: dict[str, str]) -> str:
 
 
 def _pc_blq(row: dict[str, str]) -> str:
-    if _upper(row.get("PCSTAT")) == "BLQ" or _upper(row.get("PCBLFL")) == "Y":
+    if _upper(row.get("PCSTAT")) == "NOT DONE":
+        return "0"
+    if is_censored_result(row):
         return "1"
     conc = _to_float(row.get("PCSTRESN") or row.get("PCORRES"))
     lloq = _to_float(row.get("PCLLOQ"))
@@ -260,6 +251,8 @@ def _pc_blq(row: dict[str, str]) -> str:
 
 
 def _pc_mdv(row: dict[str, str]) -> str:
+    if _upper(row.get("PCSTAT")) == "NOT DONE":
+        return "1"
     parsed = _to_float(row.get("PCMDV") or row.get("MDV"))
     if parsed is not None and int(parsed) == 1:
         return "1"
@@ -305,7 +298,9 @@ def _make_adpc(
     vs_by_subject: dict[str, dict[str, str]],
     lb_by_subject: dict[str, dict[str, str]],
     ex_by_subject: dict[str, dict[str, str]],
+    ex_rows_by_subject: dict[str, list[dict[str, str]]],
 ) -> list[dict[str, Any]]:
+    origins = {subject: exposure_origin(doses) for subject, doses in ex_rows_by_subject.items()}
     rows: list[dict[str, Any]] = []
     for pc in pc_rows:
         usubjid = _norm(pc.get("USUBJID"))
@@ -316,7 +311,8 @@ def _make_adpc(
             lb_by_subject=lb_by_subject,
             ex_by_subject=ex_by_subject,
         )
-        time_h = _elapsed_hours(pc)
+        _, elapsed = collection_time(pc, origin=origins.get(usubjid), doses=ex_rows_by_subject.get(usubjid, []))
+        time_h = _format_number(elapsed) if elapsed is not None else ""
         blq = _pc_blq(pc)
         rows.append(
             {
@@ -324,7 +320,7 @@ def _make_adpc(
                 "STUDYID": _norm(pc.get("STUDYID") or base["STUDYID"]),
                 "PARAMCD": "CONC",
                 "PARAM": "Drug Concentration",
-                "AVAL": "" if blq == "1" else _conc(pc),
+                "AVAL": "" if blq == "1" or _upper(pc.get("PCSTAT")) == "NOT DONE" else _conc(pc),
                 "AVALU": _pc_unit(pc),
                 "TIME_H": time_h,
                 "NOMTIME_H": time_h,
@@ -383,12 +379,20 @@ def _make_poppk(
     observation_cmt: str = "2",
     repeated_dosing: bool = False,
 ) -> list[dict[str, Any]]:
-    def ex_time_h(ex_row: dict[str, str]) -> float:
+    def ex_time_h(ex_row: dict[str, str], origin: datetime | None, single_dose: bool) -> str:
         for key in ("EXTIME_H", "TIME_H", "EXELTM"):
-            parsed = _to_float(ex_row.get(key))
+            parsed = finite_hours(ex_row.get(key))
             if parsed is not None:
-                return parsed
-        return 0.0
+                return _format_number(parsed)
+        instant = timestamp(ex_row.get("EXSTDTC"))
+        if instant is not None and origin is not None and (instant.tzinfo is None) == (origin.tzinfo is None):
+            return _format_number((instant - origin).total_seconds() / 3600)
+        if single_dose and not any(ex_row.get(k) for k in ("EXTIME_H", "TIME_H", "EXELTM", "EXSTDTC")):
+            return "0"
+        return ""
+
+    def time_order(time: str) -> float:
+        return float(time) if time else float("inf")
 
     def dose_row(
         *,
@@ -396,6 +400,7 @@ def _make_poppk(
         usubjid: str,
         first: dict[str, Any],
         ex: dict[str, str],
+        time: str,
         row_order: int,
     ) -> dict[str, Any]:
         dose = _norm(ex.get("EXDOSE") or first["DOSE_MG"])
@@ -407,7 +412,7 @@ def _make_poppk(
         return {
             "ID": subject_id,
             "USUBJID": usubjid,
-            "TIME": _format_number(ex_time_h(ex)),
+            "TIME": time,
             "EVID": "1",
             "MDV": "1",
             "AMT": dose,
@@ -478,15 +483,17 @@ def _make_poppk(
         first = subject_rows[0]
         ex_rows = (ex_rows_by_subject or {}).get(usubjid) or [ex_by_subject.get(usubjid, {})]
         ex_rows = [row for row in ex_rows if row]
+        origin = exposure_origin(ex_rows)
         dose_events = [
             dose_row(
                 subject_id=subject_order[usubjid],
                 usubjid=usubjid,
                 first=first,
                 ex=ex,
+                time=ex_time_h(ex, origin, len(ex_rows) == 1),
                 row_order=0,
             )
-            for ex in sorted(ex_rows, key=ex_time_h)
+            for ex in ex_rows
         ]
         observations = [
             observation_row(
@@ -495,14 +502,14 @@ def _make_poppk(
                 obs=obs,
                 row_order=0,
             )
-            for obs in sorted(subject_rows, key=lambda row: _to_float(row["TIME_H"]) or 0.0)
+            for obs in sorted(subject_rows, key=lambda row: time_order(row["TIME_H"]))
         ]
         if repeated_dosing or any(row["DOSE_PHASE"] for row in observations):
             event_rows = [
-                (float(row["TIME"]), 2 if row["DOSE_PHASE"] == "POSTDOSE" else 0, row)
+                (time_order(row["TIME"]), 2 if row["DOSE_PHASE"] == "POSTDOSE" else 0, row)
                 for row in observations
             ] + [
-                (float(row["TIME"]), 1, row) for row in dose_events
+                (time_order(row["TIME"]), 1, row) for row in dose_events
             ]
             event_rows.sort(key=lambda item: (item[0], item[1]))
             for row_order, (_, _, row) in enumerate(event_rows, start=1):
@@ -599,6 +606,7 @@ def make_analysis_inputs(
         vs_by_subject=vs_by_subject,
         lb_by_subject=lb_by_subject,
         ex_by_subject=ex_by_subject,
+        ex_rows_by_subject=ex_rows_by_subject,
     )
     nca_rows = _make_nca(adpc_rows)
     poppk_rows = _make_poppk(
@@ -667,12 +675,22 @@ def make_analysis_inputs(
     )
 
 
+def add_poppk_cmt_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--dose-cmt", default="1", help=(
+        "Dose compartment in POPPK_INPUT.csv (default: 1). For IV bolus or infusion use the target "
+        "model's central compartment: 1 for CENT alone, or 2 for DEPOT=1/CENT=2. Oral dosing uses the depot."
+    ))
+    parser.add_argument("--observation-cmt", default="2", help=(
+        "Concentration compartment in POPPK_INPUT.csv (default: 2). Set to the target model's central "
+        "compartment, e.g. 1 for CENT alone or 2 for DEPOT=1/CENT=2."
+    ))
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdtm-like-dir", required=True, type=Path, help="Directory containing DM/VS/LB/EX/PC CSVs")
     parser.add_argument("--out-dir", required=True, type=Path, help="Output directory for ADPC/NCA/PopPK fixture CSVs")
-    parser.add_argument("--dose-cmt", default="1", help="CMT value for PopPK dosing rows")
-    parser.add_argument("--observation-cmt", default="2", help="CMT value for PopPK observation rows")
+    add_poppk_cmt_arguments(parser)
     return parser
 
 

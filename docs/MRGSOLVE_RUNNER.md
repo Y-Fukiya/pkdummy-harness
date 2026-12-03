@@ -82,6 +82,17 @@ Rscript tools/mrgsolve_runner.R \
 `spec_pk1_iv.yml` の投与時間を検出し、投与行に
 `RATE = DOSE_MG / infusion_h` を出力します。アルブテロールの既定値は400 µgを5分かける初期負荷部分です。`AMT=0.4` mg、`RATE=4.8` mg/hとなります。全投与条件は[薬剤別投与条件](SOURCE_REFERENCED_DOSES.md)に記録しています。
 
+この静注モデルは中央区画1のみです。同じモデル用の `POPPK_INPUT.csv` を作るには、投与と観測の両方に1を指定します。
+
+```bash
+python3 -m tools.pk_fixture_cli workflow \
+  --sim-full outputs/mrgsolve_demo/albuterol_sim_full.csv --drug albuterol \
+  --times 0,0.5,1,2,4,8,12,24 --dose-cmt 1 --observation-cmt 1 \
+  --out-dir outputs/mrgsolve_demo/albuterol_central1 --allow-validation-failed
+```
+
+吸収区画1・中央区画2のモデルに同じ静注データを渡す場合は両方を2とします。上のアピキサバン経口例は吸収区画に投与するため既定の投与1・観測2が対応します。[投与経路と区画番号の対応表](SCHEMA.md#poppk-cmt)
+
 ## 反復投与
 
 ```bash

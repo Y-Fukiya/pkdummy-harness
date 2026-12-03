@@ -51,6 +51,6 @@ Open `outputs/demo_aciclovir_blq/aciclovir/workflow/`. With the supplied seed, 1
 
 | Output | What to check |
 | --- | --- |
-| `raw/clinical_samples.csv` and `sdtm_like/PC.csv` | The former preserves the underlying simulated DV. In PC, a BLQ result has `PCORRES=<50`, `PCBLFL=Y`, `PCLLOQ=50` and a blank numeric result. A value equal to 50 is quantifiable. |
+| `raw/clinical_samples.csv` and `sdtm_like/PC.csv` | The former preserves the underlying simulated DV. For all 11 BLQ results, PCORRES and PCSTRESC both read `<50`, PCLLOQ is 50 and PCSTRESN is blank. All 21 samples were measured, so PCSTAT and PCREASND are blank. Only the three pre-first-dose samples have PCBLFL=Y. A value equal to 50 is quantifiable. |
 | `analysis_inputs/ADPC.csv` and `NCA_INPUT.csv` | All samples remain traceable. BLQ rows have blank concentrations, `BLQ=1` and `MDV=1`. This exercise excludes the 11 BLQ rows from NCA and does not impute zero or LLOQ/2. |
 | `analysis_inputs/POPPK_INPUT.csv` | The file has 24 rows including the three doses. BLQ observations carry `EVID=0`, `CENS=1`, `LIMIT=50`, `MDV=1` and blank DV. This supports exclusion and preserves censoring information. An M3 likelihood requires a model implementation. |

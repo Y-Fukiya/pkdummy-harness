@@ -17,11 +17,11 @@ lang_pair: /en/demo-dm-ex-pc-50-spec/
 python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
 ```
 
-アルプラゾラムを各例に1 mg単回経口投与し、1例8時点で採血します。`outputs/demo_alprazolam_50/alprazolam/workflow/` に DM 50行、EX 50行、PC 400行、ADPC・NCA入力各400行、PopPK入力450行を生成します。半減期の目標12.5 hは原典の9～16 hの中点です。[検証結果の読み方](RUN_GUIDE.md#results)
+アルプラゾラムを各例に1 mg単回経口投与し、1例8時点で採血します。`outputs/demo_alprazolam_50/alprazolam/workflow/` に DM 50行、EX 50行、PC 400行、ADPC・NCA入力各400行、PopPK入力450行を生成します。半減期の目標12.5 hは原典の9～16 hの中点です。設定の `targets.t_half.summary: arithmetic_mean` に従い、50例の算術平均10.30 hを比較に使います（中央値9.99 h）。[検証結果の読み方](RUN_GUIDE.md#results)
 
 ## アピキサバンで検査失敗を再現する
 
-同梱の `harness_examples/demo_dm_ex_pc_50.yml` は `validation.allow_failed: false` です。v0.12.0では、50例の終末半減期の中央値は4.46 h、参照値は12 h（相対差約63%）で、Workflow・Validationともに **FAILED** となりました。濃度と検証レポートを出力したところで終了し、DM・EX・PCや解析用CSVの生成には進みません。
+同梱の `harness_examples/demo_dm_ex_pc_50.yml` は `validation.allow_failed: false` です。この薬剤の半減期は `summary: reported_approximate` と記録され、元の要約に集団の代表値の指定がないため、50例の中央値4.46 hと参照値12 hを比較します。相対差は約63%で、Workflow・Validationともに **FAILED** となりました。濃度と検証レポートを出力したところで終了し、DM・EX・PCや解析用CSVの生成には進みません。
 
 CSVの構造検査が目的の場合は設定をコピーし、別の `out_dir` と `validation.allow_failed: true` を指定できます。同じ入力で試すとDM 50行、EX 50行、PC 400行、PopPK入力450行が生成され、Workflowは **WARN**、Validationは **FAILED** でした。以下の件数はこの後段まで実行した場合の仕様です。[37剤の検証結果](DOSE_REGIMEN_REVIEW.md)
 

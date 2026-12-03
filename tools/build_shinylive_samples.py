@@ -30,6 +30,9 @@ SAMPLE_TIMES = (0, 0.5, 1, 2, 4, 8, 12, 24, 48, 72)
 PROFILE_FIELDS = ("TIME_H", "N", "IPRED_MEDIAN", "IPRED_P05", "IPRED_P95")
 SAMPLE_FIELDS = ("ID", "TIME_H", "DOSE_PHASE", "IPRED", "DV", "CONC_UNIT", "DOSE_MG", "ROUTE", "WT", "AGE", "SEX", "V_I", "IPRED_0PLUS")
 AUDIT_FILE = "DOSE_EVENT_AUDIT_20261202.csv"
+# Compare both published sets of model predictions using the same population
+# summary, even when the source target describes another statistic.
+VIEWER_HALF_LIFE_STATISTIC = "median"
 METHOD_FILES = ("tools/build_shinylive_samples.py", "tools/mrgsolve_runner.R", "tools/validate_simulation.py",
                 "tools/pharmacology_review.py", "tools/assay.py", "tools/nca_units.py", "tools/dose_regimen.py",
                 "tools/__init__.py")
@@ -187,7 +190,8 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             targets_path = spec_path.parent / "targets.yml"
             pk = yaml.safe_load(pk_path.read_text(encoding="utf-8"))
             manifest = yaml.safe_load(raw_manifest.read_text(encoding="utf-8"))
-            validation = validate_simulation(raw, pk_path, targets_path, spec_yml=spec_path)
+            validation = validate_simulation(raw, pk_path, targets_path, spec_yml=spec_path,
+                                             half_life_comparison_statistic=VIEWER_HALF_LIFE_STATISTIC)
             profiles, samples = summarize_csv(raw)
             folder = stage / slug
             folder.mkdir()
@@ -196,7 +200,8 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             # The ten published sampling times can cover much less than the full
             # spec grid. Check the available IPRED samples on that schedule too.
             sampled = validate_simulation(folder / "samples.csv", pk_path, targets_path, spec_yml=spec_path,
-                                          solver_manifest_path=raw_manifest)
+                                          solver_manifest_path=raw_manifest,
+                                          half_life_comparison_statistic=VIEWER_HALF_LIFE_STATISTIC)
             inputs = {}
             for source in (pk_path, targets_path, spec_path):
                 text = source.read_bytes().decode("utf-8")
@@ -224,6 +229,7 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
         files = {p.relative_to(stage).as_posix(): sha256(p) for p in sorted(stage.rglob("*")) if p.is_file()}
         write_json(stage / "manifest.json", {
             "schema_version": 2, "harness_version": HARNESS_VERSION, "nca_recalc_method": NCA_RECALC_METHOD,
+            "half_life_comparison_statistic": VIEWER_HALF_LIFE_STATISTIC,
             "method_file_sha256_lf": method, "historical_audit": AUDIT_FILE,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "engine": "mrgsolve", "drug_count": len(catalog), "subjects_per_drug": subjects,
@@ -265,6 +271,8 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
         raise ValueError("Historical audit and sample drug lists differ")
     if not manifest.get("method_file_sha256_lf") or manifest.get("schema_version") != 2:
         raise ValueError("Expected a versioned snapshot of the numerical method")
+    if manifest.get("half_life_comparison_statistic") != VIEWER_HALF_LIFE_STATISTIC:
+        raise ValueError("Missing or incorrect viewer half-life comparison statistic")
     runner_text = (data / "mrgsolve_runner.R.txt").read_text(encoding="utf-8")
     if hashlib.sha256(runner_text.encode()).hexdigest() != manifest["method_file_sha256_lf"]["tools/mrgsolve_runner.R"]:
         raise ValueError("Archived runner differs from the snapshot method")
@@ -291,6 +299,10 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
             if (summary["harness_version"] != manifest["harness_version"]
                     or summary["nca_recalc_method"] != manifest["nca_recalc_method"]):
                 raise ValueError(f"Validation version or method mismatch: {slug}")
+            if (summary.get("half_life_comparison_statistic") != VIEWER_HALF_LIFE_STATISTIC
+                    or summary.get("half_life_comparison_statistic_source") != "runtime_override"
+                    or summary["half_life_comparison_observed_h"] != summary["half_life_h_median"]):
+                raise ValueError(f"Viewer half-life comparison differs from the population median: {slug}")
         canonical = {}
         if source_root is not None:
             folder = source_root / "drugs" / slug

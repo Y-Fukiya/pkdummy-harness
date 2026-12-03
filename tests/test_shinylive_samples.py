@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 import shutil
@@ -133,6 +134,9 @@ def test_shiny_server_filters_and_renders_saved_results():
                     grepl("比較対象", output$validation), grepl("共通の採血時点", output$coverage),
                     grepl("調整済みR2", output$terminal_fits), grepl("12月2日", as.character(output$validation_notes$html)))
           stopifnot(!is.null(output$profile), !is.null(output$observations))
+          note <- as.character(output$fit_note$html)
+          stopifnot(grepl("個人別半減期の中央値", note))
+          if (slug == "alprazolam") stopifnot(grepl("算術平均", note))
           session$setInputs(subject="1", scale="log", measure="IPRED")
           stopifnot(nrow(selected()) == 10, all(selected()$ID == 1))
           stopifnot(!is.null(output$profile), !is.null(output$observations))
@@ -144,7 +148,6 @@ def test_shiny_server_filters_and_renders_saved_results():
 
 
 def test_sample_dose_is_checked_even_when_csv_checksum_matches(tmp_path):
-    import hashlib
     data = tmp_path / "data"
     shutil.copytree(DATA, data)
     path = data / "aciclovir" / "samples.csv"
@@ -161,6 +164,25 @@ def test_sample_dose_is_checked_even_when_csv_checksum_matches(tmp_path):
     manifest["files"]["aciclovir/samples.csv"] = hashlib.sha256(path.read_bytes()).hexdigest()
     (data / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="Sample dose differs"):
+        check_bundle(data)
+
+
+@pytest.mark.parametrize("which", ["validation", "sampled_ipred_summary"])
+def test_snapshot_verifies_the_explicit_median_for_both_grids(tmp_path, which):
+    data = tmp_path / "data"
+    shutil.copytree(DATA, data)
+    path = data / "alprazolam/metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    summary = metadata[which]["summary"] if which == "validation" else metadata[which]
+    assert summary["half_life_target_declared_summary"] == "arithmetic_mean"
+    assert summary["half_life_comparison_statistic_source"] == "runtime_override"
+    summary["half_life_comparison_statistic_source"] = "fixture_default"
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    manifest_path = data / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"]["alprazolam/metadata.json"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="half-life comparison"):
         check_bundle(data)
 
 

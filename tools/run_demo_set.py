@@ -588,7 +588,10 @@ def _parse_drugs(value: str) -> list[str]:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, epilog=(
+        "POPPK_INPUT.csv uses dose CMT=1 and observation CMT=2 for every route. For another model, "
+        "run the make-analysis subcommand on the generated sdtm_like directory with --dose-cmt and --observation-cmt."
+    ))
     parser.add_argument("--drugs", default=",".join(DEFAULT_DEMO_DRUGS), help="Comma-separated drug slugs")
     parser.add_argument("--drugs-dir", type=Path, default=Path("drugs"))
     parser.add_argument("--out-dir", type=Path, default=Path("outputs/demo_set_milestone7"))

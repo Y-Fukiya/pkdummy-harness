@@ -147,7 +147,21 @@ python3 tools/validate_simulation.py \
 
 The tool recalculates `AUC0-inf`, `Cmax`, `Tmax` and terminal half-life from the concentration CSV. AUC and half-life are the principal metrics used for status decisions.
 It reads units from columns such as `CP_UNIT`, `DV_UNIT`, `CONC_UNIT` and `PCSTRESU` for the report and clearance-derived AUC comparison. The fixture default for a missing unit is `ng/mL`.
-The current check fits a terminal slope to a contiguous post-peak interval. It excludes negative and BLQ values, concentrations below a specified assay LLOQ, and values at or below the subject-specific numerical floor. Among candidate intervals of at least three points ending at the last eligible concentration, it selects a negative log slope by adjusted R². The default half-life comparison uses the median across subjects. The report counts estimable subjects and subjects with more than 20% extrapolated AUC. [Compare follow-up and extrapolation for all 37 drugs]({{ '/en/dose-review/' | relative_url }}#sample-validation).
+The current check fits a terminal slope to a contiguous post-peak interval. It excludes negative and BLQ values, concentrations below a specified assay LLOQ, and values at or below the subject-specific numerical floor. Among candidate intervals of at least three points ending at the last eligible concentration, it selects a negative log slope by adjusted R². The report counts estimable subjects and subjects with more than 20% extrapolated AUC. [Compare follow-up and extrapolation for all 37 drugs]({{ '/en/dose-review/' | relative_url }}#sample-validation).
+
+By default, the half-life check uses the statistic in `targets.t_half.summary` from `targets.yml`. It supports arithmetic, geometric and harmonic means and the median. When the target omits a statistic or describes a source value such as `reported_approximate`, it uses the median among subjects with estimable half-lives. Set `targets.t_half.comparison_statistic` to specify a different statistic for the comparison. The public sample viewer selects the median for the `targets.t_half` comparison. The additional checks against `pk_parsed.half_life_h` and the half-life implied by `derived.ke_1_per_h` also use the median of the individual estimates.
+
+After the [50-subject alprazolam demo]({{ '/en/guide/' | relative_url }}#fifty-subjects), use the following command to compare the median for the same simulation in a separate report. The command-line option takes precedence over the YAML settings.
+
+```sh
+python3 -m tools.pk_fixture_cli validate-simulation \
+  outputs/demo_alprazolam_50/alprazolam/raw/sim_full.csv \
+  --pk drugs/alprazolam/pk.yml --targets drugs/alprazolam/targets.yml \
+  --spec drugs/alprazolam/spec_pk1_oral.yml --half-life-comparison-statistic median \
+  --out-md outputs/demo_alprazolam_50/alprazolam/median-check.md
+```
+
+The default report compares the arithmetic mean of 10.30 h with the 12.5 h target. This second report compares the median of 9.99 h with the same target.
 
 `tools/validate_library.py` raises a one-compartment attainability warning when CL, V and half-life differ substantially from `t1/2 = ln(2) * V / CL`. In that case a half-life WARN/FAILED may reflect a structural inconsistency among the adopted targets.
 
@@ -618,8 +632,8 @@ The following details affect interpretation.
 - It reads theta from the existing spec and preserves the original `pk.yml`, `targets.yml` and spec.
 - The drug-specific parameters used by this Python demo primarily come from `model.theta`. The spec's `iiv` and `residual` blocks serve the mrgsolve runner. Any further implementation must specify whether a value such as `iiv.eta` is a variance or a CV before transforming it.
 - The default oral pre-dose value is DV=0/MDV=0. Set `--predose-mdv1` in `run_workflow.py` or `sample_clinical_timepoints.py` to retain the observation at nominal zero while flagging it MDV=1 in PopPK.
-- Set `assay.lloq` in new specs. A top-level `lloq` and the compatibility keys `model.assay.lloq` and `model.lloq` are also read. The PC fixture emits PCLLOQ, PCSTAT=BLQ and PCBLFL=Y. PopPK BLQ rows carry BLQ=1, MDV=1, CENS=1 and LIMIT=LLOQ. The NONMEM/nlmixr2 adapters pass CENS and LIMIT to the external model. Verify the likelihood and selection of censored records in the receiving control stream.
-- PCSTAT=BLQ and PCBLFL=Y are simplified fixture flags. A censored PC result has a character value (e.g. `<50`) and blank PCSTRESN. The default PopPK record has blank DV and MDV=1 with CENS and LIMIT retained. Adapt observation inclusion and the likelihood to the receiving model before M3 estimation. [Aciclovir BLQ example]({{ '/en/features/' | relative_url }}#blq).
+- Set `assay.lloq` in new specs. A top-level `lloq` and the compatibility keys `model.assay.lloq` and `model.lloq` are also read. The PC fixture records the assay limit in PCLLOQ. PopPK BLQ rows carry BLQ=1, MDV=1, CENS=1 and LIMIT=LLOQ. The NONMEM/nlmixr2 adapters pass CENS and LIMIT to the external model. Verify the likelihood and selection of censored records in the receiving control stream.
+- For a measured BLQ sample, PCORRES and PCSTRESC give the result in the original and standard units. In the aciclovir example both are `<50` ng/mL. PCSTRESN, PCSTAT and PCREASND are blank. PCBLFL=Y identifies the pre-first-dose baseline. The default PopPK record has blank DV and MDV=1 with CENS and LIMIT retained. Adapt observation inclusion and the likelihood to the receiving model before M3 estimation. [Aciclovir BLQ example]({{ '/en/features/' | relative_url }}#blq).
 - The demo generator accepts oral/po/sc/im/iv/iv_bolus/iv_infusion. SC and IM use the same simplified first-order absorption as oral dosing. Unsupported routes raise an error.
 - For independently simulated concentrations, pass the runner's `sim_full.csv` to the appropriate post-simulation workflow.
 - WARN and FAILED identify numerical limits or boundary cases for the fixture. Clinical assessment is recorded separately.

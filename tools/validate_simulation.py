@@ -19,11 +19,11 @@ from typing import Any
 import yaml
 
 try:
-    from .assay import spec_lloq
+    from .assay import is_censored_result, spec_lloq
     from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
 except ImportError:  # direct script invocation
-    from assay import spec_lloq
+    from assay import is_censored_result, spec_lloq
     from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
 
@@ -39,13 +39,22 @@ except Exception:  # pragma: no cover - allows running as a loose script
 NCA_RECALC_METHOD = (
     "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; "
     "lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; "
-    "auc0inf=auc0last+Clast/lambda_z; comparison_half_life_default=median"
+    "auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median"
 )
 # A scale-invariant numerical guard on simulated concentrations. This is a
 # fixture heuristic, separate from any assay LLOQ or the ODE solver's tolerance.
 NUMERICAL_FLOOR_RELATIVE = math.sqrt(sys.float_info.epsilon)
 AUC_EXTRAPOLATION_REVIEW_PCT = 20.0
 ADJUSTED_R2_REVIEW_THRESHOLD = 0.90
+
+HALF_LIFE_SUMMARIES = {
+    "arithmetic_mean": "half_life_h_mean",
+    "geometric_mean": "half_life_h_geomean",
+    "harmonic_mean": "half_life_h_harmonic",
+    "median": "half_life_h_median",
+}
+# These are descriptions of the source value, not population estimators.
+HALF_LIFE_SOURCE_DESCRIPTIONS = {"range_midpoint_fixture", "reported_approximate"}
 
 
 CONC_COLUMNS = ["CP", "IPRED", "DV", "CONC"]
@@ -290,7 +299,7 @@ def compute_subject_metrics(
             right_limit = _to_float(row.get("IPRED_0PLUS"))
             if right_limit is not None and right_limit > 0:
                 conc = right_limit
-        if any(str(row.get(key, "")).upper() in {"1", "Y", "TRUE"} for key in ("BLQ", "CENS", "PCBLFL")):
+        if is_censored_result(row):
             conc = None
         limit = _to_float(_row_value_case_insensitive(row, ["LLOQ", "PCLLOQ"])) or 0.0
         observations[time_h] = (conc, max(limit, assay_lloq or 0.0))
@@ -460,6 +469,40 @@ def _add_comparison(
         warnings.append(msg)
 
 
+def _half_life_statistic_name(value: Any, field: str, *, allow_description: bool = False) -> str | None:
+    if value is None:
+        return None
+    name = str(value).strip().lower()
+    if name == "mean":
+        return "arithmetic_mean"
+    if name in HALF_LIFE_SUMMARIES or (allow_description and name in HALF_LIFE_SOURCE_DESCRIPTIONS):
+        return name
+    raise ValueError(f"Unknown half-life statistic {value!r} in {field}")
+
+
+def _half_life_comparison(target: dict[str, Any], override: str | None = None) -> tuple[str | None, str, str]:
+    """Return the declared summary, the comparison statistic and its origin."""
+    declared = None
+    declaration_key = None
+    for key in ("summary", "summary_stat"):
+        name = _half_life_statistic_name(target.get(key), f"targets.t_half.{key}", allow_description=True)
+        if name is None:
+            continue
+        if declared is not None and declared != name:
+            raise ValueError("Conflicting targets.t_half.summary and targets.t_half.summary_stat")
+        if declaration_key is None:
+            declared, declaration_key = name, key
+    configured = _half_life_statistic_name(target.get("comparison_statistic"), "targets.t_half.comparison_statistic")
+    requested = _half_life_statistic_name(override, "half_life_comparison_statistic")
+    if requested is not None:
+        return declared, requested, "runtime_override"
+    if configured is not None:
+        return declared, configured, "targets.t_half.comparison_statistic"
+    if declared in HALF_LIFE_SUMMARIES:
+        return declared, declared, f"targets.t_half.{declaration_key}"
+    return declared, "median", "fixture_default"
+
+
 def _target_observed(summary: dict[str, Any], metric: str, target: dict[str, Any]) -> float | None:
     summary_name = str(target.get("summary") or "").strip().lower()
     if metric == "auc":
@@ -479,15 +522,8 @@ def _target_observed(summary: dict[str, Any], metric: str, target: dict[str, Any
             return summary.get("tmax_h_median")
         return summary.get("tmax_h_mean")
     if metric == "t_half":
-        if summary_name == "median":
-            return summary.get("half_life_h_median")
-        if summary_name == "harmonic_mean":
-            return summary.get("half_life_h_harmonic")
-        if summary_name == "geometric_mean":
-            return summary.get("half_life_h_geomean")
-        if summary_name in {"mean", "arithmetic_mean"}:
-            return summary.get("half_life_h_mean")
-        return summary.get("half_life_h_median")
+        _, method, _ = _half_life_comparison(target)
+        return summary.get(HALF_LIFE_SUMMARIES[method])
     return None
 
 
@@ -544,6 +580,7 @@ def validate_simulation(
     tolerances: SimulationTolerances | None = None,
     spec_yml: Path | None = None,
     solver_manifest_path: Path | None = None,
+    half_life_comparison_statistic: str | None = None,
 ) -> ValidationResult:
     tolerances = tolerances or SimulationTolerances()
     rows = read_csv_rows(sim_csv)
@@ -599,14 +636,15 @@ def validate_simulation(
 
     target_map = targets.get("targets") or {}
     half_target = target_map.get("t_half") or {}
-    declared_summary = half_target.get("summary")
-    method = "geometric_mean" if declared_summary == "geometric_mean" else "median"
+    declared, method, source = _half_life_comparison(half_target, half_life_comparison_statistic)
     summary["half_life_comparison_statistic"] = method
-    summary["half_life_target_declared_summary"] = declared_summary
+    summary["half_life_comparison_statistic_source"] = source
+    summary["half_life_comparison_observed_h"] = summary[HALF_LIFE_SUMMARIES[method]]
+    summary["half_life_target_declared_summary"] = half_target.get("summary") or half_target.get("summary_stat")
     summary["half_life_at_declared_target_summary_h"] = (
-        _target_observed(summary, "t_half", half_target)
-        if declared_summary in {"mean", "arithmetic_mean", "geometric_mean", "harmonic_mean", "median"} else None
+        summary[HALF_LIFE_SUMMARIES[declared]] if declared in HALF_LIFE_SUMMARIES else None
     )
+    summary["half_life_source_comparison_statistic"] = "median"
     target_specs = [
         ("targets.auc", "auc", auc_unit),
         ("targets.cmax", "cmax", concentration_unit),
@@ -616,7 +654,7 @@ def validate_simulation(
     for label, metric, unit in target_specs:
         target = target_map.get(metric if metric != "t_half" else "t_half") or {}
         if target:
-            observed = _target_observed(summary, metric, {"summary": method} if metric == "t_half" else target)
+            observed = summary["half_life_comparison_observed_h"] if metric == "t_half" else _target_observed(summary, metric, target)
             target_unit = str(target.get("unit") or unit)
             if metric == "auc":
                 scale = auc_multiplier(target_unit) / auc_multiplier(auc_unit)
@@ -695,9 +733,11 @@ def validate_simulation_run(
     tolerances: SimulationTolerances | None = None,
     spec_yml: Path | None = None,
     solver_manifest_path: Path | None = None,
+    half_life_comparison_statistic: str | None = None,
 ) -> ValidationRunResult:
     result = validate_simulation(sim_csv, pk_yml, targets_yml, tolerances=tolerances, spec_yml=spec_yml,
-                                 solver_manifest_path=solver_manifest_path)
+                                 solver_manifest_path=solver_manifest_path,
+                                 half_life_comparison_statistic=half_life_comparison_statistic)
     return ValidationRunResult(attempts=[result])
 
 
@@ -750,9 +790,12 @@ def render_markdown(
         "10 × recorded solver atol (mg) × concentration multiplier / individual V (L) when available. "
         "The 20% extrapolation and adjusted R² thresholds flag fixture estimates for review. Flagged estimates are retained.",
         "",
-        f"The fixture half-life comparison to the stored target uses {result.summary['half_life_comparison_statistic']}. "
-        f"The target YAML declares `{result.summary['half_life_target_declared_summary'] or 'unspecified'}`; "
-        f"its matching descriptive statistic is {_fmt(result.summary['half_life_at_declared_target_summary_h'])} h.",
+        f"Half-life target comparison uses `{result.summary['half_life_comparison_statistic']}` "
+        f"({_fmt(result.summary['half_life_comparison_observed_h'])} h), selected by "
+        f"`{result.summary['half_life_comparison_statistic_source']}`. "
+        f"The target declares `{result.summary['half_life_target_declared_summary'] or 'unspecified'}`. "
+        f"The corresponding observed summary is {_fmt(result.summary['half_life_at_declared_target_summary_h'])} h. "
+        "Source-derived half-life checks use the median.",
         "",
         "## Comparisons",
         "",
@@ -795,6 +838,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pk", required=True, type=Path, help="drug pk.yml")
     parser.add_argument("--targets", required=True, type=Path, help="drug targets.yml")
     parser.add_argument("--spec", type=Path, help="simulation spec with optional assay LLOQ")
+    parser.add_argument("--half-life-comparison-statistic", choices=tuple(HALF_LIFE_SUMMARIES),
+                        help="override the observed population statistic for targets.t_half")
     parser.add_argument("--out-md", type=Path, default=None, help="optional markdown report path")
     parser.add_argument("--warn-rel", type=float, default=0.25, help="relative error threshold for warnings")
     parser.add_argument("--fail-rel", type=float, default=0.50, help="relative error threshold for failures")
@@ -805,6 +850,7 @@ def main(argv: list[str] | None = None) -> int:
         args.pk,
         args.targets,
         spec_yml=args.spec,
+        half_life_comparison_statistic=args.half_life_comparison_statistic,
         tolerances=SimulationTolerances(warn_rel=args.warn_rel, fail_rel=args.fail_rel),
     )
     result = run.final_result

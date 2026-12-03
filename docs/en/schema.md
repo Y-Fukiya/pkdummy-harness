@@ -74,7 +74,9 @@ New files should use `assay.lloq`. Older files can specify `lloq`, `model.assay.
 
 Sampling schedules use hours. If `TIME_UNIT` or `TIMEU` gives the units of `time` or `TIME`, the sampler converts to hours first (60 minutes equals 1 hour). `TIME_H` always denotes hours.
 
-Below-limit PC observations have a character result (e.g. `<50`), blank PCSTRESN, `PCSTAT=BLQ`, `PCBLFL=Y` and the threshold in PCLLOQ. ADPC AVAL, NCA CONC and PopPK DV are blank. BLQ observations have MDV=1, and PopPK carries CENS=1 and LIMIT=LLOQ. An M3 model must explicitly handle censoring and record inclusion. [Run the aciclovir assay example]({{ '/en/features/' | relative_url }}#blq).
+For a measured BLQ sample, PCORRES and PCSTRESC give the result in their respective units (both `<50` when the original and standard units are ng/mL), PCLLOQ records the limit, and PCSTRESN, PCSTAT and PCREASND are blank. PCBLFL=Y identifies the last measured pre-first-dose result per subject and analyte. A sample tied with the first dose requires explicit pre-dose timing. ADPC AVAL, NCA CONC and PopPK DV are blank. BLQ observations have MDV=1, and PopPK carries CENS=1 and LIMIT=LLOQ. An M3 model must explicitly handle censoring and record inclusion. [Run the aciclovir assay example]({{ '/en/features/' | relative_url }}#blq).
+
+Existing PC records can express `PCELTM` in hours, minutes or seconds. For example, `-PT15M` means 15 minutes before the reference time. A repeated-dose collection can identify its reference with `PCRFTDTC`. If the collection cannot be placed on the study clock, its analysis time and baseline flag stay blank.
 
 ### External subject table
 
@@ -103,6 +105,28 @@ An external CSV provides subject characteristics. Specify PK random effects in t
 An AUC target can be calculated or reported. The underlying formula is Dose/CL for systemic IV, F × Dose/CL for extravascular input with systemic CL, or Dose/(CL/F) with apparent clearance. `basis`, `source_value`, `role` and `independent_literature_target` record how the value was obtained. A reported AUC and CL/F may come from the same label, as for sufentanil. Check the source population before inferring independent external validation.
 
 The half-life record identifies its `role`, whether it was used to calibrate CL/V, and any `structural_mismatch.acknowledged`. Preserve the derivation, unit conversions, review rationale and simplifications in the notes. Passing a Dose/CL comparison shows integration consistency.
+
+<a id="poppk-cmt"></a>
+
+The half-life target can declare one of four population statistics in `targets.t_half.summary`, `arithmetic_mean`, `geometric_mean`, `harmonic_mean` or `median`. To compare a different statistic, set the sibling field `comparison_statistic`, for example to `median`. The command-line option `--half-life-comparison-statistic` takes precedence over both YAML fields. If no population statistic is specified, including when the source only gives a `range_midpoint_fixture` or `reported_approximate` value, the report records the use of the default median.
+
+## Compartment numbers in PopPK input
+
+By default, `POPPK_INPUT.csv` uses compartment 1 for dose records (`EVID=1`) and compartment 2 for blood concentration observations (`EVID=0`) on every route. Choose the numbers that the receiving model assigns to those compartments.
+
+| Route | Compartments in the receiving model | `--dose-cmt` | `--observation-cmt` |
+| --- | --- | ---: | ---: |
+| Oral | Depot 1, central 2 | 1 | 2 |
+| IV bolus or infusion | Depot 1, central 2 | 2 | 2 |
+| IV bolus or infusion | Central 1 only | 1 | 1 |
+
+The R runner records its own model's compartment numbers in `sim_full.csv`. The `workflow` and `make-analysis` commands generate PopPK input with the specified numbers. After a `simulate` or YAML `run`, you can use `make-analysis` on the drug's `sdtm_like/` directory and write the converted files to a separate output directory. To use the bundled IV CSVs with a central-only model, run this from the repository root.
+
+```sh
+python3 -m tools.pk_fixture_cli make-analysis \
+  --sdtm-like-dir examples/minimal_albuterol_iv/sdtm_like \
+  --dose-cmt 1 --observation-cmt 1 --out-dir outputs/albuterol_central1
+```
 
 ## Run manifest
 

@@ -49,7 +49,7 @@ python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out
 
 Open `outputs/first_pk/alprazolam/workflow/analysis_inputs/`. Both `ADPC.csv` and `NCA_INPUT.csv` have 24 rows (three subjects at eight sampling times). `POPPK_INPUT.csv` adds three dose rows for a total of 27. In `outputs/first_pk/summary.md`, Workflow and Validation are OK and Clinical is `not_assessed`. Choose a fresh output directory for each run.
 
-The half-life target is 12.5 h, the midpoint of the published 9–16 h range after a 1 mg oral dose. CL and V were specified separately from this target. The first command uses zero between-subject and residual variability by default, giving 10.01 h for each of the three subjects. The AUC check uses a target calculated from dose and clearance. Clinical performance has not been assessed. [Published PK summary](https://pubmed.ncbi.nlm.nih.gov/8513649/) · [Comparison sources]({{ '/en/dose-review/' | relative_url }})
+The half-life target is 12.5 h, the midpoint of the published 9–16 h range after a 1 mg oral dose. CL and V were specified separately from this target. This configuration uses `targets.t_half.summary: arithmetic_mean` to compare the arithmetic mean of the subjects’ half-lives with the target. The first command uses zero between-subject and residual variability, giving 10.01 h for each of the three subjects and for their mean. The AUC check uses a target calculated from dose and clearance. Clinical performance has not been assessed. [Published PK summary](https://pubmed.ncbi.nlm.nih.gov/8513649/) · [Comparison sources]({{ '/en/dose-review/' | relative_url }})
 
 ## Generate DM, EX and PC for 50 subjects
 {: #fifty-subjects}
@@ -58,7 +58,9 @@ The half-life target is 12.5 h, the midpoint of the published 9–16 h range aft
 python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
 ```
 
-In `outputs/demo_alprazolam_50/alprazolam/workflow/`, DM and EX have 50 rows each. PC, ADPC and NCA input have 400 rows each, and PopPK input has 450. This configuration includes between-subject and residual variability. The median half-life was 9.99 h and the largest extrapolated AUC fraction was 2.18%. The separate apixaban configuration illustrates a strict half-life check stopping the workflow. [50-subject specification and failure example]({{ '/en/demo-dm-ex-pc-50-spec/' | relative_url }})
+In `outputs/demo_alprazolam_50/alprazolam/workflow/`, DM and EX have 50 rows each. PC, ADPC and NCA input have 400 rows each, and PopPK input has 450. With between-subject and residual variability, the arithmetic mean half-life was **10.30 h** against the 12.5 h target (17.6% difference, OK). The median of those same 50 subjects was 9.99 h. The largest extrapolated AUC fraction was 2.18%. The separate apixaban configuration illustrates a strict half-life check stopping the workflow. [50-subject specification and failure example]({{ '/en/demo-dm-ex-pc-50-spec/' | relative_url }})
+
+The viewer runs its own 50-subject mrgsolve simulation and explicitly compares the median. For alprazolam, the median used there is 10.98 h. The engine, variability settings and comparison statistic differ from the Python demo above. [Viewer methods and results]({{ '/en/dose-review/' | relative_url }}#sample-validation)
 
 ## Explore warnings and failures in the five-drug demo
 {: #five-drugs}
@@ -110,7 +112,7 @@ Open `outputs/demo_set_config/summary.md` and find the row for your drug. In the
 | Workflow and Validation in `summary.md` | Whether processing completed for each drug and how the metrics recalculated from its concentrations compared with their targets. |
 | Clinical, Clinical use and Dose purpose in the same table | The clinical assessment status, intended use and purpose of the regimen. The doses are inputs to synthetic fixtures for testing software. Patient dose selection is outside their scope. |
 
-Under v0.12.0 the bundled five-drug demo exited with code 0 and an overall **WARN**. Albuterol and alprazolam had **OK** numerical validation, aciclovir had **WARN**, and abciximab and felodipine had **FAILED**. For the last two, the one-compartment model's terminal half-life differed from the source value. The run produced sampled concentrations and analysis CSVs for all five drugs.
+The bundled five-drug demo exited with code 0 and an overall **WARN**. Albuterol and alprazolam had **OK** numerical validation, aciclovir had **WARN**, and abciximab and felodipine had **FAILED**. For the last two, the one-compartment model's terminal half-life differed from the source value. The run produced sampled concentrations and analysis CSVs for all five drugs.
 
 For aciclovir 200 mg, the AUC check using systemic clearance and bioavailability (F × Dose / CL) passed. Comparison with the source half-life returned WARN. Where the spec uses apparent clearance (CL/F), the AUC target is Dose / (CL/F). These checks measure numerical consistency.
 

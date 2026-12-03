@@ -594,11 +594,14 @@
       "auc_unit": "ng*h/mL",
       "solver_atol_mg": 1e-12,
       "assay_lloq": null,
-      "harness_version": "0.12.0",
-      "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; comparison_half_life_default=median",
+      "harness_version": "0.12.1",
+      "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
       "half_life_comparison_statistic": "median",
+      "half_life_comparison_statistic_source": "runtime_override",
+      "half_life_comparison_observed_h": 5.485836718861723,
       "half_life_target_declared_summary": "arithmetic_mean",
       "half_life_at_declared_target_summary_h": 5.580357559460155,
+      "half_life_source_comparison_statistic": "median",
       "cl_implied_auc_formula": "F × Dose / CL (F=0.5)"
     },
     "comparisons": [
@@ -1777,11 +1780,14 @@
     "auc_unit": "ng*h/mL",
     "solver_atol_mg": 1e-12,
     "assay_lloq": null,
-    "harness_version": "0.12.0",
-    "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; comparison_half_life_default=median",
+    "harness_version": "0.12.1",
+    "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
     "half_life_comparison_statistic": "median",
+    "half_life_comparison_statistic_source": "runtime_override",
+    "half_life_comparison_observed_h": 5.485835430493616,
     "half_life_target_declared_summary": "arithmetic_mean",
     "half_life_at_declared_target_summary_h": 5.580379325449961,
+    "half_life_source_comparison_statistic": "median",
     "cl_implied_auc_formula": "F × Dose / CL (F=0.5)"
   },
   "historical_python_status": "OK"

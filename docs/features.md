@@ -51,6 +51,6 @@ Yuらがヒト血漿0.5 mLを用いて報告した逆相HPLC法のLLOQは0.05 µ
 
 | 出力 | 確認できること |
 | --- | --- |
-| `raw/clinical_samples.csv` と `sdtm_like/PC.csv` | 前者には連続値のDVが残ります。PCではBLQを `PCORRES=<50`、`PCBLFL=Y`、`PCLLOQ=50` と記録し、数値結果は空欄にします。ちょうど50なら定量可能です。 |
+| `raw/clinical_samples.csv` と `sdtm_like/PC.csv` | 前者には連続値のDVが残ります。PCでは11件のBLQで `PCORRES` と `PCSTRESC` がともに `<50`、`PCLLOQ=50`、`PCSTRESN` は空欄です。21件とも測定済みで `PCSTAT` と `PCREASND` は空欄です。`PCBLFL=Y` は初回投与前の3件に付きます。ちょうど50なら定量可能です。 |
 | `analysis_inputs/ADPC.csv` と `NCA_INPUT.csv` | 全採血行を残し、BLQでは濃度を空欄、`BLQ=1`、`MDV=1` とします。この例のNCAでは11件を除外し、0やLLOQ/2による補完は行いません。 |
 | `analysis_inputs/POPPK_INPUT.csv` | 投与行を加えた24行です。BLQの観測行は `EVID=0`、`CENS=1`、`LIMIT=50`、`MDV=1`、DV空欄です。除外用の入力と打ち切り情報を提供します。M3による尤度推定を行うにはモデル側の実装が必要です。 |

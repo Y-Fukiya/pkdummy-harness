@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
 from tools.validate_simulation import (
     SubjectMetrics,
+    _half_life_comparison,
     _harmonic_mean,
     _target_observed,
     summarize_metrics,
@@ -60,5 +63,30 @@ def test_harmonic_mean_no_longer_falls_through_to_arithmetic() -> None:
 
 def test_unspecified_or_approximate_half_life_uses_median_for_a_skewed_population():
     summary = summarize_metrics(_metrics([1.0, 2.0, 100.0]))
-    for setting in ({}, {"summary": "reported_approximate"}):
+    for setting in ({}, {"summary": "reported_approximate"}, {"summary": "range_midpoint_fixture"}):
         assert _target_observed(summary, "t_half", setting) == 2.0
+
+
+
+@pytest.mark.parametrize("stat", ["arithmetic_mean", "geometric_mean", "harmonic_mean", "median"])
+def test_half_life_selection_uses_declared_target_statistic(stat):
+    assert _half_life_comparison({"summary": stat}) == (stat, stat, "targets.t_half.summary")
+    assert _half_life_comparison({"summary_stat": stat}) == (stat, stat, "targets.t_half.summary_stat")
+
+
+def test_compatible_aliases_are_accepted():
+    assert _half_life_comparison({"summary": "mean", "summary_stat": "ARITHMETIC_MEAN"}) == (
+        "arithmetic_mean", "arithmetic_mean", "targets.t_half.summary"
+    )
+
+
+@pytest.mark.parametrize(("target", "override", "error"), [
+    ({"summary": "mode"}, None, "targets.t_half.summary"),
+    ({"summary": "mode"}, "median", "targets.t_half.summary"),
+    ({"comparison_statistic": "reported_approximate"}, "median", "targets.t_half.comparison_statistic"),
+    ({"summary": "arithmetic_mean", "summary_stat": "median"}, None, "Conflicting"),
+    ({}, "max", "half_life_comparison_statistic"),
+])
+def test_half_life_selection_rejects_unknown_or_conflicting_input(target, override, error):
+    with pytest.raises(ValueError, match=error):
+        _half_life_comparison(target, override)

@@ -83,6 +83,9 @@ def test_run_repeated_oral_demo_creates_expected_workflow_shapes(tmp_path: Path)
     assert [float(row["EXTIME_H"]) for row in ex[:3]] == [0.0, 12.0, 24.0]
 
     pc = read_csv(root / "sdtm_like" / "PC.csv")
+    baseline = [row for row in pc if row["PCBLFL"] == "Y"]
+    assert len(baseline) == 2
+    assert all(row["PCELTM"] == "PT0H" and row["TROUGHFL"] == "Y" for row in baseline)
     for usubjid in {row["USUBJID"] for row in pc}:
         assert [row["PCSEQ"] for row in pc if row["USUBJID"] == usubjid] == [str(i) for i in range(1, 16)]
 

@@ -77,6 +77,17 @@ Rscript tools/mrgsolve_runner.R \
 
 The runner reads the infusion duration from `spec_pk1_iv.yml` and writes `RATE = DOSE_MG / infusion_h` on dose rows. The albuterol example uses the study's 400 µg loading infusion over 5 minutes, giving `AMT = 0.4` mg and `RATE = 4.8` mg/h. [Drug-specific loading doses, infusion times and sources]({{ '/en/dose-sources/' | relative_url }})
 
+This IV model has a single central compartment numbered 1. To use the same model downstream, set both the dose and observation compartments to 1 when generating `POPPK_INPUT.csv`.
+
+```bash
+python3 -m tools.pk_fixture_cli workflow \
+  --sim-full outputs/mrgsolve_demo/albuterol_sim_full.csv --drug albuterol \
+  --times 0,0.5,1,2,4,8,12,24 --dose-cmt 1 --observation-cmt 1 \
+  --out-dir outputs/mrgsolve_demo/albuterol_central1 --allow-validation-failed
+```
+
+For the same IV dose in a model with depot 1 and central 2, set both numbers to 2. The oral apixaban example above doses the depot, so its dose and observation use the defaults of 1 and 2. [Compartment mappings by route]({{ '/en/schema/' | relative_url }}#poppk-cmt)
+
 ## Repeated dosing
 
 ```bash
