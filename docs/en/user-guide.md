@@ -20,7 +20,7 @@ For examples of the output, inspect the versioned minimal fixtures for [aciclovi
 
 ```mermaid
 flowchart LR
-    A["Literature, DailyMed and PubMed"] --> B["drugs/<slug>/pk.yml"]
+    A["Literature, DailyMed and PubMed"] --> B["drugs/#lt;slug#gt;/pk.yml"]
     B --> C[spec_pk1_oral.yml / spec_pk1_iv.yml]
     B --> D[targets.yml]
     C --> E[Simulation runner]
@@ -673,7 +673,7 @@ Source collection and parameter updates are a separate workflow. See the [source
 flowchart LR
     A[Literature / Label sources] --> B[harvest_and_generate.py]
     B --> C{PK update candidate}
-    C -->|source/raw/unit/formula review| D[drugs/<slug>/pk.yml]
+    C -->|source/raw/unit/formula review| D["drugs/#lt;slug#gt;/pk.yml"]
     D --> E[spec_pk1_*.yml / targets.yml]
     E --> F[Simulation runner]
     F --> G[raw/sim_full.csv]

@@ -15,33 +15,37 @@ docs/assets/pk-fixture-end-to-end-workflow.drawio
 
 このハーネスは、`sim_full.csv` を起点にして、下流ワークフロー検証用の synthetic fixture を作ります。
 
+### 1. 設定から採血時点の濃度まで
+
+設定ファイルで実行経路を選びます。濃度曲線の検証が終わると、採血予定に沿って濃度を取り出します。
+
 ```mermaid
-flowchart LR
-    A["harness.yml / CLI args"] --> B["run_harness.py"]
-    C["drugs/<slug>/ pk.yml / targets.yml / spec"] --> D["external runner or analytical demo"]
-    B --> E["run_demo_set.py"]
-    D --> F["raw/sim_full.csv"]
+flowchart TD
+    accTitle: 設定から濃度の検証・採血まで
+    A["実行設定（YAML）"] --> B["run_harness.py"]
+    B --> C["解析式デモで濃度を生成"]
+    D["mrgsolve などで生成した濃度"] --> E["sim_full.csv"]
+    C --> E
+    B --> F["run_workflow.py"]
     E --> F
-    B --> G["run_workflow.py"]
-    F --> G
-    G --> H["validate_simulation.py"]
-    H --> I["simulation_validation.md"]
-    H --> J["sample_clinical_timepoints.py<br/>exact / nearest / linear / log-linear<br/>optional predose MDV=1"]
-    J --> K["clinical_samples.csv"]
-    J --> L["make_sdtm_like_domains.py<br/>generate domains or fill existing skeletons<br/>optional BLQ PC flags"]
-    L --> M["DM / VS / LB / EX / PC<br/>SDTM-like, not submission-ready"]
-    M --> N["make_analysis_inputs.py<br/>CMT/RATE + BLQ/CENS/LIMIT"]
-    N --> O["ADPC / NCA_INPUT / POPPK_INPUT"]
-    O --> A1["make_downstream_adapters.py"]
-    A1 --> A2["NCA / PopPK adapter CSVs<br/>NONMEM / nlmixr2 / Phoenix-facing"]
-    O --> T["run_downstream_smoke.py"]
-    T --> U["NCA_SUMMARY / PopPK parser templates"]
-    O --> P["report_pk_fixture.R"]
-    P --> Q["Markdown / summary CSV / ggplot PNG"]
-    Q --> R["render_pk_fixture_quarto.R"]
-    R --> S["Quarto DOCX"]
-    I --> V["render_manifest_viewer.py"]
-    V --> W["static HTML manifest viewer"]
+    F --> G["濃度の検証"]
+    G --> H["検証レポート"]
+    G -->|後処理へ進む場合| I["採血時点の濃度を抽出"]
+    I --> J["clinical_samples.csv"]
+```
+
+### 2. 採血データから解析入力・レポートまで
+
+```mermaid
+flowchart TD
+    accTitle: 採血データから解析入力・レポートまで
+    A["clinical_samples.csv"] --> B["SDTM-like DM / VS / LB / EX / PC"]
+    B --> C["ADPC / NCA_INPUT / POPPK_INPUT"]
+    C --> D["下流ツール向けのCSV"]
+    C --> E["NCA・PopPKの読み込み試験"]
+    C --> F["Rで要約統計と濃度図を作成"]
+    F --> G["任意のQuarto Wordレポート"]
+    H["実行時のMANIFEST.yml"] --> I["静的HTMLで実行記録を確認"]
 ```
 
 ## 重要な境界

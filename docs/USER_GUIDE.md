@@ -12,7 +12,7 @@
 
 ```mermaid
 flowchart LR
-    A[文献 / DailyMed / PubMed] --> B[drugs/<slug>/pk.yml]
+    A[文献 / DailyMed / PubMed] --> B["drugs/#lt;slug#gt;/pk.yml"]
     B --> C[spec_pk1_oral.yml / spec_pk1_iv.yml]
     B --> D[targets.yml]
     C --> E[Simulation runner]
@@ -665,7 +665,7 @@ python3 tools/make_sdtm_like_domains.py \
 flowchart LR
     A[Literature / Label sources] --> B[harvest_and_generate.py]
     B --> C{PK update candidate}
-    C -->|source/raw/unit/formula review| D[drugs/<slug>/pk.yml]
+    C -->|source/raw/unit/formula review| D["drugs/#lt;slug#gt;/pk.yml"]
     D --> E[spec_pk1_*.yml / targets.yml]
     E --> F[Simulation runner]
     F --> G[raw/sim_full.csv]
