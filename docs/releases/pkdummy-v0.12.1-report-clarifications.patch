@@ -1,0 +1,91 @@
+From f292bc60d4e1715db5db3563a3528acbc08fef90 Mon Sep 17 00:00:00 2001
+From: Y-Fukiya <yoshihiro.fukiya@gmail.com>
+Date: Thu, 3 Dec 2026 22:20:49 +0900
+Subject: [PATCH] Clarify half-life report statistics and baseline sample
+ counts
+
+---
+ docs/releases/v0.12.1.ja.md       | 2 +-
+ shiny/samples/data/manifest.json  | 4 ++--
+ tests/test_validate_simulation.py | 5 +++++
+ tools/validate_simulation.py      | 6 +++++-
+ 4 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/docs/releases/v0.12.1.ja.md b/docs/releases/v0.12.1.ja.md
+index 7de5ee2..a578dc0 100644
+--- a/docs/releases/v0.12.1.ja.md
++++ b/docs/releases/v0.12.1.ja.md
+@@ -12,7 +12,7 @@ permalink: /releases/v0.12.1/
+ 
+ ## BLQと投与前ベースライン
+ 
+-アシクロビル実習の21採血のうち11件は定量下限未満です。測定済みの11件は `PCORRES` と `PCSTRESC` がともに `<50`、`PCLLOQ` は50 ng/mL、`PCSTRESN`・`PCSTAT`・`PCREASND` は空欄です。`PCBLFL=Y` は各被験者の投与前ベースライン3件に付きます。投与後のBLQ 8件では空欄です。SDTMIG v3.4のPCドメインにも、数値の定量限界を不等号付きで両方の文字結果に記録する例があります。[BLQ実習]({{ '/features/' | relative_url }}#blq) · [CDISC SDTMIG v3.4](https://www.cdisc.org/standards/foundational/sdtmig/sdtmig-v3-4)
++アシクロビル実習の21採血のうち11件は定量下限未満です。測定済みの11件は `PCORRES` と `PCSTRESC` がともに `<50`、`PCLLOQ` は50 ng/mL、`PCSTRESN`・`PCSTAT`・`PCREASND` は空欄です。`PCBLFL=Y` は各被験者の初回投与前の採血1件に付きます（3例で計3件）。投与後のBLQ 8件では空欄です。SDTMIG v3.4のPCドメインにも、数値の定量限界を不等号付きで両方の文字結果に記録する例があります。[BLQ実習]({{ '/features/' | relative_url }}#blq) · [CDISC SDTMIG v3.4](https://www.cdisc.org/standards/foundational/sdtmig/sdtmig-v3-4)
+ 
+ ## 半減期の比較に使う統計量
+ 
+diff --git a/shiny/samples/data/manifest.json b/shiny/samples/data/manifest.json
+index 5315456..b1575d4 100644
+--- a/shiny/samples/data/manifest.json
++++ b/shiny/samples/data/manifest.json
+@@ -6,7 +6,7 @@
+   "method_file_sha256_lf": {
+     "tools/build_shinylive_samples.py": "5467950d38cc114a3b922aacfd567628acd3a4fe732ef54b3b2a970f03dbe280",
+     "tools/mrgsolve_runner.R": "9815fd279f0710f6b1e694fedb52e18e032cc7e7a2e3e73d1b441a6a054e12ee",
+-    "tools/validate_simulation.py": "582b7690972dad0a629f01ee389d3af1cf71f05a0f02804121fc5971b00b6666",
++    "tools/validate_simulation.py": "bc6b9ee010f38fcaf0742b4fdd1f0a9e7fd43a5df73428c7d84f3e4e9207e956",
+     "tools/pharmacology_review.py": "6df9971c98f3dcddf4fb012988ec462c90147e0fbe0a915ff840a04e92edce97",
+     "tools/assay.py": "957350879255fd3d917b4adbb11a267c93e2d810c33bba606111a5d1f79428f9",
+     "tools/nca_units.py": "5383cbe952c3d6855f7129b0585a9276f0754ad3f99e3f9486c5ff9966917df5",
+@@ -14,7 +14,7 @@
+     "tools/__init__.py": "6a3e75b3b5230df75d4bfc6525dd32139f717479538fa996775b026e1ad82120"
+   },
+   "historical_audit": "DOSE_EVENT_AUDIT_20261202.csv",
+-  "created_at": "2026-12-03T12:33:16.416865+00:00",
++  "created_at": "2026-12-03T13:18:10.078907+00:00",
+   "engine": "mrgsolve",
+   "drug_count": 37,
+   "subjects_per_drug": 50,
+diff --git a/tests/test_validate_simulation.py b/tests/test_validate_simulation.py
+index a00eaef..f370a82 100644
+--- a/tests/test_validate_simulation.py
++++ b/tests/test_validate_simulation.py
+@@ -439,6 +439,11 @@ def test_fixture_half_life_comparison_and_declared_summary_are_separate(tmp_path
+     values = {c.label: c.observed for c in declared.comparisons}
+     assert values["targets.t_half"] == pytest.approx(2)
+     assert values["pk_parsed.half_life_h"] == pytest.approx(1)
++    report_text = render_markdown(declared, sim, pk, targets)
++    summary_table = report_text.split("## Comparisons")[0]
++    assert "| Terminal half-life arithmetic mean | 2 h |" in summary_table
++    assert "| Terminal half-life median | 1 h |" in summary_table
++    assert "a typical simulated subject" in report_text
+ 
+     write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": "arithmetic_mean", "comparison_statistic": "harmonic_mean"}}})
+     configured = validate_simulation(sim, pk, targets)
+diff --git a/tools/validate_simulation.py b/tools/validate_simulation.py
+index 5feec75..7347a6e 100644
+--- a/tools/validate_simulation.py
++++ b/tools/validate_simulation.py
+@@ -778,6 +778,7 @@ def render_markdown(
+         f"| AUC0-inf arithmetic mean | {_fmt(result.summary.get('auc0_inf_mean'))} {auc_unit} |",
+         f"| Cmax geometric mean | {_fmt(result.summary.get('cmax_geomean'))} {concentration_unit} |",
+         f"| Tmax mean | {_fmt(result.summary.get('tmax_h_mean'))} h |",
++        f"| Terminal half-life arithmetic mean | {_fmt(result.summary.get('half_life_h_mean'))} h |",
+         f"| Terminal half-life median | {_fmt(result.summary.get('half_life_h_median'))} h |",
+         f"| Subjects with estimable terminal slope | {result.summary['n_lambda_z_estimable']} / {result.summary['n_subjects']} |",
+         f"| Subjects with adjusted R² < {ADJUSTED_R2_REVIEW_THRESHOLD:.2f} | {result.summary['n_lambda_z_low_fit']} / {result.summary['n_lambda_z_estimable']} estimable |",
+@@ -795,7 +796,10 @@ def render_markdown(
+         f"`{result.summary['half_life_comparison_statistic_source']}`. "
+         f"The target declares `{result.summary['half_life_target_declared_summary'] or 'unspecified'}`. "
+         f"The corresponding observed summary is {_fmt(result.summary['half_life_at_declared_target_summary_h'])} h. "
+-        "Source-derived half-life checks use the median.",
++        "The `targets.t_half` row checks the selected population statistic. "
++        "The `pk_parsed.half_life_h` and CL/V-derived half-life rows use the median to describe a typical "
++        "simulated subject with less influence from extreme individual estimates. When the reference values "
++        "coincide, the two checks can still give different relative errors and statuses.",
+         "",
+         "## Comparisons",
+         "",
+-- 
+2.54.0 (Apple Git-157)
+

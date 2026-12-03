@@ -778,6 +778,7 @@ def render_markdown(
         f"| AUC0-inf arithmetic mean | {_fmt(result.summary.get('auc0_inf_mean'))} {auc_unit} |",
         f"| Cmax geometric mean | {_fmt(result.summary.get('cmax_geomean'))} {concentration_unit} |",
         f"| Tmax mean | {_fmt(result.summary.get('tmax_h_mean'))} h |",
+        f"| Terminal half-life arithmetic mean | {_fmt(result.summary.get('half_life_h_mean'))} h |",
         f"| Terminal half-life median | {_fmt(result.summary.get('half_life_h_median'))} h |",
         f"| Subjects with estimable terminal slope | {result.summary['n_lambda_z_estimable']} / {result.summary['n_subjects']} |",
         f"| Subjects with adjusted R² < {ADJUSTED_R2_REVIEW_THRESHOLD:.2f} | {result.summary['n_lambda_z_low_fit']} / {result.summary['n_lambda_z_estimable']} estimable |",
@@ -795,7 +796,10 @@ def render_markdown(
         f"`{result.summary['half_life_comparison_statistic_source']}`. "
         f"The target declares `{result.summary['half_life_target_declared_summary'] or 'unspecified'}`. "
         f"The corresponding observed summary is {_fmt(result.summary['half_life_at_declared_target_summary_h'])} h. "
-        "Source-derived half-life checks use the median.",
+        "The `targets.t_half` row checks the selected population statistic. "
+        "The `pk_parsed.half_life_h` and CL/V-derived half-life rows use the median to describe a typical "
+        "simulated subject with less influence from extreme individual estimates. When the reference values "
+        "coincide, the two checks can still give different relative errors and statuses.",
         "",
         "## Comparisons",
         "",
