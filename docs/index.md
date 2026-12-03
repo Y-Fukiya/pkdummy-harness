@@ -34,6 +34,7 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
 <section class="frame resources">
   <h2>仕組みと資料</h2>
   <div class="link-list">
+    <a href="{{ '/PROCESS_FLOW.html' | relative_url }}">ワークフローを図で見る <span aria-hidden="true">→</span></a>
     <a href="{{ '/features/' | relative_url }}">機能を比較して使い方を選ぶ <span aria-hidden="true">→</span></a>
     <a href="{{ '/dose-sources/' | relative_url }}">37薬剤の投与量・経路・原典を確認する <span aria-hidden="true">→</span></a>
     <a href="{{ '/dose-review/' | relative_url }}">投与量の変更点と検証結果 <span aria-hidden="true">→</span></a>
