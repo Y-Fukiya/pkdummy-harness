@@ -139,7 +139,7 @@ The field `clinical_dose_verified` records whether the model has been validated 
 
 The `revision_spec_sha256` field gives the hash of the complete `spec_pk1_*.yml` file used for each drug in the December 2 run. Subsequent edits to the source descriptions, quotations, verification dates or classification of infusion-duration evidence changed the file hashes for 12 drugs. The edit to the mexiletine `targets.yml` changed its notes only. [December 2 specifications for verifying the hashes](https://github.com/Y-Fukiya/pkdummy-harness/tree/a35869e773412ba0771b0a53a58cebf69facd1c2/drugs)
 
-For all 37 drugs, the dose, route, infusion duration and rate, body weight, population settings and concentration-model parameters match those used on December 2. Only the source documentation changed. This review therefore used the December 2 results without rerunning R/mrgsolve.
+For all 37 drugs, the dose, route, infusion duration and rate, body weight, population settings and concentration-model parameters match those used on December 2. The dose-event audit retains the December 2 results. The mrgsolve column in the [37-drug comparison](#sample-validation) comes from a separate December 3 run of 50 subjects per drug.
 
 The SHA-256 of the event audit is `1bfd86fdebd5919894505e01370318fabd1c886c03195bf910154c3e0b0d7acf`. In a checkout with Git history, run `python3 tools/check_dose_review.py` to verify the earlier and revised doses, counts and archived specifications.
 
