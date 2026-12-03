@@ -4,3 +4,5 @@ docs/parameters/DOSE_EVENT_AUDIT_20261202.csv text eol=lf
 docs/SOURCE_REFERENCED_DOSES.md text eol=lf
 drugs/*/*.yml text eol=lf
 shiny/samples/data/** -text
+# Preserve downloadable git patches byte for byte.
+docs/releases/*.patch binary

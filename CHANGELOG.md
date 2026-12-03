@@ -7,6 +7,13 @@ harness is a fixture generator whose value is reproducibility and auditability,
 changes to the validation recalculation method (the trust anchor) and to the
 drug library's derived semantics are called out explicitly.
 
+## [0.12.2] - 2026-12-03
+
+- Newly generated Markdown validation reports show the arithmetic mean and median terminal half-life side by side. The report explains which statistic is compared with the configured target and why the source-derived checks use the median. PK calculations and comparison thresholds are unchanged.
+- The Japanese v0.12.1 release note clarifies the aciclovir example: one pre-treatment baseline per subject, three in total.
+
+[English release notes](docs/en/release-0.12.2.md) · [日本語のリリースノート](docs/releases/v0.12.2.ja.md)
+
 ## [0.12.1] - 2026-12-03
 
 - SDTM-like PC records a measured BLQ result in `PCORRES` and `PCSTRESC`, leaves the numeric result and completion-status fields empty, and uses `PCBLFL` for the pre-treatment baseline. Downstream BLQ processing preserves quantifiable baseline results.
