@@ -13,9 +13,7 @@ stronger and exact anchor than a second numerical NCA.
 
 Findings this test pins (measured on the dt=0.5 h example grids):
 
-  * terminal t1/2 recalc matches the analytic ke essentially exactly -> the
-    last-3-point slope is fine ON DENSE fixture data, even though it is not a
-    formal best-fit lambda_z.
+  * The post-peak terminal fit recovers the analytic half-life on these dense profiles.
 
   * AUC0-inf recalc on the full dense profile is accurate (<~1.2%), and its bias
     is NOT a structural overestimate: the absorption/infusion rise (concave ->

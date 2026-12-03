@@ -13,7 +13,7 @@ Choose an entry point for browsing a drug, running a simulation locally or passi
 ## Running the harness
 
 - [Run the CLI, AI and R examples]({{ '/en/guide/' | relative_url }}) · [Quickstart]({{ '/en/quickstart/' | relative_url }}) · [User manual]({{ '/en/user-guide/' | relative_url }})
-- [How the CLI, AI instructions and separate Skills fit together]({{ '/en/architecture/' | relative_url }})
+- [How to run the harness from the CLI, with AI or in R]({{ '/en/architecture/' | relative_url }})
 - [Trace the workflow from inputs to outputs]({{ '/en/process-flow/' | relative_url }}) · [Workflow diagram (draw.io)]({{ '/assets/pkdummy-workflow.drawio' | relative_url }}) · [PNG]({{ '/assets/pkdummy-workflow.png' | relative_url }})
 - [50-subject single-dose DM/EX/PC example]({{ '/en/demo-dm-ex-pc-50-spec/' | relative_url }}) · [50-subject repeated-dose, trough and steady-state NCA example]({{ '/en/demo-repeated-oral-trough-ss-50-spec/' | relative_url }})
 - [Windows PowerShell instructions]({{ '/en/windows-powershell/' | relative_url }})
@@ -33,6 +33,7 @@ Choose an entry point for browsing a drug, running a simulation locally or passi
 - [Downstream integration checks]({{ '/en/downstream-e2e/' | relative_url }}) · [External tool validation]({{ '/en/external-tool-validation-guide/' | relative_url }}) · [Site-specific adapters]({{ '/en/site-adapter-guide/' | relative_url }})
 - [CDISC API supplement]({{ '/en/cdisc-api-supplement/' | relative_url }}) · [Launcher input and output contract]({{ '/en/launcher-contract/' | relative_url }})
 - [Instructions for Codex and other contributors]({{ '/en/codex-harness/' | relative_url }})
+- [v0.12.0 (3 December 2026)]({{ '/en/releases/v0.12.0/' | relative_url }}) · [v0.11.0 changelog (24 June)](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/CHANGELOG.md#0110---2026-06-24)
 - [Release notes template]({{ '/RELEASE_NOTES_TEMPLATE.html' | relative_url }}) · [v0.10.2]({{ '/releases/v0.10.2.html' | relative_url }}) · [v0.10.3]({{ '/releases/v0.10.3.html' | relative_url }}) · [v0.10.4]({{ '/releases/v0.10.4.html' | relative_url }})
 
 <details><summary>Browse all English technical documents by title</summary>

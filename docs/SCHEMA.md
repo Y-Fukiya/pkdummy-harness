@@ -71,7 +71,7 @@ CLI report の `resolved_entries` は `drug.field -> source_id`、`resolved_sour
 
 ## `drugs/<slug>/spec_pk1_oral.yml` / `spec_pk1_iv.yml`
 
-公開本体の `tools/mrgsolve_runner.R` が使う実行spec。別配布の `mrg-dummy` v4.4 は専用のspecを使います。版番号・投与群・残差の違いは[配布物の対応表](HARNESS_ARCHITECTURE.md)を参照してください。
+公開本体の `tools/mrgsolve_runner.R` が使う実行spec。別配布の `mrg-dummy` v4.4 は専用のspecを使います。このリポジトリの実行方法は[CLI・AI・Rの入口](HARNESS_ARCHITECTURE.md)を参照してください。
 
 - `population`: 体重分布など
   - `subject_source`（任意）: `subjects.csv` のような外部被験者テーブルを使うための参照情報
@@ -82,12 +82,12 @@ CLI report の `resolved_entries` は `drug.field -> source_id`、`resolved_sour
 - `sampling`: 観測スケジュール
 - `model.theta`: 主に `CL`/`V`/（oral は `KA`/`F1`/`ALAG1`）
 - `model.notes`: demo generatorで独立に採用するパラメータ対や、1-compartment attainability警告の扱いを記録します
-- `assay.lloq`（任意）: BLQ/M3-ready fixture用のLower Limit of Quantification。`value` と `unit` を持てます。top-level `lloq` も後方互換の簡略指定として読めます。誤配置しやすい `model.assay.lloq` / `model.lloq` も互換フォールバックとして読みますが、新規specでは `assay.lloq` を推奨します
+- `assay.lloq`（任意）: 測定法に固有の定量下限。`value` と `unit` を持てます。top-level `lloq` も後方互換の簡略指定として読めます。誤配置しやすい `model.assay.lloq` / `model.lloq` も互換フォールバックとして読みますが、新規specでは `assay.lloq` を推奨します
 
 ```yaml
 assay:
   lloq:
-    value: 10
+    value: 50  # aciclovir, Yu et al., PMID 18540483
     unit: ng/mL
 ```
 
@@ -95,11 +95,11 @@ assay:
 
 demo generatorの対応経路は `oral`, `po`, `sublingual`, `sl`, `sc`, `subcutaneous`, `im`, `intramuscular`, `iv`, `iv_bolus`, `iv_infusion`, `intravenous` です。SC/IMは一次吸収式の軽量fixtureとして扱います。その他の未対応経路は吸収相の黙示的bolus化を避けるためエラーにします。
 
-`sample_clinical_timepoints.py` の `method` は `linear`, `log-linear`, `exact`, `nearest` を受け付けます。`log-linear` は陽性濃度列のみlog-linear補間し、濃度以外の数値列は線形補間します。`sampling.predose_mdv1: true` またはCLI `--predose-mdv1` を使うと、名目0時間の観測をPopPK側で `MDV=1` として扱えます。
+`sample_clinical_timepoints.py` の `method` は `linear`, `log-linear`, `exact`, `nearest` を受け付けます。`log-linear` は陽性濃度列のみlog-linear補間し、濃度以外の数値列は線形補間します。`sampling.predose_mdv1: true` またはCLI `--predose-mdv1` を使うと、時刻0の投与前観測をPopPK側で `MDV=1` として扱えます。新規の静注ボーラス出力は `DOSE_PHASE=PREDOSE` の時刻0観測と `IPRED_0PLUS`（直後の個体予測）を区別します。正時刻の補間は0+の予測値を境界に使います。時刻0に前後の標識がない外部CSVは通常 `0 h` と表示します。
 
-BLQ行は `PCSTAT=BLQ`, `PCBLFL=Y`, `PCLLOQ` としてSDTM-like PCへ出力され、analysis inputでは `BLQ=1`, `CENS=1`, `LIMIT=LLOQ` としてPopPK fixtureへ伝搬します。これは外部NONMEM/nlmixr2 control streamでM3 likelihoodへ接続するための列契約です。`PCSTAT=BLQ` と `PCBLFL` は提出用標準SDTMへの完全準拠ではなく、workflow fixture向けの簡略表現です。Pinnacle 21等のconformance checkへ直接かける場合は、施設仕様に合わせて `PCORRES="<LLOQ"`、`PCSTRESN` blank、SUPPPC/ADaM側BLQフラグなどへ変換してください。
+採血予定の時刻は時間単位です。入力CSVで `time`／`TIME` の単位を `TIME_UNIT` または `TIMEU` に指定した場合、採血前に時間へ換算します（例：60分は1時間）。`TIME_H` は常に時間単位です。
 
-PopPK fixtureのBLQ観測は既定で `DV=0`, `MDV=1`, `CENS=1`, `LIMIT=LLOQ` として出力します。M3 likelihoodのcontrol streamによっては `DV=LLOQ` など別規約を期待するため、実解析側adapterで調整してください。
+BLQ行には `PCORRES="<数値下限"`（例：`<50`）、`PCSTRESN` 空欄、`PCSTAT=BLQ`、`PCBLFL=Y`、`PCLLOQ` を設定します。PCSTATとPCBLFLはこのSDTM-like出力の簡略フラグです。ADPCのAVAL、NCAのCONC、PopPKのDVは空欄で、BLQ観測には `MDV=1`、PopPKには `CENS=1`、`LIMIT=LLOQ` が付きます。M3推定には受け取り側モデルで打ち切り観測の採否・応答値・尤度を指定してください。[出典付きのアシクロビル実習]({{ '/features/' | relative_url }}#blq)
 
 ### `population.subject_source`（任意）
 

@@ -14,9 +14,9 @@ import subprocess
 import sys
 import tempfile
 from collections import defaultdict
-from decimal import Decimal
 from dataclasses import asdict
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
@@ -25,11 +25,30 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_TIMES = (0, 0.5, 1, 2, 4, 8, 12, 24, 48, 72)
 PROFILE_FIELDS = ("TIME_H", "N", "IPRED_MEDIAN", "IPRED_P05", "IPRED_P95")
-SAMPLE_FIELDS = ("ID", "TIME_H", "IPRED", "DV", "CONC_UNIT", "DOSE_MG", "ROUTE", "WT", "AGE", "SEX")
+SAMPLE_FIELDS = ("ID", "TIME_H", "DOSE_PHASE", "IPRED", "DV", "CONC_UNIT", "DOSE_MG", "ROUTE", "WT", "AGE", "SEX", "V_I", "IPRED_0PLUS")
+AUDIT_FILE = "DOSE_EVENT_AUDIT_20261202.csv"
+METHOD_FILES = ("tools/build_shinylive_samples.py", "tools/mrgsolve_runner.R", "tools/validate_simulation.py",
+                "tools/pharmacology_review.py", "tools/assay.py", "tools/nca_units.py", "tools/dose_regimen.py",
+                "tools/__init__.py")
+
+
+def method_hashes(root: Path) -> dict[str, str]:
+    # Source code may be checked out with CRLF on Windows. Hash LF text here,
+    # while archived simulation inputs and result files retain their byte hashes.
+    return {name: hashlib.sha256((root / name).read_text(encoding="utf-8").encode()).hexdigest()
+            for name in METHOD_FILES}
+
+
+def read_audit(path: Path) -> dict[str, str]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    audit = {row["drug"]: row["python_pk_validation_status"] for row in rows}
+    if len(audit) != len(rows) or not set(audit.values()) <= {"OK", "WARN", "FAILED"}:
+        raise ValueError("Invalid historical Python audit")
+    return audit
 
 
 def sampling_override(spec: dict) -> list[str]:
@@ -58,7 +77,7 @@ def write_json(path: Path, value: object) -> None:
 
 def write_csv(path: Path, rows: list[dict], fields: tuple[str, ...]) -> None:
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -82,7 +101,15 @@ def summarize_csv(path: Path, max_times: int = 201) -> tuple[list[dict], list[di
             value = float(row["IPRED"])
             if not math.isfinite(time) or not math.isfinite(value):
                 raise ValueError(f"Non-finite observation in {path}")
-            by_time[time].append(value)
+            if value < 0:
+                raise ValueError(f"Negative IPRED in {path}")
+            # IV bolus samples at t=0 are predose. The mathematical concentration
+            # curve starts at the right-hand limit, which is stored separately.
+            right_limit = row.get("IPRED_0PLUS") if row["DOSE_PHASE"] == "PREDOSE" else None
+            profile_value = float(right_limit) if time == 0 and right_limit else value
+            if not math.isfinite(profile_value) or profile_value < 0:
+                raise ValueError(f"Invalid post-dose right limit in {path}")
+            by_time[time].append(profile_value)
             if time in SAMPLE_TIMES:
                 samples.append({key: row[key] for key in SAMPLE_FIELDS})
     times = sorted(by_time)
@@ -106,8 +133,9 @@ def summarize_csv(path: Path, max_times: int = 201) -> tuple[list[dict], list[di
 
 
 def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, seed: int) -> None:
-    from tools.validate_simulation import validate_simulation
+    from tools.validate_simulation import HARNESS_VERSION, NCA_RECALC_METHOD, validate_simulation
 
+    method = method_hashes(root)
     ledger = root / "docs/parameters/DOSE_CITATIONS.csv"
     if not ledger.is_file():
         raise ValueError("Select a source checkout containing docs/parameters/DOSE_CITATIONS.csv with --root.")
@@ -128,6 +156,11 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
         stage.mkdir()
         shutil.copyfile(root / "tools/mrgsolve_runner.R", stage / "mrgsolve_runner.R.txt")
         shutil.copyfile(ledger, stage / "DOSE_CITATIONS.csv")
+        audit_path = root / "docs/parameters" / AUDIT_FILE
+        shutil.copyfile(audit_path, stage / AUDIT_FILE)
+        historical = read_audit(audit_path)
+        if set(historical) != expected:
+            raise ValueError("Historical audit and runnable drug lists differ")
         catalog = []
         for index, spec_path in enumerate(specs, 1):
             slug = spec_path.parent.name
@@ -140,25 +173,30 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
                        "--out", str(raw), "--n-subjects", str(subjects), "--seed", str(seed), *override]
             request = {"spec_sha256": sha256(spec_path), "runner_sha256": sha256(root / "tools/mrgsolve_runner.R"),
                        "subjects": subjects, "seed": seed, "sampling_override": override, "runtime": runtime}
+            raw_manifest = Path(f"{raw}.manifest.yml")
             receipt = raw.parent / "request.json"
             cached = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
             if not (cached.get("request") == request and raw.exists() and cached.get("raw_sha256") == sha256(raw)
-                    and Path(f"{raw}.manifest.yml").exists()):
+                    and raw_manifest.is_file() and cached.get("manifest_sha256") == sha256(raw_manifest)):
                 completed = subprocess.run(command, cwd=root, capture_output=True, text=True)
                 (raw.parent / "run.log").write_text(completed.stdout + completed.stderr, encoding="utf-8")
                 if completed.returncode:
                     raise RuntimeError(f"mrgsolve failed for {slug}: {completed.stdout}{completed.stderr}")
-                write_json(receipt, {"request": request, "raw_sha256": sha256(raw)})
+                write_json(receipt, {"request": request, "raw_sha256": sha256(raw), "manifest_sha256": sha256(raw_manifest)})
             pk_path = spec_path.parent / "pk.yml"
             targets_path = spec_path.parent / "targets.yml"
             pk = yaml.safe_load(pk_path.read_text(encoding="utf-8"))
-            manifest = yaml.safe_load(Path(f"{raw}.manifest.yml").read_text(encoding="utf-8"))
-            validation = validate_simulation(raw, pk_path, targets_path)
+            manifest = yaml.safe_load(raw_manifest.read_text(encoding="utf-8"))
+            validation = validate_simulation(raw, pk_path, targets_path, spec_yml=spec_path)
             profiles, samples = summarize_csv(raw)
             folder = stage / slug
             folder.mkdir()
             write_csv(folder / "profiles.csv", profiles, PROFILE_FIELDS)
             write_csv(folder / "samples.csv", samples, SAMPLE_FIELDS)
+            # The ten published sampling times can cover much less than the full
+            # spec grid. Check the available IPRED samples on that schedule too.
+            sampled = validate_simulation(folder / "samples.csv", pk_path, targets_path, spec_yml=spec_path,
+                                          solver_manifest_path=raw_manifest)
             inputs = {}
             for source in (pk_path, targets_path, spec_path):
                 text = source.read_bytes().decode("utf-8")
@@ -173,20 +211,24 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             metadata = {"slug": slug, "name": pk["name"], "pk": pk, "spec": spec,
                         "inputs": inputs, "run": manifest, "validation": asdict(validation),
                         "raw_sha256": sha256(raw), "display_grid_points": len(profiles),
-                        "sampling_override": override}
+                        "sampling_override": override, "sampled_ipred_summary": sampled.summary,
+                        "historical_python_status": historical[slug]}
             write_json(folder / "metadata.json", metadata)
             catalog.append({"slug": slug, "name": pk["name"], "route": display_route(spec, manifest["route"]),
                             "subjects": manifest["counts"]["subjects"],
                             "concentration_unit": manifest["units"]["concentration"],
                             "validation_status": validation.status,
+                            "historical_python_status": historical[slug],
                             "t_end_h": profiles[-1]["TIME_H"]})
         write_json(stage / "catalog.json", catalog)
         files = {p.relative_to(stage).as_posix(): sha256(p) for p in sorted(stage.rglob("*")) if p.is_file()}
         write_json(stage / "manifest.json", {
-            "schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
+            "schema_version": 2, "harness_version": HARNESS_VERSION, "nca_recalc_method": NCA_RECALC_METHOD,
+            "method_file_sha256_lf": method, "historical_audit": AUDIT_FILE,
+            "created_at": datetime.now(timezone.utc).isoformat(),
             "engine": "mrgsolve", "drug_count": len(catalog), "subjects_per_drug": subjects,
             "seed": seed, "sample_times_h": SAMPLE_TIMES, "files": files,
-            "profile_summary": "IPRED median and 5th/95th percentiles (R type 7), all subjects; at most 201 original grid points including endpoints.",
+            "profile_summary": "IPRED median and 5th/95th percentiles (R type 7), all subjects; IV bolus curve uses the right-hand limit at zero while the sample remains predose; at most 201 original grid points including endpoints.",
             "sampling_policy": "If t_end_h is not a multiple of dt_h, extend the runtime horizon to the next grid point. Record the override; never edit the source spec or PK values.",
             "scope": "Single-dose synthetic fixtures; not clinical observations. Browser displays precomputed runs; no mrgsolve compilation in webR.",
         })
@@ -217,14 +259,38 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
     ledger = data / "DOSE_CITATIONS.csv"
     if source_root is not None and ledger.read_bytes() != (source_root / "docs/parameters/DOSE_CITATIONS.csv").read_bytes():
         raise ValueError("The snapshot dose ledger differs from the source checkout")
+    audit_path = data / AUDIT_FILE
+    historical = read_audit(audit_path)
+    if set(historical) != set(slugs):
+        raise ValueError("Historical audit and sample drug lists differ")
+    if not manifest.get("method_file_sha256_lf") or manifest.get("schema_version") != 2:
+        raise ValueError("Expected a versioned snapshot of the numerical method")
+    runner_text = (data / "mrgsolve_runner.R.txt").read_text(encoding="utf-8")
+    if hashlib.sha256(runner_text.encode()).hexdigest() != manifest["method_file_sha256_lf"]["tools/mrgsolve_runner.R"]:
+        raise ValueError("Archived runner differs from the snapshot method")
+    if source_root is not None:
+        if audit_path.read_bytes() != (source_root / "docs/parameters" / AUDIT_FILE).read_bytes():
+            raise ValueError("Historical Python audit differs from the source checkout")
+        if manifest["method_file_sha256_lf"] != method_hashes(source_root):
+            raise ValueError("Snapshot numerical method differs from the source checkout")
     with ledger.open(newline="", encoding="utf-8") as handle:
         doses = defaultdict(set)
         for row in csv.DictReader(handle):
             doses[row["drug"]].add(Decimal(row["dose_per_event_mg"]))
     if set(doses) != set(slugs):
         raise ValueError("Dose ledger and sample drug lists differ")
-    for slug in slugs:
+    for entry in catalog:
+        slug = entry["slug"]
         metadata = json.loads((data / slug / "metadata.json").read_text(encoding="utf-8"))
+        if historical[slug] != metadata["historical_python_status"] or historical[slug] != entry["historical_python_status"]:
+            raise ValueError(f"Historical Python status mismatch: {slug}")
+        validation = metadata["validation"]
+        if validation["status"] != entry["validation_status"]:
+            raise ValueError(f"Full-grid validation status mismatch: {slug}")
+        for summary in (validation["summary"], metadata["sampled_ipred_summary"]):
+            if (summary["harness_version"] != manifest["harness_version"]
+                    or summary["nca_recalc_method"] != manifest["nca_recalc_method"]):
+                raise ValueError(f"Validation version or method mismatch: {slug}")
         canonical = {}
         if source_root is not None:
             folder = source_root / "drugs" / slug
@@ -243,7 +309,25 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
             samples = list(csv.DictReader(handle))
         if {Decimal(row["DOSE_MG"]) for row in samples} != doses[slug]:
             raise ValueError(f"Sample dose differs from the dose ledger: {slug}")
+        for row in samples:
+            value = float(row["IPRED"])
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"Invalid sample prediction: {slug}")
+            if float(row["TIME_H"]) == 0 and (row["DOSE_PHASE"] != "PREDOSE" or value != 0):
+                raise ValueError(f"Invalid time-zero predose prediction: {slug}")
+            if float(row["TIME_H"]) == 0 and entry["route"] == "iv_bolus":
+                right_limit = float(row["IPRED_0PLUS"] or "nan")
+                if not math.isfinite(right_limit) or right_limit <= 0:
+                    raise ValueError(f"Missing IV bolus right limit: {slug}")
+        with (data / slug / "profiles.csv").open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                p05, median, p95 = (float(row[k]) for k in ("IPRED_P05", "IPRED_MEDIAN", "IPRED_P95"))
+                if not 0 <= p05 <= median <= p95 or not math.isfinite(p95):
+                    raise ValueError(f"Invalid profile quantiles: {slug}")
         ids = {row["ID"] for row in samples}
+        schedule = {(sid, time) for sid in ids for time in manifest["sample_times_h"]}
+        if len(samples) != len(schedule) or {(row["ID"], float(row["TIME_H"])) for row in samples} != schedule:
+            raise ValueError(f"Published sample times differ from the declared schedule: {slug}")
         if len(ids) != manifest["subjects_per_drug"]:
             raise ValueError(f"Subject count mismatch: {slug}")
         if {row["CONC_UNIT"] for row in samples} != {metadata["run"]["units"]["concentration"]}:

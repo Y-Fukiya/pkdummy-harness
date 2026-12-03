@@ -1,0 +1,21 @@
+{% assign checks = site.data.sample_validation %}
+{% assign statuses = 'OK,WARN,FAILED' | split: ',' %}
+{% if include.lang == 'en' %}
+  <p>Of {{ checks.size }} drugs, the 50-subject mrgsolve check returned {% for status in statuses %}{{ checks | where: 'mrgsolve_50', status | size }} {{ status }}{% unless forloop.last %}, {% endunless %}{% endfor %}.</p>
+{% else %}
+  <p>mrgsolve各50例の判定は、全{{ checks.size }}剤中{% for status in statuses %}{{ status }} {{ checks | where: 'mrgsolve_50', status | size }}剤{% unless forloop.last %}、{% endunless %}{% endfor %}です。</p>
+{% endif %}
+<details>
+  <summary>{% if include.lang == 'en' %}Compare all {{ checks.size }} drugs{% else %}{{ checks.size }}剤の判定を比較する{% endif %}</summary>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr>
+        {% if include.lang == 'en' %}<th>Drug</th><th>Dec 2 Python</th><th>Current Python, typical</th><th>Current mrgsolve, 50 subjects</th><th>Simulation end (h)</th><th>Median terminal half-life (h)</th><th>Median AUC extrapolated (%)</th><th>&gt;20% / estimable</th><th>Median extrapolated with 10 samples to 72 h (%)</th>
+        {% else %}<th>薬剤</th><th>12月2日 Python</th><th>現行Python・典型値</th><th>現行mrgsolve・50例</th><th>計算終了 (h)</th><th>終末半減期中央値 (h)</th><th>AUC外挿率中央値 (%)</th><th>20%超 / 算出可能例</th><th>72 h・10採血時点での外挿率中央値 (%)</th>{% endif %}
+      </tr></thead>
+      <tbody>{% for row in checks %}
+        <tr data-sample-drug="{{ row.drug | escape }}"><th scope="row">{{ row.drug | escape }}</th><td>{{ row.python_20261202 }}</td><td>{{ row.python_typical }}</td><td>{{ row.mrgsolve_50 }}</td><td>{{ row.simulated_to_h }}</td><td>{{ row.half_life_median_h | default: '—' }}</td><td>{{ row.auc_extrapolated_median_pct | default: '—' }}</td><td>{{ row.auc_extrapolated_gt20 }} / {{ row.auc_inf_estimable }}</td><td>{{ row.sample_72h_auc_extrapolated_median_pct | default: '—' }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</details>

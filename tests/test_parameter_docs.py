@@ -25,6 +25,22 @@ def test_public_table_and_downloads_use_corrected_execution_parameters(tmp_path)
     assert "lang_pair: /en/parameter-values/" in table_rows
     japanese_values = [line.split("|")[1:10] for line in table_rows if line.startswith("| ")][2:]
     english_values = [line.split("|")[1:10] for line in english_page.splitlines() if line.startswith("| ")][2:]
+    # The execution-spec route is more specific than the legacy "iv" classification.
+    assert [(row[0].strip(), row[1].strip()) for row in english_values if row[1].strip() == "iv_bolus"] == [
+        ("abciximab", "iv_bolus"), ("alfentanil", "iv_bolus"),
+    ]
+    assert sum(row[1].strip() == "iv_infusion" for row in english_values) == 10
+    shared = sum(row[4].strip() == "1.2" and row[6].strip() == "0.5" for row in english_values)
+    assert shared == 25
+    for directory, text, count_label in [
+        (root / "docs", "\n".join(table_rows), f"{shared}剤"),
+        (root / "docs/en", english_page, f"{shared} fixtures"),
+    ]:
+        for page in (text, (directory / "index.md").read_text(encoding="utf-8")):
+            assert all(term in page for term in (count_label, "KA = 1.2", "ALAG1 = 0.5", "flip-flop"))
+    fluvoxamine = next(row for row in english_values if row[0].strip() == "fluvoxamine")
+    assert fluvoxamine[2].strip() == "65.568"
+    assert float(adopted["fluvoxamine", "model.theta.CL"]) == 65.56797653945428
     assert len(english_values) == 37
     assert english_values == japanese_values
     japanese_inventory = (tmp_path / "parameters/PARAMETER_PROVENANCE.md").read_text(encoding="utf-8")

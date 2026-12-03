@@ -223,7 +223,7 @@ def make_downstream_adapters(
         _write_csv(path, adapter_rows, ["id", "time", "evid", "mdv", "amt", "dv", "cmt", "rate", "cens", "limit", "dose", "route", "wt", "age", "sex", "bsa", "creat", "usubjid"] + CONTEXT_FIELDS)
         files["nlmixr2"] = path
 
-    if any(_norm(row.get("AVAL")) == "" for row in adpc_rows):
+    if any(_norm(row.get("AVAL")) == "" and row.get("BLQ") != "1" for row in adpc_rows):
         warnings.append("ADPC.csv contains missing AVAL values; adapter outputs preserve missing concentrations.")
     manifest = out_path / "MANIFEST.yml"
     files["manifest"] = manifest

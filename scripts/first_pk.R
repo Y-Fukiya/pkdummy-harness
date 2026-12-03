@@ -34,11 +34,12 @@ panel <- function(title, upper) {
 
 # IV has a predose observation at t=0. The open symbol is a calculated 0+ limit.
 iv1 <- iv[iv$ID == 1 & iv$time > 0, ]
-c0 <- iv1$DOSE_MG[1] / iv1$V_I[1] * 1000
+iv0 <- iv[iv$ID == 1 & iv$time == 0 & iv$DOSE_PHASE == "PREDOSE", ]
+c0 <- iv0$IPRED_0PLUS
 panel("1   IV bolus  |  Alfentanil", c0 * 1.08)
 lines(c(0, iv1$time), c(c0, iv1$IPRED), col = colours[1], lwd = 2.4)
 points(0, c0, pch = 1, col = colours[1], xpd = NA)
-points(0, 0, pch = 16, col = colours[1], xpd = NA)
+points(0, iv0$IPRED, pch = 16, col = colours[1], xpd = NA)
 legend("topright", c("Calculated at 0+", "Predose at 0"), pch = c(1, 16),
        col = colours[1], bty = "n", cex = 0.8)
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.build_shinylive_samples import SAMPLE_FIELDS, check_bundle, display_route, sampling_override, summarize_csv
+from tools.build_shinylive_samples import AUDIT_FILE, METHOD_FILES, SAMPLE_FIELDS, check_bundle, display_route, sampling_override, summarize_csv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +49,10 @@ def test_snapshot_rejects_single_changed_source_value(tmp_path, filename, field)
     ledger = Path("docs/parameters/DOSE_CITATIONS.csv")
     (tmp_path / ledger.parent).mkdir(parents=True)
     shutil.copyfile(ROOT / ledger, tmp_path / ledger)
+    shutil.copyfile(ROOT / ledger.parent / AUDIT_FILE, tmp_path / ledger.parent / AUDIT_FILE)
+    for name in METHOD_FILES:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, tmp_path / name)
 
     source = tmp_path / "drugs/apixaban" / filename
     original = source.read_bytes()
@@ -94,6 +98,17 @@ def test_nondivisible_horizon_is_extended_without_modifying_spec():
     assert sampling_override({"sampling": {"t_end_h": 72.0, "dt_h": 0.1}}) == []
 
 
+def test_method_code_change_requires_a_new_bundle(tmp_path):
+    shutil.copytree(ROOT / "docs/parameters", tmp_path / "docs/parameters")
+    for name in METHOD_FILES:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, tmp_path / name)
+    changed = tmp_path / "tools/nca_units.py"
+    changed.write_text(changed.read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="numerical method"):
+        check_bundle(DATA, tmp_path)
+
+
 def test_snapshot_rejects_corrupted_csv(tmp_path):
     copy = tmp_path / "data"
     shutil.copytree(DATA, copy)
@@ -114,7 +129,9 @@ def test_shiny_server_filters_and_renders_saved_results():
         for (slug in catalog$slug) {
           session$setInputs(drug=slug, scale="linear", subject="all", measure="DV", source_file="pk.yml")
           stopifnot(nrow(selected()) == 500, length(unique(selected()$ID)) == 50)
-          stopifnot(nrow(profiles()) > 1, nzchar(output$source_text), nzchar(output$validation))
+          stopifnot(nrow(profiles()) > 1, nzchar(output$source_text),
+                    grepl("比較対象", output$validation), grepl("共通の採血時点", output$coverage),
+                    grepl("調整済みR2", output$terminal_fits), grepl("12月2日", as.character(output$validation_notes$html)))
           stopifnot(!is.null(output$profile), !is.null(output$observations))
           session$setInputs(subject="1", scale="log", measure="IPRED")
           stopifnot(nrow(selected()) == 10, all(selected()$ID == 1))
@@ -145,3 +162,31 @@ def test_sample_dose_is_checked_even_when_csv_checksum_matches(tmp_path):
     (data / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="Sample dose differs"):
         check_bundle(data)
+
+
+def test_profiles_use_iv_bolus_right_limit_but_samples_retain_predose(tmp_path):
+    row = dict.fromkeys(SAMPLE_FIELDS, "0")
+    row.update(ID="1", DOSE_PHASE="PREDOSE", IPRED_0PLUS="12.5", EVID="0")
+    path = tmp_path / "simulation.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=row)
+        writer.writeheader()
+        writer.writerow(row)
+    profiles, samples = summarize_csv(path)
+    assert profiles[0]["IPRED_MEDIAN"] == 12.5
+    assert samples[0]["IPRED"] == "0"
+    assert samples[0]["DOSE_PHASE"] == "PREDOSE"
+
+
+def test_snapshot_historical_audit_is_distinct_from_new_coverage_check():
+    catalog = {row["slug"]: row for row in json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))}
+    for slug in ("motavizumab_yte", "motavizumab_medi_524", "tefibazumab"):
+        metadata = json.loads((DATA / slug / "metadata.json").read_text(encoding="utf-8"))
+        summary = metadata["validation"]["summary"]
+        assert catalog[slug]["historical_python_status"] == "OK"
+        assert catalog[slug]["validation_status"] in {"WARN", "FAILED"}
+        assert summary["n_auc_extrapolated_gt20"] == 50
+        assert summary["auc_extrapolated_pct_median"] > 70
+    cda1 = json.loads((DATA / "cda1/metadata.json").read_text(encoding="utf-8"))
+    assert cda1["sampled_ipred_summary"]["n_auc_extrapolated_gt20"] == 50
+    assert cda1["validation"]["summary"]["n_auc_extrapolated_gt20"] == 0

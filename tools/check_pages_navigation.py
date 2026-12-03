@@ -1,6 +1,7 @@
 """Check the rendered handbook before uploading the GitHub Pages artifact."""
 
 import argparse
+import csv
 from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,6 +22,7 @@ class Page(HTMLParser):
         self.alternates = {}
         self.language_switches = {}
         self.ids = set()
+        self.sample_drugs = []
         self.headings = 0
         self.lang = None
         self.feed(path.read_text(encoding="utf-8"))
@@ -29,6 +31,8 @@ class Page(HTMLParser):
         attrs = dict(attrs)
         if attrs.get("id"):
             self.ids.add(attrs["id"])
+        if tag == "tr" and "data-sample-drug" in attrs:
+            self.sample_drugs.append(attrs["data-sample-drug"])
         if tag == "html":
             self.lang = attrs.get("lang")
         if tag == "h1":
@@ -100,6 +104,16 @@ def check(root: Path, base_path: str) -> list[str]:
             for target_path in required:
                 if target_path not in destinations:
                     errors.append(f"{source}: missing link to {target_path}")
+
+        if route in {"dose-review/", "en/dose-review/"}:
+            audit = root / "parameters/DOSE_EVENT_AUDIT_20261202.csv"
+            if audit.is_file():
+                with audit.open(encoding="utf-8", newline="") as source_csv:
+                    expected_drugs = sorted(row["drug"] for row in csv.DictReader(source_csv))
+                if sorted(page.sample_drugs) != expected_drugs:
+                    errors.append(f"{source}: viewer comparison table differs from the audited drug list")
+            else:
+                errors.append(f"Missing dose-event audit: {audit}")
 
         for href in page.links:
             target = urlsplit(urljoin(base, href))

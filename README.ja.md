@@ -60,10 +60,10 @@ SDTM → ADaM → NCA/PopPK のパイプライン検証には「形」が現実�
 ## 薬剤を選んで濃度データを作る
 
 ```bash
-python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
+python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out-dir outputs/first_pk
 ```
 
-生成した `outputs/first_pk/triazolam/workflow/analysis_inputs/ADPC.csv` は24行（3例×8時点）です。再実行には新しい出力先を指定します。
+生成した `outputs/first_pk/alprazolam/workflow/analysis_inputs/ADPC.csv` は24行（3例×8時点）です。再実行には新しい出力先を指定します。
 
 37薬剤のspecに、原典で確認した1回分の投与条件を記録しています。米国添付文書の用量、添付文書中のPK試験、ヒト試験の投与量、配合剤中の成分量を区別しています。治験薬の試験用量や体重70 kgでの換算値は、採用した集団・条件とともに確認できます。[薬剤別の投与条件・原典](docs/SOURCE_REFERENCED_DOSES.md)
 
@@ -81,6 +81,7 @@ make harness-check
 
 ```bash
 python3 -m tools.pk_fixture_cli doctor
+python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
 python3 -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 python3 -m tools.pk_fixture_cli run harness_examples/demo_repeated_oral_trough_ss_50.yml
 ```
@@ -89,8 +90,8 @@ python3 -m tools.pk_fixture_cli run harness_examples/demo_repeated_oral_trough_s
 
 ```bash
 Rscript tools/make_adnca.R \
-  --analysis-dir outputs/demo_dm_ex_pc_50/apixaban/workflow/analysis_inputs \
-  --out-dir outputs/demo_dm_ex_pc_50/apixaban/workflow/adnca
+  --analysis-dir outputs/demo_alprazolam_50/alprazolam/workflow/analysis_inputs \
+  --out-dir outputs/demo_alprazolam_50/alprazolam/workflow/adnca
 ```
 
 反復投与デモも同じコマンドで、`NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を自動検出します。詳細は [docs/QUICKSTART.md](docs/QUICKSTART.md) を参照してください。

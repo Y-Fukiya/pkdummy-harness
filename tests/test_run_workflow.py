@@ -486,3 +486,34 @@ def test_run_workflow_cli(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stdout
     assert "Workflow: OK" in completed.stdout
     assert (out_dir / "MANIFEST.yml").exists()
+
+
+def test_minute_input_samples_sixty_minutes_at_one_hour_through_poppk(tmp_path):
+    sim_csv, pk, targets, spec = write_inputs(tmp_path)
+    with sim_csv.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    for row in rows:
+        row.update(time=str(int(row["time"]) * 60), TIME_UNIT="min")
+    rows.insert(1, {**rows[0], "time": "1", "CP": "99"})
+    with sim_csv.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+    out = tmp_path / "workflow"
+    run_workflow(sim_full_csv=sim_csv, out_dir=out, pk_yml=pk, targets_yml=targets, spec_yml=spec,
+                 times_h=[1], method="exact", allow_validation_failed=True)
+    for filename, time_field, concentration in [
+        ("raw/clinical_samples.csv", "TIME_H", "CP"),
+        ("sdtm_like/PC.csv", "PCELTM", "PCSTRESN"),
+        ("analysis_inputs/ADPC.csv", "TIME_H", "AVAL"),
+        ("analysis_inputs/NCA_INPUT.csv", "TIME_H", "CONC"),
+        ("analysis_inputs/POPPK_INPUT.csv", "TIME", "DV"),
+    ]:
+        with (out / filename).open(newline="") as handle:
+            observations = [r for r in csv.DictReader(handle) if r.get("EVID", "0") == "0"]
+        assert len(observations) == 1
+        row = observations[0]
+        assert row[time_field] == ("PT1H" if time_field == "PCELTM" else "1")
+        assert float(row[concentration]) == 50
+        if filename.startswith("raw/"):
+            assert (row["time"], row["TIME_UNIT"]) == ("1", "h")

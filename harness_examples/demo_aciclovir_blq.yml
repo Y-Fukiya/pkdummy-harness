@@ -1,0 +1,24 @@
+version: "0.1"
+mode: demo_set
+drugs_dir: drugs
+out_dir: outputs/demo_aciclovir_blq
+drugs: [aciclovir]
+simulation:
+  engine: analytical_demo
+  n_subjects: 3
+  variability: {iiv_cv: 0.10, residual_cv: 0.05, seed: 20260217}
+sampling:
+  times_h: [0, 1, 2, 4, 8, 12, 24]
+  method: exact
+  predose_mdv1: true
+assays:
+  aciclovir:
+    matrix: human plasma (0.5 mL)
+    method: reversed-phase HPLC
+    lloq: {value: 50, unit: ng/mL}
+    source_url: https://pubmed.ncbi.nlm.nih.gov/18540483/
+    source_locator: Yu, Xiang & Zhan (2008), abstract
+    source_value: 0.05 µg/mL
+    conversion: 0.05 µg/mL × 1000 ng/µg = 50 ng/mL
+validation:
+  allow_failed: true  # Continue the BLQ exercise while recording the numerical validation result.

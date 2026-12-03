@@ -11,7 +11,10 @@ import re
 from pathlib import Path
 
 
+import yaml
+
 import tools
+from tools.pk_fixture_cli import main as cli_main
 from tools.validate_simulation import (
     HARNESS_VERSION,
     NCA_RECALC_METHOD,
@@ -30,6 +33,14 @@ def test_pyproject_version_is_single_sourced_from_tools() -> None:
     m = re.search(r'version\s*=\s*\{\s*attr\s*=\s*"([^"]+)"\s*\}', text)
     assert m and m.group(1) == "tools.__version__", "dynamic version must source tools.__version__"
     assert re.match(r"^\d+\.\d+", tools.__version__), tools.__version__
+
+
+def test_release_metadata_matches_cli_and_package(capsys) -> None:
+    citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    assert cli_main(["--version"]) == 0
+    assert capsys.readouterr().out.strip() == citation["version"] == tools.__version__
+    release = f'## [{tools.__version__}] - {citation["date-released"]}'
+    assert release in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
 def test_validation_summary_is_self_describing(tmp_path: Path) -> None:

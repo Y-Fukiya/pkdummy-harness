@@ -112,7 +112,7 @@ def test_sample_clinical_timepoints_uses_observation_row_when_dose_and_obs_share
     assert rows[0]["CP"] == "0"
     assert rows[0]["evid"] == "0"
     assert rows[0]["MDV"] == "0"
-    assert rows[0]["TPT"] == "Pre-dose"
+    assert rows[0]["TPT"] == "0 h"  # Unmarked external data do not establish pre/post order.
 
 
 def test_sample_clinical_timepoints_can_mark_predose_mdv1(tmp_path: Path) -> None:
@@ -197,3 +197,60 @@ def test_csv_rejects_invalid_or_equivalent_numeric_keys(tmp_path, time, number, 
     )
     with pytest.raises(ValueError, match=error):
         load_schedule_csv(schedule)
+
+def test_bolus_off_grid_samples_remain_on_postdose_curve(tmp_path):
+    raw = tmp_path / "raw.csv"
+    raw.write_text(
+        "ID,time,CP,IPRED,DV,DOSE_PHASE,IPRED_0PLUS\n1,0,0,0,0,PREDOSE,10\n1,1,8,8,8,POSTDOSE,\n"
+    )
+    out = tmp_path / "sparse.csv"
+    for method, expected in [("linear", 9.5), ("nearest", 8)]:
+        sample_clinical_timepoints(raw, out, times_h=[0, 0.25], method=method)
+        zero, after = read_csv(out)
+        assert (zero["DOSE_PHASE"], zero["TPT"], zero["DV"]) == ("PREDOSE", "Pre-dose", "0")
+        assert (after["DOSE_PHASE"], after["IPRED_0PLUS"]) == ("POSTDOSE", "")
+        assert float(after["DV"]) == pytest.approx(expected)
+
+
+def test_older_analytical_bolus_is_not_relabelled_predose(tmp_path):
+    raw = tmp_path / "old.csv"
+    raw.write_text(
+        "ID,time,evid,amt,MDV,CP,IPRED,DV,ARM,SEX_CHAR,DOSE_MG\n1,0,0,0,0,5,5,5,A,M,0.35\n"
+    )
+    out = tmp_path / "sparse.csv"
+    sample_clinical_timepoints(raw, out, times_h=[0], legacy_bolus_arms={"A"}, predose_mdv1=True)
+    row = read_csv(out)[0]
+    assert (row["DOSE_PHASE"], row["TPT"], row["MDV"], row["DV"]) == ("POSTDOSE", "Post-dose", "0", "5")
+
+def test_legacy_r_predose_uses_event_order_and_keeps_observed_residual(tmp_path):
+    raw = tmp_path / "old_r.csv"
+    raw.write_text(
+        "ID,time,EVID,MDV,V_I,CL_I,DV,ROW_ORDER\n1,0,1,1,,,,1\n1,0,0,0,70,21,0.2,0\n"
+    )
+    out = tmp_path / "sparse.csv"
+    sample_clinical_timepoints(raw, out, times_h=[0])
+    row = read_csv(out)[0]
+    assert (row["DOSE_PHASE"], row["TPT"], row["DV"]) == ("PREDOSE", "Pre-dose", "0.2")
+
+
+@pytest.mark.parametrize(("header", "values", "error"), [
+    ("TIME,TIME_UNIT", "0,min\n60,h", "Mixed time units"),
+    ("TIME,TIME_UNIT,TIME_H", "60,min,60", "TIME_H conflicts"),
+])
+def test_sampler_rejects_inconsistent_source_time_units(tmp_path, header, values, error):
+    raw = tmp_path / "raw.csv"
+    raw.write_text(f"ID,CP,{header}\n" + "".join(f"1,5,{record}\n" for record in values.splitlines()))
+    with pytest.raises(ValueError, match=error):
+        sample_clinical_timepoints(raw, tmp_path / "out.csv", times_h=[1])
+
+
+@pytest.mark.parametrize(("source_phase", "label"), [("POSTDOSE", "Pre-dose"), ("PREDOSE", "Post-dose")])
+def test_explicit_schedule_cannot_reverse_known_dose_phase(tmp_path, source_phase, label):
+    raw, schedule, out = [tmp_path / name for name in ("raw.csv", "schedule.csv", "out.csv")]
+    raw.write_text(f"ID,TIME_H,CP,DOSE_PHASE\n1,0,5,{source_phase}\n")
+    schedule.write_text(f"NOMTIME_H,TPT,TPTNUM\n0,{label},1\n")
+    result = subprocess.run([sys.executable, str(ROOT / "tools/sample_clinical_timepoints.py"), str(raw),
+                             "--schedule-csv", str(schedule), "--out", str(out)], capture_output=True, text=True)
+    assert result.returncode != 0
+    assert f"conflicts with DOSE_PHASE={source_phase}" in result.stderr
+    assert not out.exists()

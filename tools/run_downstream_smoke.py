@@ -97,6 +97,7 @@ def _nca_rows(analysis_dir: Path) -> list[dict[str, str]]:
             "USUBJID": row.get("USUBJID", ""),
             "TIME_H": row.get("TIME_H", ""),
             "CONC": row.get("AVAL", ""),
+            "BLQ": row.get("BLQ", ""),
             "CONC_UNIT": row.get("AVALU", ""),
             "DOSE_MG": row.get("DOSE_MG", ""),
             "ROUTE": row.get("ROUTE", ""),
@@ -117,6 +118,8 @@ def _make_nca_summary(analysis_dir: Path, out_csv: Path) -> tuple[int, list[str]
         subject_rows = by_subject[usubjid]
         points: list[tuple[float, float]] = []
         for row in subject_rows:
+            if row.get("BLQ") == "1":
+                continue
             time_h = _to_float(row.get("TIME_H"))
             conc = _to_float(row.get("CONC"))
             if time_h is not None and conc is not None:
@@ -198,7 +201,7 @@ def _make_poppk_smoke(analysis_dir: Path, summary_yml: Path, nonmem_ctl: Path, n
                 "V  = THETA(2)",
                 "S2 = V",
                 "$ERROR",
-                "; M3-ready fixture columns: CENS=1 and LIMIT=LLOQ identify BLQ observations.",
+                "; Censoring metadata: CENS=1 and LIMIT=LLOQ identify BLQ observations.",
                 "; This parser smoke template does not estimate an M3 likelihood.",
                 "Y = F",
                 "$THETA (0, 1) (0, 10)",
@@ -212,7 +215,7 @@ def _make_poppk_smoke(analysis_dir: Path, summary_yml: Path, nonmem_ctl: Path, n
         "\n".join(
             [
                 "# nlmixr2 parser smoke template for poppk_nlmixr2.csv",
-                "# M3-ready fixture columns: cens=1 and limit=LLOQ identify BLQ observations.",
+                "# Censoring metadata: cens=1 and limit=LLOQ identify BLQ observations.",
                 "# This parser smoke template does not estimate an M3 likelihood.",
                 "model <- function() {",
                 "  ini({",

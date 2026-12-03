@@ -147,7 +147,7 @@ python3 tools/validate_simulation.py \
 
 The tool recalculates `AUC0-inf`, `Cmax`, `Tmax` and terminal half-life from the concentration CSV. AUC and half-life are the principal metrics used for status decisions.
 It reads units from columns such as `CP_UNIT`, `DV_UNIT`, `CONC_UNIT` and `PCSTRESU` for the report and clearance-derived AUC comparison. The fixture default for a missing unit is `ng/mL`.
-The terminal half-life check uses the final positive concentrations. A formal NCA needs its own lambda-z selection, R²/adjusted R², extrapolated AUC assessment and integration method.
+The current check fits a terminal slope to a contiguous post-peak interval. It excludes negative and BLQ values, concentrations below a specified assay LLOQ, and values at or below the subject-specific numerical floor. Among candidate intervals of at least three points ending at the last eligible concentration, it selects a negative log slope by adjusted R². The default half-life comparison uses the median across subjects. The report counts estimable subjects and subjects with more than 20% extrapolated AUC. [Compare follow-up and extrapolation for all 37 drugs]({{ '/en/dose-review/' | relative_url }}#sample-validation).
 
 `tools/validate_library.py` raises a one-compartment attainability warning when CL, V and half-life differ substantially from `t1/2 = ln(2) * V / CL`. In that case a half-life WARN/FAILED may reflect a structural inconsistency among the adopted targets.
 
@@ -619,7 +619,7 @@ The following details affect interpretation.
 - The drug-specific parameters used by this Python demo primarily come from `model.theta`. The spec's `iiv` and `residual` blocks serve the mrgsolve runner. Any further implementation must specify whether a value such as `iiv.eta` is a variance or a CV before transforming it.
 - The default oral pre-dose value is DV=0/MDV=0. Set `--predose-mdv1` in `run_workflow.py` or `sample_clinical_timepoints.py` to retain the observation at nominal zero while flagging it MDV=1 in PopPK.
 - Set `assay.lloq` in new specs. A top-level `lloq` and the compatibility keys `model.assay.lloq` and `model.lloq` are also read. The PC fixture emits PCLLOQ, PCSTAT=BLQ and PCBLFL=Y. PopPK BLQ rows carry BLQ=1, MDV=1, CENS=1 and LIMIT=LLOQ. The NONMEM/nlmixr2 adapters pass CENS and LIMIT to the external model. Verify the likelihood and selection of censored records in the receiving control stream.
-- PCSTAT=BLQ and PCBLFL=Y are simplified fixture flags. For a submission, apply the site's rules for `PCORRES="<LLOQ"`, a blank PCSTRESN and a SUPPPC or ADaM BLQ flag. The default PopPK record uses DV=0, CENS=1 and LIMIT=LLOQ. Remap it if the external likelihood expects DV=LLOQ or another convention.
+- PCSTAT=BLQ and PCBLFL=Y are simplified fixture flags. A censored PC result has a character value (e.g. `<50`) and blank PCSTRESN. The default PopPK record has blank DV and MDV=1 with CENS and LIMIT retained. Adapt observation inclusion and the likelihood to the receiving model before M3 estimation. [Aciclovir BLQ example]({{ '/en/features/' | relative_url }}#blq).
 - The demo generator accepts oral/po/sc/im/iv/iv_bolus/iv_infusion. SC and IM use the same simplified first-order absorption as oral dosing. Unsupported routes raise an error.
 - For independently simulated concentrations, pass the runner's `sim_full.csv` to the appropriate post-simulation workflow.
 - WARN and FAILED identify numerical limits or boundary cases for the fixture. Clinical assessment is recorded separately.

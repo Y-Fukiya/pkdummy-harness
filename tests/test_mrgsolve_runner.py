@@ -11,6 +11,8 @@ import pytest
 import yaml
 
 from tools.export_fixture_context import resolve_fixture_context
+from tools.run_demo_set import make_demo_sim_full
+from tools.run_workflow import run_workflow
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -271,3 +273,44 @@ for (path in paths) {
         assert resolve_fixture_context(path)["dose_reference"] == expected, path
         manifest = yaml.safe_load((tmp_path / f"{path.parent.name}.yml").read_text(encoding="utf-8"))
         assert manifest["fixture_context"]["dose_reference"] == expected, path
+
+@pytest.mark.parametrize("engine", ["analytical", "mrgsolve"])
+def test_iv_bolus_keeps_predose_and_modelled_right_limit_separate(tmp_path: Path, engine: str) -> None:
+    slug = "alfentanil"
+    spec = ROOT / "drugs" / slug / "spec_pk1_iv.yml"
+    raw = tmp_path / "sim.csv"
+    if engine == "analytical":
+        make_demo_sim_full(spec_yml=spec, out_csv=raw, n_subjects_override=1)
+    else:
+        if not has_mrgsolve():
+            pytest.skip("Rscript with mrgsolve and yaml is required")
+        result = run_runner_path(spec, raw, "--n-subjects", "1", "--no-iiv", "--no-residual")
+        assert result.returncode == 0, result.stdout
+        rows = read_csv(raw)
+        assert [(r["DOSE_PHASE"], r["DV"]) for r in rows[:2]] == [("PREDOSE", "0"), ("DOSE", "")]
+    zero = read_csv(raw)[0]
+    assert float(zero["time"]) == float(zero["IPRED"]) == float(zero["DV"]) == 0
+    assert zero["DOSE_PHASE"] == "PREDOSE"
+    # 0.35 mg into 70 L at 1000 ng/mL per mg/L
+    assert float(zero["IPRED_0PLUS"]) == pytest.approx(5)
+    out = tmp_path / "workflow"
+    run_workflow(sim_full_csv=raw, out_dir=out, drug=slug, drugs_dir=ROOT / "drugs",
+                 times_h=[0, 0.5, 1], method="exact", allow_validation_failed=True)
+    files = [
+        ("raw/clinical_samples.csv", "time", "DV"),
+        ("sdtm_like/PC.csv", "PCELTM", "PCSTRESN"),
+        ("analysis_inputs/ADPC.csv", "TIME_H", "AVAL"),
+        ("analysis_inputs/NCA_INPUT.csv", "TIME_H", "CONC"),
+        ("analysis_inputs/POPPK_INPUT.csv", "TIME", "DV"),
+    ]
+    for name, time, value in files:
+        records = read_csv(out / name)
+        assert records[0][time] in {"0", "PT0H"}
+        assert float(records[0][value]) == 0
+        assert records[0]["DOSE_PHASE"] == "PREDOSE"
+        assert float(records[0]["IPRED_0PLUS"]) == pytest.approx(5)
+        assert all(not r["IPRED_0PLUS"] for r in records[1:])
+    poppk = read_csv(out / "analysis_inputs/POPPK_INPUT.csv")
+    assert [(r["TIME"], r["EVID"], r["DOSE_PHASE"], r["ROW_ORDER"]) for r in poppk[:2]] == [
+        ("0", "0", "PREDOSE", "1"), ("0", "1", "DOSE", "2"),
+    ]

@@ -14,6 +14,8 @@ Run a multi-drug demo and inspect the SDTM-like, ADPC-like, NCA and PopPK output
 
 The harness produces synthetic PK datasets for developing and testing SDTM → ADaM → NCA / PopPK workflows. Clinical inference and dose design are outside its scope.
 
+For a 50-subject run, use `python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml`. [Alprazolam configuration and expected row counts]({{ '/en/guide/' | relative_url }}#fifty-subjects)
+
 ## 1. What You Will Run
 
 ```mermaid

@@ -26,9 +26,13 @@ def parameter_table(bundle: dict, language: str) -> str:
         "---", "layout: page", f"title: {title}", f"permalink: {path}parameter-values/",
         f"lang: {language}", f"lang_pair: {alternate}", "---", "", f"# {title}", "",
     ]
+    models = [d["spec"]["model"]["theta"] for d in bundle["drugs"]]
+    shared_count = sum(t.get("KA") == 1.2 and t.get("ALAG1") == 0.5 for t in models)
     if english:
         lines.extend([
             "These are the values used by the execution specifications. CL is in L/h, V in L, KA in 1/h and ALAG1 in hours. F1 is dimensionless. The basis column identifies systemic and apparent estimates. None of the 37 models has been qualified for clinical use.", "",
+            f"{shared_count} fixtures use the same absorption assumptions, KA = 1.2 h⁻¹ and ALAG1 = 0.5 h. These settings supply no drug- or formulation-specific evidence for absorption. In the omeprazole model, KA is lower than CL/V, so absorption determines the oral terminal half-life (flip-flop). [Omeprazole comparisons]({site}/en/dose-review/)", "",
+            "Theta and dose values are rounded to at most six significant digits for display. The execution YAML and CSV downloads retain the underlying values.", "",
             f"[Search the drug atlas]({site}/en/parameters/) · [Source corrections and limitations]({site}/en/parameter-corrections/)", "",
             "The last column gives the single administration used in the simulation. Each specification records the cited source amount, the conversion and the conditions it supports. The half-life ratio compares ln(2) × V/CL with the selected reference half-life.", "",
             "| Drug | Route | CL | V | KA | F1 | ALAG1 | CL basis / V basis | Clinical assessment | Half-life ratio and screen | Simulated dose |",
@@ -37,6 +41,8 @@ def parameter_table(bundle: dict, language: str) -> str:
         lines.extend([
             "このコミットの正本YAMLから生成した採用値です。CLはL/h、VはL、KAは1/h、F1は無次元、ALAG1はhです。",
             "数値の整合性は臨床モデルの妥当性を意味しません。全37剤とも臨床モデルとしては未承認です。", "",
+            f"{shared_count}剤は吸収速度定数 KA = 1.2 h⁻¹ と吸収ラグ時間 ALAG1 = 0.5 h を共通の仮定として使います。薬剤・製剤別の吸収の裏付けはありません。オメプラゾールのモデルでは KA が CL/V より小さいため、経口の終末半減期は吸収律速（flip-flop）です。[オメプラゾールの比較結果]({site}/dose-review/)", "",
+            "モデルパラメータと用量の表示は最大6有効桁です。実行用YAMLとダウンロード用CSVには元の精度の値を格納しています。", "",
             f"[検索・詳細画面]({site}/parameters/) / [原典修正と残る制約]({site}/parameter-corrections/)", "",
             "薬剤資料に基づく1回分の投与条件を採用しています。各specのdose_referenceに出典・換算・対象条件を記録しています。", "",
             "| 薬剤 | 経路 | CL | V | KA | F1 | ALAG1 | CL basis / V basis | 臨床評価 | 半減期比・候補 | 実行用量・計算用 |",
@@ -46,7 +52,8 @@ def parameter_table(bundle: dict, language: str) -> str:
     missing = "not evaluable" if english else "評価不能"
     for drug in bundle["drugs"]:
         theta = drug["spec"]["model"]["theta"]
-        values = [str(theta.get(key, "—")) for key in ("CL", "V", "KA", "F1", "ALAG1")]
+        values = [format(theta[key], ".6g") if theta.get(key) is not None else "—"
+                  for key in ("CL", "V", "KA", "F1", "ALAG1")]
         basis = " / ".join(str(drug["parsed"].get(key) or unconfirmed) for key in ("clearance_basis", "volume_basis"))
         check = drug["fixture_assessment"]["half_life_check"]
         screen = missing
@@ -56,12 +63,14 @@ def parameter_table(bundle: dict, language: str) -> str:
             else:
                 result = "within screening limits" if english else "判定基準内"
             screen = f"{check['ratio']:.3f} {result}"
-        dose = "; ".join(f"{name}: {arm['dose_mg']} mg" for name, arm in drug["spec"]["regimen"]["arms"].items())
+        regimen = drug["spec"]["regimen"]
+        route = (regimen.get("dose_reference") or {}).get("route") or regimen["route"]
+        dose = "; ".join(f"{name}: {arm['dose_mg']:.6g} mg" for name, arm in regimen["arms"].items())
         if drug["fixture_assessment"]["dose_context"].get("dose_reference"):
             dose += " · cited single dose" if english else "・出典付き単回設定"
         else:
             dose += " · usual dose unverified" if english else "・常用量未確認"
-        cells = [drug["slug"], drug["spec"]["regimen"]["route"], *values, basis,
+        cells = [drug["slug"], route, *values, basis,
                  drug["simulation_validity"]["status"], screen, dose]
         lines.append("| " + " | ".join(cells) + " |")
     lines.extend(["", "## Sources, conversions and downloads" if english else "## 出典・変換・確認状態", ""])

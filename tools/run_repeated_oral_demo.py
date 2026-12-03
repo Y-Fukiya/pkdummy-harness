@@ -31,6 +31,7 @@ except ModuleNotFoundError:
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools import __version__
 from tools.run_directory import reserve_run_directory
 from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_repeated_nca import make_repeated_nca
@@ -691,6 +692,7 @@ def _write_repeated_workflow_artifacts(
         manifest,
         {
             "purpose": "pk_fixture_repeated_oral_workflow",
+            "harness_version": __version__,
             "fixture_context": fixture_context,
             "status": status,
             "validation_status": validation_status,
@@ -970,6 +972,7 @@ def run_repeated_oral_demo(
         demo_manifest,
         {
             "purpose": "repeated_oral_trough_steady_state_demo_set",
+            "harness_version": __version__,
             "fixture_context": fixture_context,
             "status": status,
             "validation_status": validation_status,

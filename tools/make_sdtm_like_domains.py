@@ -25,9 +25,11 @@ from typing import Any
 import yaml
 
 try:
+    from assay import spec_lloq, lloq_for_unit
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
+    from tools.assay import spec_lloq, lloq_for_unit
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 
@@ -211,23 +213,21 @@ def _arm_infusion_h(spec: dict[str, Any], arm: str) -> float:
     return infusion_h
 
 
-def _spec_lloq(spec: dict[str, Any]) -> float | None:
-    assay = spec.get("assay") or {}
-    model = spec.get("model") or {}
-    model_assay = model.get("assay") or {}
-    for value in (
-        assay.get("lloq"),
-        spec.get("lloq"),
-        model_assay.get("lloq"),
-        model.get("lloq"),
-    ):
-        if isinstance(value, dict):
-            parsed = _to_float(value.get("value"))
-        else:
-            parsed = _to_float(value)
-        if parsed is not None and parsed > 0:
-            return parsed
-    return None
+def _pc_result(conc: float | None, unit: str, lloq: tuple[float, str] | None) -> dict[str, str]:
+    limit = lloq_for_unit(lloq, unit)
+    threshold = format(limit, ".15g") if limit is not None else ""
+    blq = conc is not None and limit is not None and conc < limit
+    value = "" if conc is None else _format_number(conc)
+    if limit is not None and conc is not None:
+        value = format(conc, ".15g")
+    return {
+        "PCORRES": f"<{threshold}" if blq else value,
+        "PCSTRESN": "" if blq else value,
+        "PCLLOQ": threshold,
+        "PCSTAT": "BLQ" if blq else "",
+        "PCREASND": "Below lower limit of quantification" if blq else "",
+        "PCBLFL": "Y" if blq else "",
+    }
 
 
 def _iso_from_hours(start: datetime, hours: float | None) -> str:
@@ -555,11 +555,11 @@ def _make_pc(
     study_start: datetime,
     conc_col: str,
     conc_unit: str | None,
-    lloq: float | None = None,
+    lloq: tuple[float, str] | None = None,
 ) -> list[dict[str, Any]]:
     helper_fields = [
         field
-        for field in ("TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF")
+        for field in ("TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSE_PHASE", "IPRED_0PLUS")
         if any(field in row for row in clinical_rows)
     ]
     repeated_pc = any(field in helper_fields for field in ("TROUGHFL", "SSNCAFL"))
@@ -573,7 +573,6 @@ def _make_pc(
         if conc is None:
             conc = _to_float(row.get("DV") or row.get("CP") or row.get("IPRED"))
         unit = _pc_conc_unit_from_row(row, conc_col=conc_col, conc_unit=conc_unit)
-        blq = conc is not None and lloq is not None and conc < lloq
         pc_row = {
             "STUDYID": str(row.get("STUDYID") or study_id),
             "DOMAIN": "PC",
@@ -581,14 +580,9 @@ def _make_pc(
             "PCSEQ": subject_pc_seq[usubjid] if repeated_pc else seq,
             "PCTESTCD": "DRUGCONC",
             "PCTEST": "Drug Concentration",
-            "PCORRES": conc if conc is not None else "",
+            **_pc_result(conc, unit, lloq),
             "PCORRESU": unit,
-            "PCSTRESN": conc if conc is not None else "",
             "PCSTRESU": unit,
-            "PCLLOQ": lloq if lloq is not None else "",
-            "PCSTAT": "BLQ" if blq else "",
-            "PCREASND": "Below lower limit of quantification" if blq else "",
-            "PCBLFL": "Y" if blq else "",
             "PCMDV": row.get("MDV") or row.get("mdv") or "",
             "PCDTC": _iso_from_hours(study_start, time_h),
             "PCTPT": row.get("TPT") or "",
@@ -614,8 +608,8 @@ def _clinical_pc_match_map(
     study_id: str,
     conc_col: str,
     conc_unit: str | None,
-) -> dict[tuple[str, str, str], tuple[float, str]]:
-    match_map: dict[tuple[str, str, str], tuple[float, str]] = {}
+) -> dict[tuple[str, str, str], tuple[float, str, dict[str, str]]]:
+    match_map: dict[tuple[str, str, str], tuple[float, str, dict[str, str]]] = {}
     for seq, row in enumerate(clinical_rows, start=1):
         conc = _pc_conc_from_row(row, conc_col=conc_col)
         if conc is None:
@@ -624,13 +618,13 @@ def _clinical_pc_match_map(
         usubjid = str(row.get("USUBJID") or _subject_key(study_id, row.get("ID"), fallback=seq))
         tptnum = _norm_num(row.get("TPTNUM"))
         if tptnum:
-            match_map[("tptnum", usubjid, tptnum)] = (conc, unit)
+            match_map[("tptnum", usubjid, tptnum)] = (conc, unit, row)
         tpt = _norm_text(row.get("TPT"))
         if tpt:
-            match_map[("tpt", usubjid, tpt)] = (conc, unit)
+            match_map[("tpt", usubjid, tpt)] = (conc, unit, row)
         time_h = _norm_num(row.get("TIME_H") or row.get("time") or row.get("TIME") or row.get("NOMTIME_H"))
         if time_h:
-            match_map[("time", usubjid, time_h)] = (conc, unit)
+            match_map[("time", usubjid, time_h)] = (conc, unit, row)
     return match_map
 
 
@@ -660,11 +654,14 @@ def _fill_existing_pc_skeleton(
     conc_col: str,
     conc_unit: str | None,
     overwrite_existing_pc_conc: bool,
+    lloq: tuple[float, str] | None,
 ) -> tuple[list[str], list[dict[str, str]], list[str]]:
     fieldnames, pc_rows = _read_csv(pc_csv)
     _validate_existing_domain_csv(domain="PC", fieldnames=fieldnames)
     out_fields = _ensure_fields(fieldnames, ["PCORRES", "PCORRESU", "PCSTRESN", "PCSTRESU", "PCLLOQ", "PCSTAT", "PCREASND", "PCBLFL", "PCMDV"])
     match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id, conc_col=conc_col, conc_unit=conc_unit)
+    phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in r for r in clinical_rows)]
+    out_fields = _ensure_fields(out_fields, phase_fields)
     matched = 0
     unmatched_blank = 0
     for row in pc_rows:
@@ -672,7 +669,7 @@ def _fill_existing_pc_skeleton(
         unit = ""
         for key in _existing_pc_keys(row):
             if key in match_map:
-                conc, unit = match_map[key]
+                conc, unit, sample = match_map[key]
                 break
         has_existing = not _is_blank(row.get("PCSTRESN")) or not _is_blank(row.get("PCORRES"))
         if conc is None:
@@ -684,6 +681,21 @@ def _fill_existing_pc_skeleton(
             value = _format_number(conc)
             row["PCORRES"] = value
             row["PCSTRESN"] = value
+            if lloq is not None:
+                for unit_field in ("PCORRESU", "PCSTRESU"):
+                    existing_unit = row.get(unit_field)
+                    if existing_unit and existing_unit.casefold() != unit.casefold():
+                        raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
+                row.update(_pc_result(conc, unit, lloq))
+            for field in phase_fields:
+                row[field] = sample.get(field, "")
+            if all(_is_blank(row.get(field)) for field in ("PCELTM", "TIME_H", "NOMTIME_H", "TIME", "time")):
+                # A skeleton can match on a visit number alone. Keep the actual
+                # sample time available to downstream ADPC/NCA/PopPK writers.
+                time = _to_float(sample.get("TIME_H"))
+                if time is not None:
+                    out_fields = _ensure_fields(out_fields, ["PCELTM"])
+                    row["PCELTM"] = f"PT{_format_number(time)}H"
         if _is_blank(row.get("PCORRESU")):
             row["PCORRESU"] = unit or "ng/mL"
         if _is_blank(row.get("PCSTRESU")):
@@ -858,6 +870,7 @@ def make_sdtm_like_domains(
             conc_col=pc_conc_col,
             conc_unit=pc_conc_unit,
             overwrite_existing_pc_conc=overwrite_existing_pc_conc,
+            lloq=spec_lloq(spec),
         )
         warnings.extend(pc_warnings)
     else:
@@ -867,7 +880,7 @@ def make_sdtm_like_domains(
             study_start=start,
             conc_col=pc_conc_col,
             conc_unit=pc_conc_unit,
-            lloq=_spec_lloq(spec),
+            lloq=spec_lloq(spec),
         )
         pc_fields = [
             "STUDYID",
@@ -892,7 +905,7 @@ def make_sdtm_like_domains(
         ]
         pc_fields.extend(
             field
-            for field in ("TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF")
+            for field in ("TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSE_PHASE", "IPRED_0PLUS")
             if any(field in row for row in clinical_rows)
         )
 

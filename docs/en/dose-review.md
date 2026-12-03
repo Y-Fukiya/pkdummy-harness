@@ -15,6 +15,37 @@ Commit [`a35869e`](https://github.com/Y-Fukiya/pkdummy-harness/commit/a35869e773
 This page was published from commit <a href="https://github.com/Y-Fukiya/pkdummy-harness/commit/{{ site.github.build_revision }}"><code>{{ site.github.build_revision | slice: 0, 7 }}</code></a>.
 {% endif %}
 
+## Compare the sample viewer with the validation record
+{: #sample-validation}
+
+The December 2 Python audit checked dose events and PK for two identical typical subjects per drug, with individual variation and residual error switched off. The current Python column recalculates one typical subject using the registered drug settings. The mrgsolve column uses each of 50 simulated subjects’ model predictions over the full calculation grid, including individual variation. Both current columns use the same terminal-slope method and check for extrapolated AUC.
+
+For each subject, extrapolated AUC (%) is 100 × (AUC₀–∞ − AUC₀–last) / AUC₀–∞. The median and the count above 20% use subjects with estimable AUC₀–∞. The viewer samples all drugs from 0 to 72 h. The full calculation grid ends at the time specified for the drug, rounded up to the next grid point when necessary. When follow-up is short relative to the half-life, agreement with Dose/CL alone tells us little about observed exposure. The fixture flags cases above 20% and cases with an unestimable AUC separately and accounts for them in the overall check.
+
+{% include sample_validation_table.html lang="en" %}
+
+For tizanidine, the current mrgsolve median terminal half-life is 2.74 h against a target of 2.5 h (OK). For omeprazole, the median is 0.610 h and agrees with the model terminal half-life calculated from each subject’s CL, V and KA. The absorption-limited terminal half-life still differs from the elimination half-life derived from CL and V, so the overall result remains FAILED. For motavizumab YTE, all 50 subjects exceed 20% extrapolated AUC, with a median of 97.63%.
+
+<a href="https://raw.githubusercontent.com/Y-Fukiya/pkdummy-harness/{{ site.github.build_revision | default: 'main' }}/docs/_data/sample_validation.csv">Open the comparison CSV</a> · <a href="{{ '/samples/' | relative_url }}">Inspect the drug-level checks and sampling data (Japanese viewer)</a>
+
+### Compare the motavizumab groups over the same window
+
+The registered grids end at 72 h for YTE and 168 h for MEDI-524. These settings, including the much longer CDA1 grid, do not target a common fraction of the terminal phase. The last column in the table uses only the same ten sampling times for each drug and recalculates the extrapolated fraction from model predictions.
+
+To isolate the effect of follow-up, we simulated one typical subject per group without interindividual or residual variability on a 15-minute grid. The longer window of 10,200 h is five times the longer of the two target half-lives (2,040 h). Extending follow-up from 72 to 10,200 h lowered the extrapolated fraction from 97.59% to 3.13% for YTE and from 90.48% to 0.0000684% for MEDI-524. This sensitivity calculation uses the existing model parameters. Choosing a sampling schedule for an actual study requires separate evidence.
+
+```sh
+for drug in motavizumab_yte motavizumab_medi_524; do
+  for end in 72 10200; do
+    out="outputs/window_comparison/${drug}_${end}"
+    Rscript --vanilla tools/mrgsolve_runner.R --spec "drugs/$drug/spec_pk1_iv.yml" \
+      --out "$out/sim_full.csv" --n-subjects 1 --no-iiv --no-residual --dt-h 0.25 --t-end-h "$end"
+    python3 -m tools.validate_simulation "$out/sim_full.csv" --spec "drugs/$drug/spec_pk1_iv.yml" \
+      --pk "drugs/$drug/pk.yml" --targets "drugs/$drug/targets.yml" --out-md "$out/check.md"
+  done
+done
+```
+
 ## Which doses changed?
 
 In release `1861c8a`, 28 drugs had a dose of 100 mg per administration. The December 2 revision changed 26 of those doses. Albuterol also changed from 1 mg to 0.4 mg, bringing the total to 27 changes. The cited sources support the retained 100 mg doses for metoprolol and moclobemide.
@@ -43,7 +74,7 @@ Each specification identifies its source population in `regimen.dose_reference.s
 - **Dose events.** Python and R read the route, amount per administration and duration of input from the same specification. The output manifest preserves the dose evidence in `dose_reference` or `fixture_context.dose_reference`.
 - **PK validity.** External validation of clearance (CL), volume of distribution (V), absorption and interindividual variability requires additional evidence. An AUC calculated as dose/CL or F × dose/CL checks arithmetic consistency. A comparison with independent published data requires matching the dose, formulation, population and sampling interval. [Reading the run results]({{ '/en/guide/' | relative_url }}#results)
 
-At time zero for an intravenous bolus, the analytical solution gives the concentration immediately after dosing. The R observation row gives the concentration immediately before dosing. The audit checks the administration itself in the time-zero event row and compares concentrations at matching positive times.
+Current Python and R IV bolus output records a predose observation at time zero (`DOSE_PHASE=PREDOSE`). Its `CP` and `IPRED` are predose predictions and its `DV` is the simulated predose measurement. The individual prediction immediately after the bolus (0+) is stored separately in `IPRED_0PLUS` on the same row. PopPK input orders the predose observation before the dose event. In the December 2 audit, the older analytical output represented 0+ and the R output represented predose. Concentrations were compared at matching positive times.
 
 ## Run record for December 2, 2026
 

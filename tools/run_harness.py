@@ -24,6 +24,7 @@ import yaml
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools import __version__
 from tools.run_demo_set import run_demo_set
 from tools.run_repeated_oral_demo import run_repeated_oral_demo
 from tools.validate_harness_config import validate_harness_config
@@ -86,6 +87,7 @@ def _manifest_common(
 ) -> dict[str, Any]:
     return {
         "purpose": "pk_fixture_harness_entrypoint",
+        "harness_version": __version__,
         "mode": mode,
         "status": status,
         "created_at": datetime.now().isoformat(timespec="seconds"),
@@ -156,6 +158,7 @@ def _run_demo_set_mode(config: dict[str, Any], *, config_path: Path) -> HarnessR
         fail_rel=float(validation.get("fail_rel", 0.50)),
         allow_validation_failed=validation.get("allow_failed", True),
         variability=simulation.get("variability"),
+        assays=config.get("assays"),
         n_subjects_override=(
             int(simulation["n_subjects"]) if simulation.get("n_subjects") is not None else None
         ),

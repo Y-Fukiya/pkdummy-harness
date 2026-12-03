@@ -123,6 +123,7 @@ type PharmacologyClaim = {
 type FixtureLocalizedText = { ja: string; en: string };
 
 type DoseReference = {
+  route?: string;
   source_dose: number;
   source_unit: string;
   source_url: string;
@@ -438,9 +439,8 @@ function numberValue(value: unknown): number | null {
 function formatValue(value: unknown, lang: Language): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "number") {
-    if (Math.abs(value) > 0 && Math.abs(value) < 0.001) return value.toExponential(3);
     return value.toLocaleString(lang === "ja" ? "ja-JP" : "en-US", {
-      maximumFractionDigits: 4,
+      maximumSignificantDigits: 6,
     });
   }
   if (Array.isArray(value)) return value.map((item) => formatValue(item, lang)).join(" – ");
@@ -463,8 +463,20 @@ function localizedText(value: unknown, lang: Language, limit = 180): string {
   return shortText(value, lang, limit);
 }
 
+function executionRoute(drug: Drug): string {
+  const regimen = record(drug.spec.regimen);
+  return String(drug.fixture_assessment.dose_context.dose_reference?.route ?? regimen.route ?? drug.route ?? "");
+}
+
+function usesSharedAbsorption(drug: Drug): boolean {
+  const theta = record(record(drug.spec.model).theta);
+  return theta.KA === 1.2 && theta.ALAG1 === 0.5;
+}
+
 function routeLabel(route: unknown, lang: Language): string {
   const value = String(route ?? "").toLowerCase();
+  if (value === "iv_bolus") return lang === "ja" ? "静注ボーラス" : "IV bolus";
+  if (value === "iv_infusion") return lang === "ja" ? "静脈内点滴" : "IV infusion";
   if (value.includes("iv") || value.includes("intraven")) return copy[lang].iv;
   if (value.includes("sl") || value.includes("subling")) return copy[lang].sublingual;
   if (value.includes("po") || value.includes("oral")) return copy[lang].oral;
@@ -516,12 +528,7 @@ function FixtureContext({ drug, lang }: { drug: Drug; lang: Language }) {
   const check = drug.fixture_assessment.half_life_check;
   const population = record(record(drug.targets.scenario).population);
   const reference = drug.fixture_assessment.dose_context.dose_reference;
-  const regimen = record(drug.spec.regimen);
-  const route = regimen.route === "iv_bolus"
-    ? (lang === "ja" ? "静注ボーラス" : "IV bolus")
-    : regimen.route === "iv_infusion"
-      ? (lang === "ja" ? "静脈内点滴" : "IV infusion")
-      : routeLabel(regimen.route ?? drug.route, lang);
+  const route = routeLabel(executionRoute(drug), lang);
   const scopeNames: Record<string, string> = {
     single_administration: lang === "ja" ? "1回分の投与" : "One administration",
     bolus_component_only: lang === "ja" ? "ボーラス部分" : "Bolus component",
@@ -708,9 +715,7 @@ function parameterRows(drug: Drug, lang: Language) {
 function metricNumber(value: unknown): string {
   const number = numberValue(value);
   if (number === null) return "—";
-  if (number === 0) return "0";
-  if (Math.abs(number) < 1) return number.toPrecision(3);
-  return number.toFixed(number >= 100 ? 0 : 2);
+  return String(Number(number.toPrecision(6)));
 }
 
 function SourceList({ drug, lang }: { drug: Drug; lang: Language }) {
@@ -851,7 +856,7 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
           </p>
         </div>
         <div className="detail-badges">
-          <span className="route-badge">{routeLabel(drug.route, lang)}</span>
+          <span className="route-badge">{routeLabel(executionRoute(drug), lang)}</span>
           <span className={statusClass(drug)}>{statusForDrug(drug, lang)}</span>
           {drug.simulation_validity.source_correction_date && <span className="status context">{lang === "ja" ? "原典修正済み" : "Source corrected"}</span>}
         </div>
@@ -893,6 +898,11 @@ function DetailView({ drug, lang, onBack }: { drug: Drug; lang: Language; onBack
         const note = lang === "en" ? update.note_en ?? update.note : update.note;
         return typeof note === "string" ? [note] : [];
       })} />
+
+      {usesSharedAbsorption(drug) && <p className="panel">
+        {lang === "ja" ? "この薬剤の KA = 1.2 h⁻¹ と ALAG1 = 0.5 h は共通の吸収仮定です。薬剤・製剤固有の吸収を裏付ける値ではありません。" : "KA = 1.2 h⁻¹ and ALAG1 = 0.5 h are shared modeling assumptions. They provide no drug- or formulation-specific evidence for absorption."}
+        {drug.slug === "omeprazole" && <> {lang === "ja" ? "このモデルでは KA < CL/V のため、経口の終末半減期は吸収律速（flip-flop）です。" : "In this model, KA < CL/V makes the oral terminal half-life absorption-limited (flip-flop)."} <a href={handbookPath(lang, "dose-review/")}>{lang === "ja" ? "半減期の比較結果" : "Half-life comparisons"}</a></>}
+      </p>}
 
       <section className="panel decision-panel" id="about" tabIndex={-1}>
         <div className="section-heading">
@@ -1116,16 +1126,17 @@ function Catalog({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return bundle.drugs.filter((drug) => {
-      const matchesRoute = route === "all" || routeCode(drug.route) === route;
+      const actualRoute = executionRoute(drug);
+      const matchesRoute = route === "all" || route === actualRoute || routeCode(actualRoute) === route;
       if (!matchesRoute) return false;
       if (!needle) return true;
       const haystack = JSON.stringify(drug).toLowerCase();
       return haystack.includes(needle);
     });
   }, [bundle.drugs, query, route]);
-  const oralCount = bundle.drugs.filter((drug) => routeCode(drug.route) === "po").length;
-  const sublingualCount = bundle.drugs.filter((drug) => routeCode(drug.route) === "sl").length;
-  const ivCount = bundle.drugs.filter((drug) => routeCode(drug.route) === "iv").length;
+  const oralCount = bundle.drugs.filter((drug) => routeCode(executionRoute(drug)) === "po").length;
+  const sublingualCount = bundle.drugs.filter((drug) => routeCode(executionRoute(drug)) === "sl").length;
+  const ivCount = bundle.drugs.filter((drug) => routeCode(executionRoute(drug)) === "iv").length;
   const sourceCount = bundle.drugs.reduce((sum, drug) => sum + drug.sources.length, 0);
   const reviewCount = bundle.drugs.filter((drug) => hasOpenReview(drug)).length;
   const citationNoteCount = bundle.drugs.filter((drug) => !hasOpenReview(drug) && hasCitationGap(drug)).length;
@@ -1144,6 +1155,9 @@ function Catalog({
           <div className="hero-note readiness-note"><span className="dot" /> {lang === "ja"
             ? `原典修正 2026-10-28。全${parameterAudit.drug_count}薬剤とも臨床モデルとしては未承認です。`
             : `Source corrections updated 2026-10-28. None of the ${parameterAudit.drug_count} drugs is approved as a clinical model.`}</div>
+          <p>{lang === "ja"
+            ? `${bundle.drugs.filter(usesSharedAbsorption).length}剤は吸収速度定数 KA = 1.2 h⁻¹、ラグ時間 ALAG1 = 0.5 h を共通の仮定として使います。薬剤・製剤別の吸収の裏付けはありません。オメプラゾールのモデルでは KA < CL/V のため、経口の終末相が吸収律速（flip-flop）になります。`
+            : `${bundle.drugs.filter(usesSharedAbsorption).length} fixtures share the same assumed absorption rate (KA = 1.2 h⁻¹) and lag (ALAG1 = 0.5 h). These values supply no drug- or formulation-specific evidence for absorption. In the omeprazole model, KA < CL/V produces an absorption-limited oral terminal phase (flip-flop).`} <a href={handbookPath(lang, "dose-review/")}>{lang === "ja" ? "半減期の比較結果" : "Half-life comparisons"}</a></p>
           <p><a href={handbookPath(lang, "parameter-values/")}>{lang === "en" ? "Parameter table and CSV downloads" : "パラメータの一覧表・CSV"}</a></p>
           <a className="mobile-catalog-jump" href="#catalog-section">{t.mobileCatalogJump} →</a>
         </div>
@@ -1161,6 +1175,7 @@ function Catalog({
             <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} /></label>
             <select value={route} onChange={(event) => setRoute(event.target.value)} aria-label={t.route}>
               <option value="all">{t.allRoutes}</option><option value="po">{t.oral}</option><option value="sl">{t.sublingual}</option><option value="iv">{t.iv}</option>
+              <option value="iv_bolus">{routeLabel("iv_bolus", lang)}</option><option value="iv_infusion">{routeLabel("iv_infusion", lang)}</option>
             </select>
           </div>
         </div>
@@ -1172,7 +1187,7 @@ function Catalog({
               const derived = record(drug.derived);
               return (
                 <button className="drug-card" id={`card-${drug.slug}`} key={drug.slug} onClick={() => onOpen(drug.slug)} type="button">
-                  <div className="drug-card-top"><span className="route-badge">{routeLabel(drug.route, lang)}</span><span className={statusClass(drug)}>{statusForDrug(drug, lang)}</span></div>
+                  <div className="drug-card-top"><span className="route-badge">{routeLabel(executionRoute(drug), lang)}</span><span className={statusClass(drug)}>{statusForDrug(drug, lang)}</span></div>
                   <h3>{drug.name}</h3><p className="slug">{drug.slug}</p><p className="card-dose">{drug.fixture_assessment.dose_context.dose_reference ? (lang === "ja" ? "出典付き単回設定" : "Source-referenced dose") : (lang === "ja" ? "計算用・常用量未確認" : "Computational; usual dose not verified")} · {doseLabel(drug)}</p>
                   <div className={`pharmacology-card-status ${pharmacologyStatusClass(drug)}`}><span aria-hidden="true" />{pharmacologyStatusForDrug(drug, lang)}</div>
                   <div className="drug-card-values"><div><span>{parameterLabel("CL", parsed.clearance_basis, lang)}</span><strong>{metricNumber(derived.CL_abs_L_per_h_at_70kg)}</strong><small>L/h · 70 kg</small></div><div><span>{parameterLabel("V", parsed.volume_basis, lang)}</span><strong>{metricNumber(derived.V_abs_L_at_70kg)}</strong><small>L · 70 kg</small></div><div><span>{lang === "ja" ? "t½ 参照・検証用" : "t½ source; check only"}</span><strong>{metricNumber(parsed.half_life_h)}</strong><small>h</small></div><div><span>{lang === "ja" ? "t½ モデル暗黙値" : "t½ model-implied"}</span><strong>{metricNumber(drug.fixture_assessment.half_life_check.implied_h)}</strong><small>h</small></div></div>
@@ -1185,8 +1200,8 @@ function Catalog({
       </section>
 
       <section className="panel correction-panel" aria-label={lang === "ja" ? "現行データ" : "Current data"}>
-        <span className="eyebrow">CURRENT SNAPSHOT · 2026-10-28</span>
         <h2>{lang === "ja" ? "実行specと表示値を統一しました" : "Displayed values match execution specs"}</h2>
+        <p>{lang === "ja" ? "表とカードのPKパラメータは最大6有効桁で表示しています。実行には元のYAML値を使います。" : "Parameter tables and cards display at most six significant digits. The model uses the original YAML values."}</p>
         <p>{lang === "ja" ? "CL・V・F1・投与経路・INDEXと表示データの一致を公開前に検査しています。数値の整合性は臨床的な妥当性の証明ではありません。" : "CL, V, F1, route, INDEX and displayed data are checked together before publication. Numerical consistency does not establish clinical validity."}</p>
         <a href={handbookPath(lang, "parameter-corrections/")}>{lang === "ja" ? "2026-10-28の原典修正と残る制約" : "2026-10-28 source corrections and remaining limitations"} ↗</a>
       </section>
@@ -1234,7 +1249,7 @@ export default function Home({ language }: { language?: Language }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const savedRoute = params.get("route");
-    setRoute(savedRoute && ["po", "iv", "sl"].includes(savedRoute) ? savedRoute : "all");
+    setRoute(savedRoute && ["po", "iv", "sl", "iv_bolus", "iv_infusion"].includes(savedRoute) ? savedRoute : "all");
     setQuery(params.get("q") ?? "");
     if (!language && params.get("lang") === "en") setLocalLanguage("en");
     setInitialized(true);

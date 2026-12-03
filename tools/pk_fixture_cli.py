@@ -10,7 +10,13 @@ from __future__ import annotations
 import importlib
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools import __version__
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,7 @@ def _help_text(*, show_all: bool = False) -> str:
         "",
         "Usage:",
         "  python -m tools.pk_fixture_cli <command> [args...]",
+        "  python -m tools.pk_fixture_cli --version",
         "  (run from the repository root)",
     ]
     titles = COMMAND_GROUPS if show_all else ("Choose a workflow", "Environment")
@@ -71,9 +78,9 @@ def _help_text(*, show_all: bool = False) -> str:
             "",
             "Examples:",
             "  python -m tools.pk_fixture_cli doctor",
-            "  python -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk",
+            "  python -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out-dir outputs/first_pk",
             "  python -m tools.pk_fixture_cli run harness_examples/demo_set.yml",
-            "  python -m tools.pk_fixture_cli workflow --sim-full outputs/first_pk/triazolam/raw/sim_full.csv --drug triazolam --times 0,1,2 --out-dir outputs/resampled_pk",
+            "  python -m tools.pk_fixture_cli workflow --sim-full outputs/first_pk/alprazolam/raw/sim_full.csv --drug alprazolam --times 0,1,2 --out-dir outputs/resampled_pk",
             "",
             "Boundary:",
             "  Generated data are workflow fixtures, not clinical inference or dose-selection evidence.",
@@ -92,6 +99,9 @@ def _load_main(module_name: str) -> Callable[[list[str] | None], int]:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["--version"]:
+        print(__version__)
+        return 0
     if args == ["--help-all"]:
         print(_help_text(show_all=True))
         return 0

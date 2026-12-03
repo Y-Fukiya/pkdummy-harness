@@ -56,3 +56,9 @@ def test_harmonic_mean_no_longer_falls_through_to_arithmetic() -> None:
     summary = summarize_metrics(_metrics([1.0, 2.0, 4.0]))
     # The whole point: requesting harmonic must NOT return the arithmetic mean.
     assert _target_observed(summary, "t_half", {"summary": "harmonic_mean"}) != summary["half_life_h_mean"]
+
+
+def test_unspecified_or_approximate_half_life_uses_median_for_a_skewed_population():
+    summary = summarize_metrics(_metrics([1.0, 2.0, 100.0]))
+    for setting in ({}, {"summary": "reported_approximate"}):
+        assert _target_observed(summary, "t_half", setting) == 2.0

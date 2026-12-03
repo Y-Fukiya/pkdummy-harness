@@ -44,7 +44,7 @@ ui <- fluidPage(
   ),
   sidebarLayout(
     sidebarPanel(width = 3,
-      selectInput("drug", "薬剤", choices = setNames(catalog$slug, paste(catalog$name, "·", catalog$route)), selected = "apixaban"),
+      selectInput("drug", "薬剤", choices = setNames(catalog$slug, paste(catalog$name, "·", catalog$route)), selected = "alprazolam"),
       radioButtons("scale", "濃度軸", choices = c("線形" = "linear", "対数" = "log"), inline = TRUE),
       selectInput("subject", "採血データの被験者", choices = c("全50例" = "all")),
       radioButtons("measure", "採血データの表示値", choices = c("観測fixture (DV)" = "DV", "モデル予測 (IPRED)" = "IPRED")),
@@ -55,7 +55,7 @@ ui <- fluidPage(
       p(class = "muted", "CSVは選択薬剤の全被験者分です。表示の丸めを適用せず保存します。"),
       hr(),
       p(class = "muted", paste("生成日時 (UTC):", bundle$created_at)),
-      p(class = "muted", paste("乱数seed:", bundle$seed)),
+      p(class = "muted", paste("ハーネス", bundle$harness_version, "／ seed", bundle$seed)),
       p(class = "muted", "ブラウザ内ではR/Shinyが保存済み結果を読み込みます。mrgsolveの再実行はローカルRで行います。")
     ),
     mainPanel(width = 9,
@@ -65,9 +65,9 @@ ui <- fluidPage(
           div(class = "card", h3("モデル予測の分布"),
               p(class = "muted", "全50例のIPRED中央値と5–95パーセンタイル。帯は個体間の分布であり、信頼区間ではありません。"),
               plotOutput("profile", height = "350px"),
-              p(class = "muted", "表示用に元の計算時点から最大201点を選択しています。対数軸では非陽性値を表示しません。")),
+              p(class = "muted", "表示用に計算グリッドから最大201点を選びました。静注ボーラスの曲線は投与直後のモデル値（0+）から開始します。対数軸には正の予測値を表示します。")),
           div(class = "card", h3("採血時点の濃度"), plotOutput("observations", height = "300px"),
-              p(class = "muted", "0, 0.5, 1, 2, 4, 8, 12, 24, 48, 72 h の元データを表示。投与イベント行は除外しています。"))
+              p(class = "muted", "全薬剤で同じ10時点（0、0.5、1、2、4、8、12、24、48、72 h）の採血行を表示します。時刻0の採血は投与前です。CSVのIPRED_0PLUSは静注ボーラスの投与直後のモデル値です。"))
         ),
         tabPanel("採血データ", div(class = "card table-wrap", h3("選択した被験者のデータ"),
           p(class = "muted", "画面は先頭100行。全行はCSVで取得できます。"), tableOutput("sample_table"))),
@@ -79,9 +79,17 @@ ui <- fluidPage(
           selectInput("source_file", "実行時の入力ファイル", choices = c("pk.yml", "spec", "targets.yml")),
           verbatimTextOutput("source_text"), downloadButton("download_input", "このYAMLを保存"))),
         tabPanel("検証結果", div(class = "card", h3("元の計算グリッド全体での検証"),
-          uiOutput("validation_notes"), verbatimTextOutput("validation"),
-          p(class = "muted", "OKはこのfixture検証基準に対する結果です。臨床モデルの妥当性を示すものではありません。"))),
-        tabPanel("37薬剤一覧", div(class = "card table-wrap", h3("公開サンプル一覧"), tableOutput("catalog_table")))
+          uiOutput("validation_notes"),
+          tags$a(href = "../../dose-review/", `data-doc` = "dose-review/", target = "_top", "37剤の比較表と過去の監査条件"),
+          h4("何と比較したか"), div(class = "table-wrap", tableOutput("validation")),
+          h4("AUCの外挿と観察期間"), uiOutput("window_note"),
+          div(class = "table-wrap", tableOutput("coverage")),
+          p("外挿率は最終評価可能時点から先の面積がAUC∞に占める割合です。20%超をこの教材の要確認条件とし、算出不能例も別に数えます。AUCの計算値が目標に近くても、観察期間が短い場合は外挿に依存します。"),
+          h4("終末半減期の求め方"), uiOutput("fit_note"),
+          tags$a(href = "../../features/#blq", `data-doc` = "features/#blq", target = "_top", "測定法の定量下限を使うBLQの実行例"),
+          div(class = "table-wrap", tableOutput("terminal_fits")),
+          p(class = "muted", "個人別の選択区間・判定は「設定・出典・検証を保存」のJSONにも収録しています。"))),
+        tabPanel("37薬剤一覧", div(class = "card table-wrap", h3("公開サンプル一覧"), uiOutput("status_counts"), tableOutput("catalog_table"), tags$a(href = "../../dose-review/", `data-doc` = "dose-review/", target = "_top", "検証結果ページで37剤を比較する")))
       ),
       div(class = "note", "SDTM/ADaM/NCA/PopPK処理系の開発・検証用の合成データです。実患者の観測結果、投与量の推奨、臨床推論を提供するものではありません。")
     )
@@ -107,8 +115,9 @@ server <- function(input, output, session) {
     route <- catalog$route[match(m$slug, catalog$slug)]
     div(class = "metrics", metric(m$name, route, "投与経路"),
         metric("仮想被験者", m$run$counts$subjects, "単回投与 / mrgsolve"),
-        metric("計算期間", paste0(max(profiles()$TIME_H), " h"), m$run$units$concentration),
-        metric("Fixture検証", m$validation$status, "詳細は「検証結果」"))
+        metric("計算期間", paste0(max(profiles()$TIME_H), " h"), "共通の採血データは72 hまで"),
+        metric("今回のmrgsolve", m$validation$status, "50例・全計算グリッド"),
+        metric("2026年12月2日 Python", m$historical_python_status, "変動なし・当時の判定法"))
   })
   output$profile <- renderPlot({
     p <- profiles()
@@ -137,7 +146,19 @@ server <- function(input, output, session) {
     grid(col = "#edf1f3")
   }, res = 110)
   output$sample_table <- renderTable(head(selected(), 100), digits = 6, striped = TRUE)
-  output$catalog_table <- renderTable(catalog, striped = TRUE)
+  output$status_counts <- renderUI({
+    counts <- function(x) {
+      by_status <- table(factor(x, levels = c("OK", "WARN", "FAILED")))
+      paste(names(by_status), as.integer(by_status), sep = " ", collapse = "／")
+    }
+    tagList(p(paste("今回のmrgsolve（50例）", counts(catalog$validation_status))),
+            p(paste("2026年12月2日のPython監査（変動なし）", counts(catalog$historical_python_status))))
+  })
+  output$catalog_table <- renderTable(data.frame(
+    薬剤 = catalog$name, 経路 = catalog$route, 計算終了時刻h = catalog$t_end_h,
+    今回のmrgsolve = catalog$validation_status, 旧Python監査 = catalog$historical_python_status,
+    check.names = FALSE), striped = TRUE)
+
   output$parameters <- renderTable({
     m <- metadata(); theta <- m$spec$model$theta
     values <- c(theta, list(clearance_basis = m$pk$pk_parsed$clearance_basis,
@@ -164,11 +185,78 @@ server <- function(input, output, session) {
     if (identical(input$source_file, "spec")) grep("^spec_pk1_", names(metadata()$inputs), value = TRUE)[1] else input$source_file
   })
   output$source_text <- renderText({ req(source_name()); metadata()$inputs[[source_name()]]$text })
+  fmt <- function(value, digits = 4L) {
+    if (is.null(value) || !length(value) || !is.finite(value)) return("算出不能")
+    format(signif(value, digits), trim = TRUE)
+  }
   output$validation_notes <- renderUI({
-    v <- metadata()$validation
-    tagList(h4(paste("Status:", v$status)), lapply(c(v$failures, v$warnings), function(text) div(class = "note", text)))
+    m <- metadata()
+    tagList(
+      p(paste0("今回のmrgsolveは ", m$validation$status, "。薬剤の設定に従って個体差と残差誤差を生成し、50例のモデル予測（IPRED）を検査しました。")),
+      p(paste0("12月2日のPython監査は ", m$historical_python_status,
+               "。同じ典型値で個体差・残差誤差を切り、当時の終末3点と判定法で照合した記録です。対象集団、推定法、AUC外挿率の点検条件が異なります。")),
+      p(paste0("臨床評価の登録状態：", m$run$fixture_context$simulation_validity$status,
+               "。以下の判定は合成データの数値検査です。"))
+    )
   })
-  output$validation <- renderText(toJSON(metadata()$validation, pretty = TRUE, auto_unbox = TRUE, digits = NA))
+  output$validation <- renderTable({
+    items <- metadata()$validation$comparisons
+    req(length(items))
+    labels <- c("targets.auc" = "設定の目標AUC", "targets.t_half" = "設定の目標半減期",
+                "pk_parsed.half_life_h" = "出典から採用した半減期",
+                "derived.ke_1_per_h implied half-life" = "CL/Vによる消失半減期",
+                "derived.CL_abs implied AUC" = "用量・F・CLによるAUC",
+                "targets.cmax" = "設定の目標Cmax", "targets.tmax" = "設定の目標Tmax")
+    rows <- lapply(items, function(x) {
+      label <- if (x$label %in% names(labels)) unname(labels[x$label]) else x$label
+      status <- x$status
+      if (grepl("auc", x$label, ignore.case = TRUE) && metadata()$validation$summary$n_auc_extrapolated_gt20 > 0) {
+        status <- paste(status, "（外挿率要確認）")
+      }
+      data.frame(比較対象 = label, 計算値 = fmt(x$observed), 比較値 = fmt(x$expected), 単位 = x$unit,
+                 相対差 = if (is.null(x$rel_error)) "算出不能" else paste0(fmt(100 * x$rel_error, 3), "%"),
+                 判定 = status, check.names = FALSE)
+    })
+    # Combine comparisons only when the unrounded numbers and units coincide.
+    key <- vapply(items, function(x) as.character(toJSON(x[names(x) != "label"], auto_unbox = TRUE, digits = NA)), character(1))
+    do.call(rbind, lapply(unique(key), function(k) {
+      matched <- do.call(rbind, rows[key == k]); matched$比較対象[1] <- paste(matched$比較対象, collapse = " ／ ")
+      matched[1, , drop = FALSE]
+    }))
+  }, striped = TRUE)
+  output$window_note <- renderUI({
+    m <- metadata()
+    p(paste0("共通の採血は72 hまでの10時点です。濃度曲線と上段の判定には各薬剤のspecの計算終了時刻（",
+      fmt(m$spec$sampling$t_end_h, 7), " h）と刻み（", fmt(m$spec$sampling$dt_h),
+      " h）を使用し、端数は次の刻みまで延長します。この期間は当時のテンプレートに由来し、薬剤ごとの臨床採血期間を示すものではありません。下段は共通の10時点のモデル値（ボーラスの時刻0は0+）だけを使った結果です。疎な採血ではAUCの台形近似や終末相の推定も変わります。"))
+  })
+  output$coverage <- renderTable({
+    m <- metadata()
+    coverage_row <- function(label, horizon, x) data.frame(
+      時点 = label, 終了時刻h = fmt(horizon, 7), 算出可能例 = paste0(x$n_auc_inf_estimable, "/", x$n_subjects),
+      外挿率中央値 = paste0(fmt(x$auc_extrapolated_pct_median), if (!is.null(x$auc_extrapolated_pct_median)) "%"),
+      外挿率最大 = paste0(fmt(x$auc_extrapolated_pct_max), if (!is.null(x$auc_extrapolated_pct_max)) "%"),
+      `外挿率20%超の例数` = x$n_auc_extrapolated_gt20, check.names = FALSE)
+    rbind(coverage_row("元の計算グリッド", max(profiles()$TIME_H), m$validation$summary),
+          coverage_row("共通の採血時点", max(samples()$TIME_H), m$sampled_ipred_summary))
+  }, striped = TRUE)
+  output$fit_note <- renderUI({
+    m <- metadata(); x <- m$validation$summary
+    assay <- if (is.null(x$assay_lloq)) "測定法の定量下限は未設定です。" else
+      paste0("測定法の定量下限は ", fmt(x$assay_lloq), " ", x$concentration_unit, " です。")
+    statistic <- if (identical(x$half_life_comparison_statistic, "geometric_mean")) "幾何平均" else "中央値"
+    p(paste0("個人ごとにピーク後の評価可能な末尾3点以上から、負の傾きと調整済みR²で連続区間を選びます。数値誤差域と定量下限未満の値を除きます。", assay,
+             " 半減期を推定できたのは ", x$n_lambda_z_estimable, "/", x$n_subjects, " 例、中央値は ", fmt(x$half_life_h_median), " hです。設定目標との比較には", statistic, "を使用しました。選んだ区間の調整済みR²が",
+             fmt(x$lambda_z_adj_r2_review_threshold), "未満の要確認例は", x$n_lambda_z_low_fit, "例です。"))
+  })
+  output$terminal_fits <- renderTable({
+    fits <- metadata()$validation$subject_metrics
+    if (!is.null(input$subject) && input$subject != "all") fits <- fits[input$subject]
+    do.call(rbind, lapply(fits, function(x) data.frame(
+      ID = x$subject_id, 点数 = x$lambda_z_n_points, 開始h = fmt(x$lambda_z_start_h), 終了h = fmt(x$lambda_z_end_h),
+      調整済みR2 = fmt(x$lambda_z_adj_r2, 6), 半減期h = fmt(x$half_life_h),
+      除外理由 = if (is.null(x$lambda_z_reason)) "" else x$lambda_z_reason, check.names = FALSE)))
+  }, striped = TRUE)
   output$download_samples <- downloadHandler(function() paste0(input$drug, "_samples.csv"), function(file) file.copy(file.path("data", input$drug, "samples.csv"), file), contentType = "text/csv")
   output$download_profiles <- downloadHandler(function() paste0(input$drug, "_profiles.csv"), function(file) file.copy(file.path("data", input$drug, "profiles.csv"), file), contentType = "text/csv")
   output$download_metadata <- downloadHandler(function() paste0(input$drug, "_metadata.json"), function(file) file.copy(file.path("data", input$drug, "metadata.json"), file), contentType = "application/json")

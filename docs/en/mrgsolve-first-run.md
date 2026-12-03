@@ -30,7 +30,7 @@ An IV bolus puts ink directly into the tank. Imagine withdrawing some water, rem
 
 This example gives **5 µg/kg × 70 kg = 350 µg = 0.35 mg**. With typical V = 70 L and CL = 21 L/h, the calculated concentration immediately after dosing is 0.35 mg ÷ 70 L = 0.005 mg/L = **5 ng/mL**. At that moment, drug is removed at 21 L/h × 0.005 mg/L = 0.105 mg/h. As concentration falls, less drug is removed per hour at the same clearance.
 
-The open circle at time zero marks the calculated concentration just after dosing (0+). The filled circle marks the predose concentration. In the CSV, the observation row at time zero is predose. The dose row has a blank `DV`.
+The open circle at time zero marks the calculated concentration just after dosing (0+). The filled circle marks the predose concentration. In the CSV, the time-zero observation is marked `DOSE_PHASE=PREDOSE`. Its `IPRED_0PLUS` column holds the calculated prediction immediately after the bolus. The dose row has a blank `DV`.
 
 ## 2. Oral dosing: the absorption rate constant
 

@@ -317,21 +317,24 @@ def _make_adpc(
             ex_by_subject=ex_by_subject,
         )
         time_h = _elapsed_hours(pc)
+        blq = _pc_blq(pc)
         rows.append(
             {
                 **base,
                 "STUDYID": _norm(pc.get("STUDYID") or base["STUDYID"]),
                 "PARAMCD": "CONC",
                 "PARAM": "Drug Concentration",
-                "AVAL": _conc(pc),
+                "AVAL": "" if blq == "1" else _conc(pc),
                 "AVALU": _pc_unit(pc),
                 "TIME_H": time_h,
                 "NOMTIME_H": time_h,
                 "TPT": _norm(pc.get("PCTPT")),
                 "TPTNUM": _norm(pc.get("PCTPTNUM")),
+                "DOSE_PHASE": _norm(pc.get("DOSE_PHASE")),
+                "IPRED_0PLUS": _norm(pc.get("IPRED_0PLUS")),
                 "ADTM": _norm(pc.get("PCDTC")),
-                "MDV": _pc_mdv(pc),
-                "BLQ": _pc_blq(pc),
+                "MDV": "1" if blq == "1" else _pc_mdv(pc),
+                "BLQ": blq,
                 "LLOQ": _norm(pc.get("PCLLOQ")),
                 "PCSTAT": _norm(pc.get("PCSTAT")),
                 "PCSEQ": _norm(pc.get("PCSEQ")),
@@ -347,6 +350,8 @@ def _make_nca(adpc_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "USUBJID": row["USUBJID"],
             "TIME_H": row["TIME_H"],
             "CONC": row["AVAL"],
+            "DOSE_PHASE": row["DOSE_PHASE"],
+            "IPRED_0PLUS": row["IPRED_0PLUS"],
             "CONC_UNIT": row["AVALU"],
             "DOSE_MG": row["DOSE_MG"],
             "DOSE_UNIT": row["DOSE_UNIT"],
@@ -415,6 +420,8 @@ def _make_poppk(
             "LIMIT": "",
             "DOSE_MG": dose,
             "ROUTE": route,
+            "DOSE_PHASE": "DOSE",
+            "IPRED_0PLUS": "",
             "TPT": "Dose",
             "TPTNUM": exseq,
             "AGE": first["AGE"],
@@ -447,6 +454,8 @@ def _make_poppk(
             "LIMIT": obs["LLOQ"],
             "DOSE_MG": obs["DOSE_MG"],
             "ROUTE": obs["ROUTE"],
+            "DOSE_PHASE": obs["DOSE_PHASE"],
+            "IPRED_0PLUS": obs["IPRED_0PLUS"],
             "TPT": obs["TPT"],
             "TPTNUM": obs["TPTNUM"],
             "AGE": obs["AGE"],
@@ -488,8 +497,11 @@ def _make_poppk(
             )
             for obs in sorted(subject_rows, key=lambda row: _to_float(row["TIME_H"]) or 0.0)
         ]
-        if repeated_dosing:
-            event_rows = [(float(row["TIME"]), 0, row) for row in observations] + [
+        if repeated_dosing or any(row["DOSE_PHASE"] for row in observations):
+            event_rows = [
+                (float(row["TIME"]), 2 if row["DOSE_PHASE"] == "POSTDOSE" else 0, row)
+                for row in observations
+            ] + [
                 (float(row["TIME"]), 1, row) for row in dose_events
             ]
             event_rows.sort(key=lambda item: (item[0], item[1]))
@@ -516,7 +528,7 @@ def _warnings(
     missing_ex = sorted(pc_subjects - set(ex_by_subject))
     missing_vs = sorted(subject for subject in pc_subjects if subject not in vs_by_subject)
     missing_lb = sorted(subject for subject in pc_subjects if subject not in lb_by_subject)
-    missing_conc = sum(1 for row in pc_rows if _conc(row) == "")
+    missing_conc = sum(1 for row in pc_rows if _conc(row) == "" and _pc_blq(row) != "1")
 
     if missing_dm:
         warnings.append(f"PC subjects missing from DM: {missing_dm}")
@@ -614,13 +626,14 @@ def make_analysis_inputs(
     }
     if repeated_dosing:
         counts["ex_rows"] = len(ex_rows)
-    poppk_fields = POPPK_FIELDS + (["ROW_ORDER"] if repeated_dosing else []) + CONTEXT_FIELDS
+    phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in row for row in pc_rows)]
+    poppk_fields = POPPK_FIELDS + (["ROW_ORDER"] if repeated_dosing or "DOSE_PHASE" in phase_fields else []) + phase_fields + CONTEXT_FIELDS
     for output_rows in (adpc_rows, nca_rows, poppk_rows):
         attach_context(output_rows, fixture_context)
     status = "WARN" if warnings else "OK"
 
-    _write_csv(files["ADPC"], adpc_rows, ADPC_FIELDS + CONTEXT_FIELDS)
-    _write_csv(files["NCA_INPUT"], nca_rows, NCA_FIELDS + CONTEXT_FIELDS)
+    _write_csv(files["ADPC"], adpc_rows, ADPC_FIELDS + phase_fields + CONTEXT_FIELDS)
+    _write_csv(files["NCA_INPUT"], nca_rows, NCA_FIELDS + phase_fields + CONTEXT_FIELDS)
     _write_csv(files["POPPK_INPUT"], poppk_rows, poppk_fields)
     _write_yaml(
         files["MANIFEST"],

@@ -16,7 +16,7 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
     </div>
     <div class="run-card">
       <div class="run-head">デモの実行例 <code>analytical_demo</code></div>
-      <dl><div><dt>薬剤</dt><dd>トリアゾラム・3例</dd></div>
+      <dl><div><dt>薬剤</dt><dd>アルプラゾラム・3例</dd></div>
       <div><dt>採血</dt><dd>1例8時点</dd></div>
       <div><dt>解析用CSV</dt><dd>ADPC 24行・PopPK入力 27行</dd></div></dl>
       <a href="{{ '/guide/' | relative_url }}#cli">生成したCSVを確認する <span aria-hidden="true">→</span></a>
@@ -31,6 +31,7 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
     <a class="path" href="{{ '/guide/' | relative_url }}#ai"><strong>AIに実行を依頼する</strong><span>Codex・Claude Codeで使える依頼文と、受け取る実行記録。</span><b aria-hidden="true">→</b></a>
     <a class="path" href="{{ '/guide/' | relative_url }}#r"><strong>Rで濃度を生成する</strong><span>mrgsolveで1薬剤を実行し、濃度CSVと設定記録を確認。</span><b aria-hidden="true">→</b></a>
   </div>
+  <p class="scope">25剤は吸収速度定数 KA = 1.2 h⁻¹、吸収ラグ時間 ALAG1 = 0.5 h を共通の仮定として使います。この値で薬剤・製剤固有の吸収は裏付けられません。オメプラゾールのモデルでは、吸収が消失より遅いため経口の終末半減期が吸収律速（flip-flop）になります。<a href="{{ '/dose-review/' | relative_url }}">半減期の比較結果を見る</a></p>
 </section>
 <section class="frame resources">
   <h2>仕組みと資料</h2>
@@ -39,7 +40,7 @@ description: PKダミーデータをCLIやAI経由で生成し、SDTM・ADaM・N
     <a href="{{ '/features/' | relative_url }}">機能を比較して使い方を選ぶ <span aria-hidden="true">→</span></a>
     <a href="{{ '/dose-sources/' | relative_url }}">37薬剤の投与量・経路・原典を確認する <span aria-hidden="true">→</span></a>
     <a href="{{ '/dose-review/' | relative_url }}">投与量の変更点と検証結果 <span aria-hidden="true">→</span></a>
-    <a href="{{ '/architecture/' | relative_url }}">CLI・AI・別配布Skillsの関係 <span aria-hidden="true">→</span></a>
+    <a href="{{ '/architecture/' | relative_url }}">CLI・AI・Rで同じハーネスを使う <span aria-hidden="true">→</span></a>
     <a href="{{ '/parameter-values/' | relative_url }}">パラメータの一覧表・CSV <span aria-hidden="true">→</span></a>
     <a href="{{ '/reference/' | relative_url }}">手順書・検証記録・リリースノート <span aria-hidden="true">→</span></a>
   </div>

@@ -11,7 +11,7 @@ permalink: /reference/
 ## 実行とデータの流れ
 
 - [実行ガイド（CLI・AI・R）](RUN_GUIDE.md)
-- [CLI・AI・別配布Skillsの関係](HARNESS_ARCHITECTURE.md)
+- [CLI・AI・Rで同じハーネスを使う](HARNESS_ARCHITECTURE.md)
 - [Quickstart](QUICKSTART.md)・[ユーザーマニュアル](USER_GUIDE.md)
 - [処理フロー](PROCESS_FLOW.md)・<a href="{{ '/assets/pkdummy-workflow.drawio' | relative_url }}">編集用の図</a>・<a href="{{ '/assets/pkdummy-workflow.png' | relative_url }}">PNG</a>
 - [DM・EX・PC 50例デモ](DEMO_DM_EX_PC_50_SPEC.md)・[反復投与とトラフ・定常状態NCAの50例デモ](DEMO_REPEATED_ORAL_TROUGH_SS_50_SPEC.md)
@@ -30,6 +30,7 @@ permalink: /reference/
 - [受け入れ試験](ACCEPTANCE_TEST.md)・[検証とリリースのチェックリスト](VALIDATION_AND_RELEASE_CHECKLIST.md)
 - [下流の接続試験](DOWNSTREAM_E2E.md)・[外部ツール検証](EXTERNAL_TOOL_VALIDATION_GUIDE.md)・[施設別アダプター](SITE_ADAPTER_GUIDE.md)
 - [CDISC APIの補助利用](CDISC_API_SUPPLEMENT.md)・[Codexの作業ルール](CODEX_HARNESS.md)・[ランチャーの入出力](LAUNCHER_CONTRACT.md)
+- [v0.12.0（2026年12月3日）](releases/v0.12.0.ja.md)・[v0.11.0（6月24日）の変更履歴](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/CHANGELOG.md#0110---2026-06-24)
 - [リリースノートのテンプレート](RELEASE_NOTES_TEMPLATE.md)・[v0.10.2](releases/v0.10.2.md)・[v0.10.3](releases/v0.10.3.md)・[v0.10.4](releases/v0.10.4.md)
 
 <details><summary>すべての文書をタイトル順で見る</summary>

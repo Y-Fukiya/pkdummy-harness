@@ -114,6 +114,31 @@ def _validate_variability(simulation: dict[str, Any], issues: list[str]) -> None
             issues.append("simulation.variability.seed must be an integer")
 
 
+def validate_demo_assays(assays: Any, drugs: list[str]) -> list[str]:
+    if not isinstance(assays, dict):
+        return ["assays must map selected drug slugs to assay settings"]
+    issues = []
+    for slug, assay in assays.items():
+        if slug not in drugs:
+            issues.append(f"assays.{slug} must name a selected drug")
+        if not isinstance(assay, dict):
+            issues.append(f"assays.{slug} must be a mapping")
+            continue
+        for field in ("matrix", "method", "source_url"):
+            if not _is_non_empty_string(assay.get(field)):
+                issues.append(f"assays.{slug}.{field} must be supplied")
+        lloq = assay.get("lloq")
+        if not isinstance(lloq, dict):
+            issues.append(f"assays.{slug}.lloq must contain value and unit")
+            continue
+        value = lloq.get("value")
+        if isinstance(value, bool) or not _is_non_negative_number(value) or float(value) <= 0:
+            issues.append(f"assays.{slug}.lloq.value must be finite and positive")
+        if lloq.get("unit") != "ng/mL":
+            issues.append(f"assays.{slug}.lloq.unit must match analytical_demo concentrations (ng/mL)")
+    return issues
+
+
 def _validate_demo_set(config: dict[str, Any], issues: list[str]) -> None:
     drugs = config.get("drugs")
     if not isinstance(drugs, list) or not drugs:
@@ -332,6 +357,12 @@ def validate_harness_config(config: dict[str, Any]) -> list[str]:
     else:
         _validate_repeated_oral_demo(config, issues)
 
+    if "assays" in config:
+        if mode == "demo_set":
+            drugs = config.get("drugs")
+            issues.extend(validate_demo_assays(config["assays"], drugs if isinstance(drugs, list) else []))
+        else:
+            issues.append("assays overrides are supported only in demo_set mode")
     if mode != "repeated_oral_demo":
         _validate_sampling(config, issues)
     _validate_validation(config, issues)

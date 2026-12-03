@@ -24,6 +24,8 @@ import yaml
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools import __version__
+from tools.validate_harness_config import validate_demo_assays
 from tools.run_directory import reserve_run_directory
 from tools.run_workflow import WorkflowResult, run_workflow
 from tools.sample_clinical_timepoints import parse_times
@@ -319,11 +321,22 @@ def make_demo_sim_full(
                     ka_factor=ka_factor,
                     infusion_h=infusion_h,
                 )
+                # The closed form gives C(0+) for a bolus. The sampled time-zero
+                # row precedes the first dose, as in the mrgsolve event stream.
+                bolus_at_zero = time_h == 0 and route in {"iv", "iv_bolus", "intravenous"} and infusion_h == 0
+                right_limit = ipred if bolus_at_zero else None
+                # Consume the historic 0+ residual draw to keep the seeded
+                # positive-time observations and subsequent subjects repeatable.
                 dv = _residual_observation(rng, ipred, float(var["residual_cv"]))
+                if bolus_at_zero:
+                    ipred = dv = 0.0
                 rows.append(
                     {
                         **subject,
                         "time": time_h,
+                        "ROUTE": route.upper(),
+                        "DOSE_PHASE": "PREDOSE" if time_h == 0 else "POSTDOSE",
+                        "IPRED_0PLUS": right_limit,
                         "evid": 0,
                         "MDV": 0,
                         "amt": 0,
@@ -339,6 +352,9 @@ def make_demo_sim_full(
         [
             "ID",
             "time",
+            "ROUTE",
+            "DOSE_PHASE",
+            "IPRED_0PLUS",
             "evid",
             "MDV",
             "amt",
@@ -407,6 +423,7 @@ def run_demo_set(
     predose_mdv1: bool = False,
     allow_validation_failed: bool = True,
     variability: dict[str, Any] | None = None,
+    assays: dict[str, dict[str, Any]] | None = None,
     n_subjects_override: int | None = None,
 ) -> DemoSetResult:
     if not drugs:
@@ -417,6 +434,10 @@ def run_demo_set(
         raise ValueError("Choose either sample_times_h or schedule_csv.")
     if len(set(drugs)) != len(drugs):
         raise ValueError("Drug slugs must be unique.")
+    if assays is not None:
+        issues = validate_demo_assays(assays, drugs)
+        if issues:
+            raise ValueError("; ".join(issues))
     times = None if schedule_csv is not None else (sample_times_h or DEFAULT_SAMPLE_TIMES_H)
     reserve_run_directory(out_path)
     workflows: dict[str, WorkflowResult] = {}
@@ -427,6 +448,11 @@ def run_demo_set(
     for slug in drugs:
         _, _, spec_yml = _resolve_drug_files(drugs_path, slug)
         drug_out = out_path / slug
+        if assays and slug in assays:
+            spec = _load_yaml(spec_yml)
+            spec["assay"] = assays[slug]
+            spec_yml = drug_out / "inputs" / spec_yml.name
+            _write_yaml(spec_yml, spec)
         sim_full = drug_out / "raw" / "sim_full.csv"
         make_demo_sim_full(
             spec_yml=spec_yml,
@@ -438,6 +464,7 @@ def run_demo_set(
             sim_full_csv=sim_full,
             out_dir=drug_out / "workflow",
             drug=slug,
+            spec_yml=spec_yml,
             drugs_dir=drugs_path,
             times_h=times,
             schedule_csv=schedule_csv,
@@ -515,6 +542,7 @@ def run_demo_set(
         manifest,
         {
             "purpose": "multi_drug_demo_set",
+            "harness_version": __version__,
             "status": status,
             "created_at": datetime.now().isoformat(timespec="seconds"),
             "drugs": drugs,
@@ -522,6 +550,9 @@ def run_demo_set(
             "settings": {
                 "drugs_dir": str(drugs_path),
                 "sample_times_h": times,
+                **({"assays": assays} if assays else {}),
+                "time_zero_observation": "predose",
+                "iv_bolus_right_limit": "IPRED_0PLUS",
                 "schedule_csv": str(schedule_csv) if schedule_csv is not None else None,
                 "warn_rel": warn_rel,
                 "fail_rel": fail_rel,

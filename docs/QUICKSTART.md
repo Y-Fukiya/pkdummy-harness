@@ -6,6 +6,8 @@
 
 このハーネスは臨床推論や投与設計のためのものではありません。目的は、SDTM -> ADaM -> NCA / PopPK workflowを開発・検証するための実データ風dummy fixtureを作ることです。
 
+3例の次に50例のDM・EX・PCを作るには `python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml` を実行します。[アルプラゾラムの実行手順と行数]({{ '/guide/' | relative_url }}#fifty-subjects)
+
 ## 1. What You Will Run
 
 ```mermaid

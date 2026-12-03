@@ -13,6 +13,37 @@ permalink: /dose-review/
 このページの公開コミットは <a href="https://github.com/Y-Fukiya/pkdummy-harness/commit/{{ site.github.build_revision }}"><code>{{ site.github.build_revision | slice: 0, 7 }}</code></a> です。
 {% endif %}
 
+## サンプルビューアと検証記録の判定を比較する
+{: #sample-validation}
+
+12月2日のPython監査は、個体間変動・残差誤差を切った典型値で、各薬剤2例の投与イベントとPKを検査した記録です。現行Python列は典型値1例を同じ薬剤設定で再計算した結果です。ビューアのmrgsolve列は、個体間変動を含む各50例について、全計算グリッドのモデル予測濃度から求めた結果です。後者の2列は同じ終末相の推定法・AUCの外挿チェックを使います。各列が答える問いが異なるため、当時の記録と現行の結果をそれぞれ表示しています。
+
+表の外挿率は個人ごとの100 × (AUC₀–∞ − AUC₀–last) / AUC₀–∞です。中央値と20%超の人数は、AUC₀–∞を算出できた人について集計します。採血窓は全薬剤とも0〜72 hですが、計算グリッドの終了時刻は実行用specの設定に従います。長い半減期に対して観察が短い場合、Dose/CLとの一致だけでは観察期間の十分さを示せません。本教材では、外挿率が20%を超えた例や算出不能例を別に示し、数値チェックの総合判定に反映します。
+
+{% include sample_validation_table.html lang="ja" %}
+
+チザニジンの現行mrgsolveでは、終末半減期の中央値は2.74 h（目標2.5 h）でOKです。オメプラゾールは中央値0.610 hとなり、個々のCL・V・KAから求めたモデル終末半減期とも一致します。一方、吸収律速の終末半減期とCL・V由来の消失半減期を比べると不一致が残るため、薬剤全体はFAILEDです。モタビズマブYTEでは50例全例のAUC外挿率が20%を超え、中央値は97.63%です。
+
+<a href="https://raw.githubusercontent.com/Y-Fukiya/pkdummy-harness/{{ site.github.build_revision | default: 'main' }}/docs/_data/sample_validation.csv">比較表をCSVで開く</a> · <a href="{{ '/samples/' | relative_url }}">薬剤別の検証結果と採血データ</a>
+
+### 同じ観察期間でモタビズマブの2群を比べる
+
+収載時の計算終了時刻はYTEが72 h、MEDI-524が168 hです。CDA1の長い計算期間も含め、元の設定は全薬剤で同じ終末相カバー率を保証する設計ではありません。上の表の最終列は、各薬剤で共通の10採血時点だけに絞り、モデル予測値から外挿率を計算し直した結果です。
+
+期間だけの効果を見るため、典型値1例・個体間変動なし・残差誤差なし、同一の15分刻みで両群を計算しました。比較用の10,200 hは、2群で長い方の目標半減期2,040 hの5倍です。YTEのAUC外挿率は72 hの97.59%から10,200 hの3.13%へ、MEDI-524は90.48%から0.0000684%へ下がりました。これは既存モデル上で計算期間を変えた感度分析です。実際の試験の採血時点はこの操作で決まりません。
+
+```sh
+for drug in motavizumab_yte motavizumab_medi_524; do
+  for end in 72 10200; do
+    out="outputs/window_comparison/${drug}_${end}"
+    Rscript --vanilla tools/mrgsolve_runner.R --spec "drugs/$drug/spec_pk1_iv.yml" \
+      --out "$out/sim_full.csv" --n-subjects 1 --no-iiv --no-residual --dt-h 0.25 --t-end-h "$end"
+    python3 -m tools.validate_simulation "$out/sim_full.csv" --spec "drugs/$drug/spec_pk1_iv.yml" \
+      --pk "drugs/$drug/pk.yml" --targets "drugs/$drug/targets.yml" --out-md "$out/check.md"
+  done
+done
+```
+
 ## 公開版から変わった量
 
 旧版 `1861c8a` では28薬剤の設定が100 mg/回でした。12月2日の改訂で、そのうち26薬剤を変更しました。アルブテロールも1 mgから0.4 mgに変更し、合計で27薬剤の1回量が変わりました。メトプロロールとモクロベミドの100 mgは、それぞれの引用に基づく量です。
@@ -41,13 +72,13 @@ permalink: /dose-review/
 - **投与イベント**。PythonとRは共通specの投与経路・1回量・入力時間を読みます。原典の用量を確認した記録は出力manifestの `dose_reference` または `fixture_context.dose_reference` で追跡できます。
 - **PKの妥当性**。用量照合により、CL・V・吸収・IIVなどの外部妥当性が確立することはありません。Dose/CLまたはF×Dose/CLから求めたAUCは計算上の整合性の指標です。独立な文献値を用いる照合では、用量・剤形・集団・採血区間を合わせる必要があります。[実行結果の読み方](RUN_GUIDE.md#results)
 
-静注ボーラス直後の時刻0では、解析式は投与直後、Rの観測行は投与直前を表します。両エンジンの濃度曲線は共通の正時刻で照合し、時刻0の投与そのものはイベント行で確認します。
+現在の静注ボーラス出力では、Python・Rとも時刻0の観測行は投与前（`DOSE_PHASE=PREDOSE`）です。`CP`・`IPRED` は投与前の予測値、`DV` は投与前の模擬測定値です。投与直後（0+）の個体予測は同じ行の `IPRED_0PLUS` に保存します。PopPK入力では、時刻0の投与前採血行の次に投与行が並びます。
 
 ## 2026年12月2日の実行記録
 
 全37薬剤ともアームはAの1つです。各薬剤で2例に1回ずつ投与したため、Python、R/mrgsolveそれぞれで **37薬剤 × 2例 × 1回＝74投与イベント** になります。照合表は薬剤ごとに1行で、`n_per_engine` は各エンジンの例数です。投与量・経路・点滴時間・速度の照合は37薬剤すべてで一致しました。
 
-投与後の共通時刻では、PythonとRの予測濃度も照合しました。半減期などのPK数値検査を行ったのはPythonです。照合表の `r_pk_validation_status` は37剤すべて `NOT_RUN`（R単独のPK数値検査は未実施）です。
+当時のPythonが時刻0に出した投与直後の予測値とRの投与前観測を区別するため、濃度は投与後の共通正時刻で照合しました。半減期などのPK数値検査を行ったのはPythonです。照合表の `r_pk_validation_status` は37剤すべて `NOT_RUN`（R単独のPK数値検査は未実施）です。
 
 ### PK数値検査の24剤OK・7剤WARN・6剤FAILEDの読み方
 

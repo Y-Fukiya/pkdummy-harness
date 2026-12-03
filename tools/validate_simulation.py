@@ -11,15 +11,20 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import yaml
 
 try:
+    from .assay import spec_lloq
+    from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
 except ImportError:  # direct script invocation
+    from assay import spec_lloq
+    from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
 
 try:
@@ -32,10 +37,15 @@ except Exception:  # pragma: no cover - allows running as a loose script
 # numbers below are fixture-level sanity recalculations, not a formal NCA. See
 # docs and tests/test_nca_recalc_ground_truth.py for the characterised behaviour.
 NCA_RECALC_METHOD = (
-    "auc=linear_trapezoid; "
-    "lambda_z=last_3_log_linear_points; "
-    "auc0inf=auc0last+Clast/lambda_z"
+    "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; "
+    "lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; "
+    "auc0inf=auc0last+Clast/lambda_z; comparison_half_life_default=median"
 )
+# A scale-invariant numerical guard on simulated concentrations. This is a
+# fixture heuristic, separate from any assay LLOQ or the ODE solver's tolerance.
+NUMERICAL_FLOOR_RELATIVE = math.sqrt(sys.float_info.epsilon)
+AUC_EXTRAPOLATION_REVIEW_PCT = 20.0
+ADJUSTED_R2_REVIEW_THRESHOLD = 0.90
 
 
 CONC_COLUMNS = ["CP", "IPRED", "DV", "CONC"]
@@ -58,12 +68,24 @@ UNIT_COLUMNS = [
 class SubjectMetrics:
     subject_id: str
     n_points: int
-    auc0_last: float
-    auc0_inf: float
-    cmax: float
-    tmax_h: float
+    auc0_last: float | None
+    auc0_inf: float | None
+    cmax: float | None
+    tmax_h: float | None
     terminal_ke_1_per_h: float | None
     half_life_h: float | None
+    auc_extrapolated_pct: float | None = None
+    auc_extrapolated_gt20: bool | None = None
+    lambda_z_n_points: int = 0
+    lambda_z_start_h: float | None = None
+    lambda_z_end_h: float | None = None
+    lambda_z_adj_r2: float | None = None
+    lambda_z_reason: str | None = None
+    numerical_floor: float | None = None
+    clast: float | None = None
+    tlast_h: float | None = None
+    auc_reason: str | None = None
+    lambda_z_low_fit: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -76,9 +98,9 @@ class SimulationTolerances:
 @dataclass(frozen=True)
 class Comparison:
     label: str
-    observed: float
+    observed: float | None
     expected: float
-    rel_error: float
+    rel_error: float | None
     unit: str
     status: str
 
@@ -159,11 +181,14 @@ def _row_value_case_insensitive(row: dict[str, Any], keys: list[str]) -> str:
 
 
 def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL") -> str:
-    for row in rows:
-        unit = _row_value_case_insensitive(row, UNIT_COLUMNS)
-        if unit:
-            return unit
-    return default
+    if not rows:
+        return default
+    keys = {key.lower() for key in UNIT_COLUMNS}
+    fields = [key for key in rows[0] if key.lower() in keys]
+    declared = dict.fromkeys(str(row[key]).strip() for row in rows for key in fields if row.get(key))
+    if len({concentration_multiplier(unit) for unit in declared}) > 1:
+        raise ValueError(f"Mixed concentration units in simulation CSV: {list(declared)}")
+    return next(iter(declared), default)
 
 
 def _auc_unit(conc_unit: str) -> str:
@@ -174,19 +199,10 @@ def _auc_unit(conc_unit: str) -> str:
 
 
 def _auc_multiplier_from_mg_per_l(conc_unit: str) -> float | None:
-    normalized = conc_unit.strip().lower().replace(" ", "").replace("µ", "u")
-    multipliers = {
-        "ng/ml": 1000.0,
-        "ug/ml": 1.0,
-        "mcg/ml": 1.0,
-        "mg/l": 1.0,
-        "mg/ml": 0.001,
-    }
-    return multipliers.get(normalized)
-
-
-def _time(row: dict[str, Any]) -> float | None:
-    return _to_float(row.get("time") if "time" in row else row.get("TIME"))
+    try:
+        return concentration_multiplier(conc_unit)
+    except ValueError:
+        return None
 
 
 def _subject_id(row: dict[str, Any]) -> str:
@@ -194,29 +210,37 @@ def _subject_id(row: dict[str, Any]) -> str:
     return str(value or "").strip()
 
 
-def _deduplicate_points(points: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
-    by_time: dict[float, float] = {}
-    for time_h, conc in points:
-        by_time[time_h] = conc
-    return sorted(by_time.items())
+@dataclass(frozen=True)
+class TerminalFit:
+    ke: float
+    start: float
+    end: float
+    n: int
+    adjusted_r2: float
 
 
-def _terminal_ke(points: list[tuple[float, float]], terminal_points: int) -> float | None:
-    positive = [(t, c) for t, c in points if c > 0]
-    if len(positive) < terminal_points:
-        return None
-    tail = positive[-terminal_points:]
-    times = [p[0] for p in tail]
-    logs = [math.log(p[1]) for p in tail]
-    mean_t = sum(times) / len(times)
-    mean_log = sum(logs) / len(logs)
-    denom = sum((t - mean_t) ** 2 for t in times)
-    if denom <= 0:
-        return None
-    slope = sum((t - mean_t) * (y - mean_log) for t, y in zip(times, logs)) / denom
-    if slope >= 0:
-        return None
-    return -slope
+def _terminal_fit(tail: list[tuple[float, float]], min_points: int) -> TerminalFit | None:
+    # Reverse, centered online regression evaluates every suffix in linear time.
+    # The final time never moves. Numerical ties use the larger window.
+    best = None
+    best_score = -math.inf
+    mean_t = mean_y = s_tt = s_yy = s_ty = 0.0
+    for n, (t, c) in enumerate(reversed(tail), 1):
+        y = math.log(c)
+        dt, dy = t - mean_t, y - mean_y
+        mean_t += dt / n
+        mean_y += dy / n
+        s_tt += dt * (t - mean_t)
+        s_yy += dy * (y - mean_y)
+        s_ty += dt * (y - mean_y)
+        if n < min_points or s_tt <= 0 or s_yy <= 0 or s_ty >= 0:
+            continue
+        r2 = min(1.0, (s_ty / s_tt) * (s_ty / s_yy))
+        adj = 1 - (1 - r2) * (n - 1) / (n - 2)
+        if adj >= best_score - 1e-12:
+            best_score = max(best_score, adj)
+            best = TerminalFit(-s_ty / s_tt, t, tail[-1][0], n, adj)
+    return best
 
 
 def _auc_linear(points: list[tuple[float, float]]) -> float:
@@ -232,41 +256,96 @@ def compute_subject_metrics(
     rows: list[dict[str, Any]],
     *,
     tolerances: SimulationTolerances | None = None,
+    assay_lloq: float | None = None,
+    solver_amount_floor_scaled: float | None = None,
 ) -> dict[str, SubjectMetrics]:
     tolerances = tolerances or SimulationTolerances()
-    grouped: dict[str, list[tuple[float, float]]] = {}
+    if tolerances.terminal_points < 3:
+        raise ValueError("terminal_points must be at least 3")
+    if assay_lloq is not None and (not math.isfinite(assay_lloq) or assay_lloq < 0):
+        raise ValueError("assay LLOQ must be finite and non-negative")
+    time_scale = simulation_time_scale(rows)
+    solver_floors: dict[str, float] = {}
+    grouped: dict[str, dict[float, tuple[float | None, float]]] = {}
     for row in rows:
-        if not _is_observation(row):
-            continue
         sid = _subject_id(row)
-        time_h = _time(row)
+        if not sid:
+            continue
+        observations = grouped.setdefault(sid, {})
+        time_h = simulation_time_hours(row, time_scale)
+        if time_h is None or _to_float(row.get("evid", row.get("EVID"))) not in (None, 0):
+            continue
+        if not _is_observation(row):
+            observations.setdefault(time_h, (None, 0.0))
+            continue
+        if solver_amount_floor_scaled is not None:
+            volume = _to_float(row.get("V_I"))
+            if volume is None or volume <= 0:
+                raise ValueError(f"Positive V_I is required to apply the recorded solver tolerance for {sid}")
+            solver_floors[sid] = max(solver_floors.get(sid, 0.0), solver_amount_floor_scaled / volume)
         conc = _concentration(row)
-        if not sid or time_h is None or conc is None:
-            continue
-        if conc < 0:
-            continue
-        grouped.setdefault(sid, []).append((time_h, conc))
+        # Synthetic single-bolus model profile has a right limit at t=0.
+        # Keep the raw predose observation unchanged.
+        if time_h == 0 and row.get("DOSE_PHASE") == "PREDOSE":
+            right_limit = _to_float(row.get("IPRED_0PLUS"))
+            if right_limit is not None and right_limit > 0:
+                conc = right_limit
+        if any(str(row.get(key, "")).upper() in {"1", "Y", "TRUE"} for key in ("BLQ", "CENS", "PCBLFL")):
+            conc = None
+        limit = _to_float(_row_value_case_insensitive(row, ["LLOQ", "PCLLOQ"])) or 0.0
+        observations[time_h] = (conc, max(limit, assay_lloq or 0.0))
 
-    metrics: dict[str, SubjectMetrics] = {}
-    for sid, raw_points in grouped.items():
-        points = _deduplicate_points(raw_points)
-        if len(points) < 2:
-            continue
-        auc0_last = _auc_linear(points)
-        ke = _terminal_ke(points, tolerances.terminal_points)
-        last_conc = points[-1][1]
-        auc0_inf = auc0_last + (last_conc / ke if ke and last_conc > 0 else 0.0)
-        cmax_time, cmax = max(points, key=lambda p: p[1])
-        half_life = math.log(2.0) / ke if ke and ke > 0 else None
+    metrics = {}
+    for sid, observations in grouped.items():
+        ordered = sorted(observations.items())
+        usable = [(t, c) for t, (c, limit) in ordered if c is not None and c >= 0 and (c == 0 or c >= limit)]
+        peak_time, peak = max(usable, key=lambda p: p[1], default=(None, None))
+        floor = max(peak * NUMERICAL_FLOOR_RELATIVE, solver_floors.get(sid, 0.0)) if peak is not None else None
+        eligible = [(t, c is not None and c > (floor or 0) and c >= limit) for t, (c, limit) in ordered]
+        quant_times = [t for t, valid in eligible if valid]
+        tlast = quant_times[-1] if quant_times else None
+        clast = observations[tlast][0] if tlast is not None else None
+        # Linear AUClast includes observed leading zeroes and integrates over
+        # quantifiable points. Interior censored values are never set to zero.
+        auc_points = []
+        if quant_times:
+            first = quant_times[0]
+            quant = set(quant_times)
+            auc_points = [(t, c) for t, c in usable if (t < first and c == 0) or t in quant]
+        auc_reason = None
+        if len(auc_points) < 2:
+            auc_reason = "insufficient_quantifiable_auc_points"
+        elif auc_points[0][0] != 0:
+            auc_reason = "missing_time_zero"
+        auc_last = None if auc_reason else _auc_linear(auc_points)
+        tail = []
+        for t, valid in eligible:
+            if tlast is None or t > tlast:
+                break
+            if t <= peak_time or not valid:
+                tail.clear()
+            else:
+                tail.append((t, observations[t][0]))
+        fit = _terminal_fit(tail, tolerances.terminal_points)
+        reason = None
+        if not quant_times:
+            reason = "no_quantifiable_concentrations"
+        elif len(tail) < tolerances.terminal_points:
+            reason = "insufficient_contiguous_post_peak_points"
+        elif fit is None:
+            reason = "no_negative_terminal_slope"
+        extrap = clast / fit.ke if fit else None
+        auc_inf = auc_last + extrap if auc_last is not None and extrap is not None else None
+        pct = 100.0 * (extrap / auc_inf) if auc_inf and auc_inf > 0 else None
         metrics[sid] = SubjectMetrics(
-            subject_id=sid,
-            n_points=len(points),
-            auc0_last=auc0_last,
-            auc0_inf=auc0_inf,
-            cmax=cmax,
-            tmax_h=cmax_time,
-            terminal_ke_1_per_h=ke,
-            half_life_h=half_life,
+            subject_id=sid, n_points=len(usable), auc0_last=auc_last, auc0_inf=auc_inf,
+            cmax=peak, tmax_h=peak_time, terminal_ke_1_per_h=fit.ke if fit else None,
+            half_life_h=math.log(2) / fit.ke if fit else None,
+            auc_extrapolated_pct=pct, auc_extrapolated_gt20=pct > AUC_EXTRAPOLATION_REVIEW_PCT if pct is not None else None,
+            lambda_z_n_points=fit.n if fit else 0, lambda_z_start_h=fit.start if fit else None,
+            lambda_z_end_h=fit.end if fit else None, lambda_z_adj_r2=fit.adjusted_r2 if fit else None,
+            lambda_z_reason=reason, numerical_floor=floor, clast=clast, tlast_h=tlast, auc_reason=auc_reason or reason,
+            lambda_z_low_fit=fit.adjusted_r2 < ADJUSTED_R2_REVIEW_THRESHOLD if fit else None,
         )
     return metrics
 
@@ -303,12 +382,21 @@ def _median(values: list[float]) -> float | None:
 
 
 def summarize_metrics(metrics: dict[str, SubjectMetrics], *, concentration_unit: str = "ng/mL") -> dict[str, Any]:
-    aucs = [m.auc0_inf for m in metrics.values()]
-    cmax = [m.cmax for m in metrics.values()]
-    tmax = [m.tmax_h for m in metrics.values()]
+    aucs = [m.auc0_inf for m in metrics.values() if m.auc0_inf is not None]
+    extrap = [m.auc_extrapolated_pct for m in metrics.values() if m.auc_extrapolated_pct is not None]
+    cmax = [m.cmax for m in metrics.values() if m.cmax is not None]
+    tmax = [m.tmax_h for m in metrics.values() if m.tmax_h is not None]
     half_lives = [m.half_life_h for m in metrics.values() if m.half_life_h is not None]
     return {
         "n_subjects": len(metrics),
+        "n_lambda_z_estimable": len(half_lives),
+        "n_lambda_z_low_fit": sum(m.lambda_z_low_fit is True for m in metrics.values()),
+        "lambda_z_adj_r2_review_threshold": ADJUSTED_R2_REVIEW_THRESHOLD,
+        "n_auc_inf_estimable": len(aucs),
+        "n_auc_extrapolated_gt20": sum(p > AUC_EXTRAPOLATION_REVIEW_PCT for p in extrap),
+        "auc_extrapolated_pct_median": _median(extrap),
+        "auc_extrapolated_pct_max": max(extrap, default=None),
+        "numerical_floor_relative_to_cmax": NUMERICAL_FLOOR_RELATIVE,
         "auc0_inf_mean": _mean(aucs),
         "auc0_inf_geomean": _geomean(aucs),
         "auc0_inf_median": _median(aucs),
@@ -352,7 +440,11 @@ def _add_comparison(
     tolerances: SimulationTolerances,
 ) -> None:
     exp = _to_float(expected)
-    if observed is None or exp is None:
+    if exp is None:
+        return
+    if observed is None:
+        comparisons.append(Comparison(label, None, exp, None, unit, "NOT_ESTIMABLE"))
+        warnings.append(f"{label}: not estimable (expected={exp:g} {unit})")
         return
     rel_error = _relative_error(float(observed), float(exp))
     status = _status_for_error(rel_error, tolerances)
@@ -393,9 +485,9 @@ def _target_observed(summary: dict[str, Any], metric: str, target: dict[str, Any
             return summary.get("half_life_h_harmonic")
         if summary_name == "geometric_mean":
             return summary.get("half_life_h_geomean")
-        # arithmetic_mean (and any unspecified value) -> arithmetic mean. Note the
-        # biostatistical convention for terminal half-life is the harmonic mean.
-        return summary.get("half_life_h_mean")
+        if summary_name in {"mean", "arithmetic_mean"}:
+            return summary.get("half_life_h_mean")
+        return summary.get("half_life_h_median")
     return None
 
 
@@ -450,6 +542,8 @@ def validate_simulation(
     targets_yml: Path,
     *,
     tolerances: SimulationTolerances | None = None,
+    spec_yml: Path | None = None,
+    solver_manifest_path: Path | None = None,
 ) -> ValidationResult:
     tolerances = tolerances or SimulationTolerances()
     rows = read_csv_rows(sim_csv)
@@ -457,19 +551,62 @@ def validate_simulation(
     targets = load_yaml(targets_yml)
     concentration_unit = infer_concentration_unit(rows)
     auc_unit = _auc_unit(concentration_unit)
-    subject_metrics = compute_subject_metrics(rows, tolerances=tolerances)
+    if spec_yml is None and pk_yml.parent == targets_yml.parent:
+        specs = list(pk_yml.parent.glob("spec_pk1_*.yml"))
+        if len(specs) > 1:
+            raise ValueError("Multiple specs found; specify the simulation spec for LLOQ")
+        spec_yml = next(iter(specs), None)
+    assay = spec_lloq(load_yaml(spec_yml)) if spec_yml else None
+    assay_lloq = None
+    if assay is not None:
+        value, unit = assay
+        assay_lloq = value * concentration_multiplier(concentration_unit) / concentration_multiplier(unit or concentration_unit)
+    manifest_path = solver_manifest_path or Path(f"{sim_csv}.manifest.yml")
+    manifest = load_yaml(manifest_path) if solver_manifest_path is not None or manifest_path.is_file() else {}
+    solver_atol = (manifest.get("settings") or {}).get("solver_atol_mg") if manifest.get("engine") == "mrgsolve" else None
+    scaled_floor = None
+    if solver_atol is not None:
+        solver_atol = _to_float(solver_atol)
+        units = manifest.get("units") or {}
+        multiplier = _to_float(units.get("concentration_multiplier"))
+        if not solver_atol or solver_atol <= 0 or not multiplier or multiplier <= 0 or concentration_multiplier(str(units.get("concentration"))) != concentration_multiplier(concentration_unit):
+            raise ValueError("Invalid mrgsolve solver tolerance or concentration units in the simulation manifest")
+        # The current R runner treats 10*atol as its absolute amount noise band.
+        scaled_floor = 10.0 * solver_atol * multiplier
+    subject_metrics = compute_subject_metrics(rows, tolerances=tolerances, assay_lloq=assay_lloq,
+                                              solver_amount_floor_scaled=scaled_floor)
     summary = summarize_metrics(subject_metrics, concentration_unit=concentration_unit)
     # Self-describe the provenance of these recalculated numbers.
+    summary["solver_atol_mg"] = solver_atol
+    summary["assay_lloq"] = assay_lloq
     summary["harness_version"] = HARNESS_VERSION
     summary["nca_recalc_method"] = NCA_RECALC_METHOD
     comparisons: list[Comparison] = []
     warnings: list[str] = []
     failures: list[str] = []
 
-    if not subject_metrics:
-        failures.append("no usable observation concentration rows found")
+    if not any(m.n_points >= 2 for m in subject_metrics.values()):
+        failures.append("no usable observation concentration profile with at least two points found")
+    if summary["n_lambda_z_estimable"] < summary["n_subjects"]:
+        warnings.append(f"Terminal slope not estimable for {summary['n_subjects'] - summary['n_lambda_z_estimable']} of {summary['n_subjects']} subjects.")
+    if summary["n_auc_inf_estimable"] < summary["n_subjects"]:
+        warnings.append(f"AUC0-inf not estimable for {summary['n_subjects'] - summary['n_auc_inf_estimable']} of {summary['n_subjects']} subjects.")
+    if summary["n_lambda_z_low_fit"]:
+        warnings.append(f"Terminal-fit adjusted R² is below the fixture review threshold of {ADJUSTED_R2_REVIEW_THRESHOLD:.2f} "
+                        f"in {summary['n_lambda_z_low_fit']} of {summary['n_lambda_z_estimable']} estimable subjects.")
+    if summary["n_auc_extrapolated_gt20"]:
+        warnings.append(f"AUC extrapolation exceeds 20% in {summary['n_auc_extrapolated_gt20']} of {summary['n_auc_inf_estimable']} estimable subjects.")
 
     target_map = targets.get("targets") or {}
+    half_target = target_map.get("t_half") or {}
+    declared_summary = half_target.get("summary")
+    method = "geometric_mean" if declared_summary == "geometric_mean" else "median"
+    summary["half_life_comparison_statistic"] = method
+    summary["half_life_target_declared_summary"] = declared_summary
+    summary["half_life_at_declared_target_summary_h"] = (
+        _target_observed(summary, "t_half", half_target)
+        if declared_summary in {"mean", "arithmetic_mean", "geometric_mean", "harmonic_mean", "median"} else None
+    )
     target_specs = [
         ("targets.auc", "auc", auc_unit),
         ("targets.cmax", "cmax", concentration_unit),
@@ -479,14 +616,22 @@ def validate_simulation(
     for label, metric, unit in target_specs:
         target = target_map.get(metric if metric != "t_half" else "t_half") or {}
         if target:
+            observed = _target_observed(summary, metric, {"summary": method} if metric == "t_half" else target)
+            target_unit = str(target.get("unit") or unit)
+            if metric == "auc":
+                scale = auc_multiplier(target_unit) / auc_multiplier(auc_unit)
+            elif metric == "cmax":
+                scale = concentration_multiplier(target_unit) / concentration_multiplier(concentration_unit)
+            else:
+                scale = 1 / hours_per_unit(target_unit)
             _add_comparison(
                 comparisons,
                 warnings,
                 failures,
                 label=label,
-                observed=_target_observed(summary, metric, target),
+                observed=observed * scale if observed is not None else None,
                 expected=target.get("value"),
-                unit=str(target.get("unit") or unit),
+                unit=target_unit,
                 tolerances=tolerances,
             )
 
@@ -497,7 +642,7 @@ def validate_simulation(
         warnings,
         failures,
         label="pk_parsed.half_life_h",
-        observed=summary.get("half_life_h_mean"),
+        observed=summary.get("half_life_h_median"),
         expected=parsed.get("half_life_h"),
         unit="h",
         tolerances=tolerances,
@@ -509,7 +654,7 @@ def validate_simulation(
             warnings,
             failures,
             label="derived.ke_1_per_h implied half-life",
-            observed=summary.get("half_life_h_mean"),
+            observed=summary.get("half_life_h_median"),
             expected=math.log(2.0) / ke,
             unit="h",
             tolerances=tolerances,
@@ -548,8 +693,11 @@ def validate_simulation_run(
     targets_yml: Path,
     *,
     tolerances: SimulationTolerances | None = None,
+    spec_yml: Path | None = None,
+    solver_manifest_path: Path | None = None,
 ) -> ValidationRunResult:
-    result = validate_simulation(sim_csv, pk_yml, targets_yml, tolerances=tolerances)
+    result = validate_simulation(sim_csv, pk_yml, targets_yml, tolerances=tolerances, spec_yml=spec_yml,
+                                 solver_manifest_path=solver_manifest_path)
     return ValidationRunResult(attempts=[result])
 
 
@@ -590,7 +738,21 @@ def render_markdown(
         f"| AUC0-inf arithmetic mean | {_fmt(result.summary.get('auc0_inf_mean'))} {auc_unit} |",
         f"| Cmax geometric mean | {_fmt(result.summary.get('cmax_geomean'))} {concentration_unit} |",
         f"| Tmax mean | {_fmt(result.summary.get('tmax_h_mean'))} h |",
-        f"| Terminal half-life mean | {_fmt(result.summary.get('half_life_h_mean'))} h |",
+        f"| Terminal half-life median | {_fmt(result.summary.get('half_life_h_median'))} h |",
+        f"| Subjects with estimable terminal slope | {result.summary['n_lambda_z_estimable']} / {result.summary['n_subjects']} |",
+        f"| Subjects with adjusted R² < {ADJUSTED_R2_REVIEW_THRESHOLD:.2f} | {result.summary['n_lambda_z_low_fit']} / {result.summary['n_lambda_z_estimable']} estimable |",
+        f"| Subjects with estimable AUC0-inf | {result.summary['n_auc_inf_estimable']} / {result.summary['n_subjects']} |",
+        f"| AUC extrapolated, median / maximum | {_fmt(result.summary['auc_extrapolated_pct_median'])} / {_fmt(result.summary['auc_extrapolated_pct_max'])} % |",
+        f"| Subjects with >20% extrapolation | {result.summary['n_auc_extrapolated_gt20']} / {result.summary['n_auc_inf_estimable']} estimable |",
+        "",
+        f"Method: `{NCA_RECALC_METHOD}`. Assay LLOQ: {_fmt(result.summary['assay_lloq'])} {concentration_unit}. "
+        f"The numerical tail filter is Cmax × {NUMERICAL_FLOOR_RELATIVE:.6g}, or the larger of that and "
+        "10 × recorded solver atol (mg) × concentration multiplier / individual V (L) when available. "
+        "The 20% extrapolation and adjusted R² thresholds flag fixture estimates for review. Flagged estimates are retained.",
+        "",
+        f"The fixture half-life comparison to the stored target uses {result.summary['half_life_comparison_statistic']}. "
+        f"The target YAML declares `{result.summary['half_life_target_declared_summary'] or 'unspecified'}`; "
+        f"its matching descriptive statistic is {_fmt(result.summary['half_life_at_declared_target_summary_h'])} h.",
         "",
         "## Comparisons",
         "",
@@ -609,6 +771,14 @@ def render_markdown(
     else:
         lines.append("| No comparable targets found | NA | NA | NA | NA |")
 
+    lines.extend(["", "## Individual terminal estimates", "",
+                  "| ID | Fit points | Window (h) | Adjusted R² | Half-life (h) | AUC extrapolated (%) | >20% | Estimation issue |",
+                  "| --- | ---: | --- | ---: | ---: | ---: | --- | --- |"])
+    for sid, m in result.subject_metrics.items():
+        lines.append(f"| {sid} | {m.lambda_z_n_points} | {_fmt(m.lambda_z_start_h)} – {_fmt(m.lambda_z_end_h)} "
+                     f"| {_fmt(m.lambda_z_adj_r2)} | {_fmt(m.half_life_h)} | {_fmt(m.auc_extrapolated_pct)} "
+                     f"| {_fmt(m.auc_extrapolated_gt20)} | {m.lambda_z_reason or m.auc_reason or ''} |")
+
     if result.failures:
         lines.extend(["", "## Failures", ""])
         lines.extend(f"- {failure}" for failure in result.failures)
@@ -624,6 +794,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("sim_csv", type=Path, help="raw/sim_full.csv from a simulation run")
     parser.add_argument("--pk", required=True, type=Path, help="drug pk.yml")
     parser.add_argument("--targets", required=True, type=Path, help="drug targets.yml")
+    parser.add_argument("--spec", type=Path, help="simulation spec with optional assay LLOQ")
     parser.add_argument("--out-md", type=Path, default=None, help="optional markdown report path")
     parser.add_argument("--warn-rel", type=float, default=0.25, help="relative error threshold for warnings")
     parser.add_argument("--fail-rel", type=float, default=0.50, help="relative error threshold for failures")
@@ -633,6 +804,7 @@ def main(argv: list[str] | None = None) -> int:
         args.sim_csv,
         args.pk,
         args.targets,
+        spec_yml=args.spec,
         tolerances=SimulationTolerances(warn_rel=args.warn_rel, fail_rel=args.fail_rel),
     )
     result = run.final_result

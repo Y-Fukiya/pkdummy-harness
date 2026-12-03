@@ -7,7 +7,17 @@ harness is a fixture generator whose value is reproducibility and auditability,
 changes to the validation recalculation method (the trust anchor) and to the
 drug library's derived semantics are called out explicitly.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-03
+
+See the [English release notes](docs/en/release-0.12.0.md) or [日本語のリリースノート](docs/releases/v0.12.0.ja.md). The version applies to newly generated outputs. Historical audit files keep their original dates and methods.
+
+### Numerical checks and examples
+
+- Terminal half-life checks use a fitted post-peak window above the numerical and assay limits; each report describes the retained points and the summary used for comparison. AUC extrapolation and terminal estimation coverage are recorded for each run.
+- Single-dose IV bolus records distinguish the pre-dose observation from the model's right-hand limit at time zero.
+- The 37-drug viewer identifies its mrgsolve calculation and the separate historical Python audit. The atlas and parameter tables identify the shared absorption assumptions.
+- The entry examples now use alprazolam. A separate aciclovir example uses a published plasma assay limit to exercise BLQ handling.
+- New run manifests record the harness version; the CLI reports it with `--version`.
 
 ### Added
 - `value_provenance_summary.metadata_present_fields` and

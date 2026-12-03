@@ -29,6 +29,8 @@ jobs:
         run: make validate
       - name: Verify the sample dose ledger and all snapshot inputs against this checkout
         run: python tools/build_shinylive_samples.py --check --root .
+      - name: Recalculate the archived and current PK comparison table
+        run: python -m tools.export_sample_validation --check
       - name: Check canonical inputs and committed atlas snapshot
         run: python tools/check_parameter_contract.py .
       - name: Regenerate atlas data from this checkout

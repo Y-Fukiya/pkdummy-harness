@@ -32,6 +32,7 @@ except ModuleNotFoundError:
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools import __version__
 from tools.run_directory import reserve_run_directory
 from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_sdtm_like_domains import make_sdtm_like_domains
@@ -158,6 +159,7 @@ def _workflow_manifest(
 ) -> dict[str, Any]:
     return {
         "purpose": "pk_fixture_post_simulation_workflow",
+        "harness_version": __version__,
         "status": status,
         "created_at": created_at,
         "inputs": {
@@ -262,6 +264,7 @@ def run_workflow(
         sim_path,
         pk_path,
         targets_path,
+        spec_yml=spec_path,
         tolerances=SimulationTolerances(warn_rel=warn_rel, fail_rel=fail_rel),
     )
     validation_result = validation_run.final_result
@@ -331,6 +334,10 @@ def run_workflow(
     schedule = load_schedule_csv(Path(schedule_csv)) if schedule_csv else None
     if schedule is None and not times_h:
         raise ValueError("Provide either times_h or schedule_csv.")
+    regimen = _load_yaml(spec_path).get("regimen") or {}
+    legacy_bolus_arms = set()
+    if str(regimen.get("route", "")).lower() in {"iv", "iv_bolus", "intravenous"}:
+        legacy_bolus_arms = {name for name, arm in (regimen.get("arms") or {}).items() if not float(arm.get("infusion_h") or 0)}
     sampling_result = sample_clinical_timepoints(
         sim_path,
         clinical_samples,
@@ -341,6 +348,7 @@ def run_workflow(
         jitter_min=jitter_min,
         seed=seed,
         predose_mdv1=predose_mdv1,
+        legacy_bolus_arms=legacy_bolus_arms,
     )
     trace_lines.append(
         f"{_workflow_timestamp(reproducible=reproducible)} SAMPLE rows={sampling_result.n_rows} method={sampling_result.method}"

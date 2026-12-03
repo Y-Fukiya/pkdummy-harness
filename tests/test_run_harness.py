@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from tools import __version__
 from tools.run_harness import run_harness
 
 
@@ -122,6 +123,28 @@ def write_workflow_inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         },
     )
     return sim_csv, pk_yml, targets_yml, spec_yml
+
+
+def test_published_alprazolam_50_config_completes_with_versioned_outputs(tmp_path: Path) -> None:
+    config = yaml.safe_load((ROOT / "harness_examples/demo_alprazolam_50.yml").read_text(encoding="utf-8"))
+    out = tmp_path / "output"
+    config["out_dir"] = str(out)
+    config["drugs_dir"] = str(ROOT / "drugs")
+    path = tmp_path / "run.yml"
+    write_yaml(path, config)
+
+    result = run_harness(path)
+    assert result.status == "OK"
+    [summary] = read_csv(out / "summary.csv")
+    assert (summary["drug"], summary["validation_status"]) == ("alprazolam", "OK")
+    workflow = out / "alprazolam/workflow"
+    expected = {"sdtm_like/DM": 50, "sdtm_like/EX": 50, "sdtm_like/PC": 400,
+                "analysis_inputs/ADPC": 400, "analysis_inputs/NCA_INPUT": 400,
+                "analysis_inputs/POPPK_INPUT": 450}
+    for table, count in expected.items():
+        assert len(read_csv(workflow / f"{table}.csv")) == count
+    for manifest in (out / "HARNESS_MANIFEST.yml", out / "DEMO_MANIFEST.yml", workflow / "MANIFEST.yml"):
+        assert yaml.safe_load(manifest.read_text(encoding="utf-8"))["harness_version"] == __version__
 
 
 def test_run_harness_executes_demo_set_from_config(tmp_path: Path) -> None:

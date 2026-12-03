@@ -41,13 +41,24 @@ py -3.11 -m venv .venv
 ## Generate your first analysis CSVs for one drug
 {: #cli}
 
-After [setup](#setup), generate three synthetic triazolam subjects with Python.
+After [setup](#setup), generate three synthetic subjects given alprazolam with Python.
 
 ```sh
-python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
+python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out-dir outputs/first_pk
 ```
 
-Open `outputs/first_pk/triazolam/workflow/analysis_inputs/`. Both `ADPC.csv` and `NCA_INPUT.csv` have 24 rows (three subjects at eight sampling times). `POPPK_INPUT.csv` adds three dose rows for a total of 27. In `outputs/first_pk/summary.md`, Workflow and Validation are OK and Clinical is `clinical_hold`. Choose a fresh output directory for each run.
+Open `outputs/first_pk/alprazolam/workflow/analysis_inputs/`. Both `ADPC.csv` and `NCA_INPUT.csv` have 24 rows (three subjects at eight sampling times). `POPPK_INPUT.csv` adds three dose rows for a total of 27. In `outputs/first_pk/summary.md`, Workflow and Validation are OK and Clinical is `not_assessed`. Choose a fresh output directory for each run.
+
+The half-life target is 12.5 h, the midpoint of the published 9–16 h range after a 1 mg oral dose. CL and V were specified separately from this target. The first command uses zero between-subject and residual variability by default, giving 10.01 h for each of the three subjects. The AUC check uses a target calculated from dose and clearance. Clinical performance has not been assessed. [Published PK summary](https://pubmed.ncbi.nlm.nih.gov/8513649/) · [Comparison sources]({{ '/en/dose-review/' | relative_url }})
+
+## Generate DM, EX and PC for 50 subjects
+{: #fifty-subjects}
+
+```sh
+python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
+```
+
+In `outputs/demo_alprazolam_50/alprazolam/workflow/`, DM and EX have 50 rows each. PC, ADPC and NCA input have 400 rows each, and PopPK input has 450. This configuration includes between-subject and residual variability. The median half-life was 9.99 h and the largest extrapolated AUC fraction was 2.18%. The separate apixaban configuration illustrates a strict half-life check stopping the workflow. [50-subject specification and failure example]({{ '/en/demo-dm-ex-pc-50-spec/' | relative_url }})
 
 ## Explore warnings and failures in the five-drug demo
 {: #five-drugs}
@@ -86,7 +97,7 @@ Use summary.md and the drug-specific validation reports to explain each WARN or 
 List the commands, configuration and output directory. Preserve the drug PK values.
 ```
 
-`CLAUDE.md` points to the shared instructions in `AGENTS.md`. You can rerun the agent's commands with the same inputs in your terminal. [How the CLI, agents and separately distributed Skills fit together]({{ '/en/architecture/' | relative_url }})
+`CLAUDE.md` points to the shared instructions in `AGENTS.md`. You can rerun the agent's commands with the same inputs in your terminal. [How the CLI, R runner and AI instructions fit together]({{ '/en/architecture/' | relative_url }})
 
 ## Read the run results
 {: #results}
@@ -99,7 +110,7 @@ Open `outputs/demo_set_config/summary.md` and find the row for your drug. In the
 | Workflow and Validation in `summary.md` | Whether processing completed for each drug and how the metrics recalculated from its concentrations compared with their targets. |
 | Clinical, Clinical use and Dose purpose in the same table | The clinical assessment status, intended use and purpose of the regimen. The doses are inputs to synthetic fixtures for testing software. Patient dose selection is outside their scope. |
 
-On 2 December 2026 the bundled five-drug demo exited with code 0 and an overall **WARN**. Albuterol and alprazolam had **OK** numerical validation, aciclovir had **WARN**, and abciximab and felodipine had **FAILED**. For the last two, the one-compartment model's terminal half-life differed from the source value. The run produced sampled concentrations and analysis CSVs for all five drugs.
+Under v0.12.0 the bundled five-drug demo exited with code 0 and an overall **WARN**. Albuterol and alprazolam had **OK** numerical validation, aciclovir had **WARN**, and abciximab and felodipine had **FAILED**. For the last two, the one-compartment model's terminal half-life differed from the source value. The run produced sampled concentrations and analysis CSVs for all five drugs.
 
 For aciclovir 200 mg, the AUC check using systemic clearance and bioavailability (F × Dose / CL) passed. Comparison with the source half-life returned WARN. Where the spec uses apparent clearance (CL/F), the AUC target is Dose / (CL/F). These checks measure numerical consistency.
 
@@ -127,7 +138,7 @@ python3 -m tools.pk_fixture_cli workflow \
   --times 0,1,2,4,8,12,24 --out-dir outputs/first_r/workflow
 ```
 
-In this four-subject run, R generated the concentration CSV and the workflow exited with code 0, writing the samples and analysis inputs. Numerical validation returned **WARN**. The geometric mean AUC was 1,347.13 ng·h/mL against an F × Dose / CL target of 1,019.37 ng·h/mL, a difference of about 32%. The half-life check also returned WARN. The estimates are in `outputs/first_r/workflow/reports/simulation_validation.md`. The four subjects serve as an operational example.
+In this four-subject run, R generated the concentration CSV and the workflow exited with code 0, writing the samples and analysis inputs. Numerical validation returned **WARN**. The geometric mean AUC was 1,347.13 ng·h/mL against an F × Dose / CL target of 1,019.37 ng·h/mL, a difference of about 32%. Each subject’s estimated half-life contributes to the comparison with the 2.5 h reference. The estimates are in `outputs/first_r/workflow/reports/simulation_validation.md`. The four subjects serve as an operational example.
 
 For a repeated-dose run, use the event-aware configuration so doses, troughs and steady-state sampling intervals are identified correctly.
 

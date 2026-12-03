@@ -1,46 +1,24 @@
 ---
 layout: page
-title: CLI・AI・別配布Skillsの関係
+title: CLI・AI・Rで同じハーネスを使う
 permalink: /architecture/
+lang: ja
+lang_pair: /en/architecture/
 ---
 
-# CLI・AI・別配布Skillsの関係
+# CLI・AI・Rで同じハーネスを使う
 
-公開本体は、設定を読み、PKダミーデータを生成・変換し、検証結果と実行記録を残すハーネスです。人とAIエージェントは同じCLIを使えます。[デモの実行ガイド](RUN_GUIDE.md)
+このリポジトリの実行入口は `python3 -m tools.pk_fixture_cli` です。ターミナルから直接使うことも、CodexやClaude Codeに同じコマンドの実行を頼むこともできます。Rで濃度を生成するときは、同梱のmrgsolve runnerを使います。
 
-## 公開本体で誰が何をするか
-
-| 役割 | 入口 | 担当する処理 |
+| やりたいこと | 入口 | 確かめるもの |
 | --- | --- | --- |
-| 実行する人・AI | ターミナルを操作できる環境 | 設定を選び、実行記録を読む。 |
-| AIへの共通ルール | `AGENTS.md`、これを参照する `CLAUDE.md` | 数値の出典、単位、前後の整合性、変更後の検査を確認する。 |
-| 実行基盤 | `python3 -m tools.pk_fixture_cli` | `run` は設定からハーネスを起動し、`simulate` は選択した薬剤のspecでPythonデモを実行する。`workflow` は生成済み濃度の検証・採血時点抽出・形式変換を実行する。 |
-| 濃度の生成 | Pythonの `analytical_demo` またはRの `tools/mrgsolve_runner.R` | 指定した計算経路で濃度を生成する。実行したエンジンと設定を記録する。 |
+| 薬剤を選んで解析用CSVを作る | `simulate` で薬剤と例数を指定。Pythonの解析式で実行します。 | 採血データ、SDTM-like・ADPC-like・NCA・PopPK用のCSV、薬剤別の実行結果。[CLIの手順]({{ '/guide/' | relative_url }}#cli) |
+| 設定ファイルのデモを再現する | `run` にYAMLのパスを渡します。エンジンや投与・採血条件は設定に従います。 | 実行設定、生成物、検査結果を記録したmanifest。[Quickstart](QUICKSTART.md) |
+| R/mrgsolveで計算する | `Rscript --vanilla scripts/first_pk.R` で初回実習。薬剤を指定する場合は `tools/mrgsolve_runner.R` に実行用specを渡します。 | 濃度時系列CSVと実行記録。単回投与の結果はCLIの `workflow` に渡すと検証・採血・変換まで行えます。[Rの手順]({{ '/guide/' | relative_url }}#r) |
+| AIに同じ作業を任せる | 薬剤・例数・出力先を指定して実行を依頼します。AIは `AGENTS.md` を参照し、人と同じCLIを使います。 | 実行したコマンド、入力YAML、出力場所、検査結果。[依頼例]({{ '/guide/' | relative_url }}#ai) |
 
-出典と採用値は薬剤ごとの `pk.yml`、検査対象は `targets.yml`、実行設定は `spec_pk1_*.yml` で確認します。経口剤でもCL・Vの由来は試験デザインと算出方法に戻って判断します。見かけのCL/F・V/Fと全身のCL・Vを換算する場合はF、式、出典を確認します。[パラメータ仕様](SCHEMA.md)・[投与条件と出典](SOURCE_REFERENCED_DOSES.md)・[本体のCLI](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/tools/pk_fixture_cli.py)・[共通ルール](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/AGENTS.md)
+## 入力と結果をたどる
 
-## 配布物ごとの範囲
+各薬剤の `pk.yml` に出典・原文・採用値、`spec_pk1_*.yml` に実行パラメータと投与条件、`targets.yml` に比較目標を記録しています。CL・Vを読むときは、原典の試験デザインと算出方法から、全身値か見かけ値（CL/F・V/F）かを確認します。[薬剤アトラス]({{ '/parameters/' | relative_url }})・[設定ファイルの仕様](SCHEMA.md)
 
-この版には2026年12月1日更新パッチの機能を取り込んでいます。以前の公開版（`1861c8a`）を参照する場合や別配布ZIPを使う場合は、利用できる入口が異なります。
-
-| 配布物 | 利用できる機能 | 実行時の注意 |
-| --- | --- | --- |
-| 本リポジトリ | 統一CLI、同梱R runner、AI向け文書。12月1日パッチ由来の `simulate` とR初回実習を含む | `simulate` はPython解析式を使用。Rの実習は `Rscript --vanilla scripts/first_pk.R` で起動。この版では作業用の `SKILL.md` とAI編集後の自動検証hookを同梱していません。 |
-| 旧公開版 `1861c8a` | `run`、`workflow`、R runner、AI向け文書 | この版に `simulate` とR初回実習を加えたものが12月1日の更新パッチです。 |
-| mrg-dummy v4.4 | mrgsolveで合成データを生成する別配布のSkill | 専用specを読み、付属の `run_mrg_dummy.R` はRscriptからも起動できます。 |
-| mrgsolve_harness_ready（提案版） | 薬剤情報・テンプレート管理用の4つのSkillsと5つのサブエージェント定義 | `add-drug`、`revise-drug`、`run-eval`、`write-report` を収録。`make eval DRUG=<slug>` はPythonでCL・Vから求めた半減期を根拠値と比較します。mrgsolveによる濃度生成はこの配布物の機能外です。 |
-
-2026年12月2日、同梱の `simulate` でトリアゾラムとチザニジンを各3例実行したところ、両薬剤の数値検査はOKでした。チザニジンの全身クリアランスを用いたAUC比較にはバイオアベイラビリティを適用しています。数値検査と臨床モデルの評価状態は、薬剤ごとに別の列に記録されます。
-
-提案版の `.claude/settings.json` は `PostToolUse` で `validate_changed_drugs.py` を呼びます。確認された配布版では、このスクリプトは検証コマンドを案内するだけです。変更後の検証は利用者またはエージェントが明示的に実行します。Skillの自動読込みも各端末の導入状況に依存します。
-
-## 本体のYAMLを別配布Skillで使う前に
-
-| 確認項目 | 公開本体の同梱spec・R runner | mrg-dummy v4.4 |
-| --- | --- | --- |
-| specの版 | `version: 0.1` | `version: 1` |
-| 投与群 | `regimen.arms` | `population.arms` |
-| 比例残差 | 単位分散のEPSに掛ける標準偏差相当の係数 | 分散として設定 |
-| 実行プログラム | `tools/mrgsolve_runner.R` | `run_mrg_dummy.R` |
-
-バージョン番号を書き換えるだけでは互換になりません。群と投与条件の対応、残差の単位と分散の定義を確認し、それぞれのrunnerに合うspecを使います。公開本体だけを試す場合は、[同梱R runnerの手順](MRGSOLVE_RUNNER.md)で完結します。[本体のアシクロビルspec](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/drugs/aciclovir/spec_pk1_oral.yml)・[本体のR実装](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/tools/mrgsolve_runner.R)
+AI経由で設定を変更した場合も、ターミナルで `make harness-check` を実行して、薬剤情報の整合性とハーネスの動作を検査します。別配布のSkillsは任意です。公開本体だけで、このページのCLI・AI・Rの手順を使えます。[共通の作業ルール](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/AGENTS.md)

@@ -293,6 +293,11 @@ get_omega <- function(spec, name, default = 0) {
   first_non_missing(eta[[name]], default)
 }
 
+# LSODA controls the amount error in mg. Keep its tolerances explicit so
+# validators can distinguish a numerical concentration floor from an assay LLOQ.
+solver_atol_mg <- 1e-12
+solver_rtol <- 1e-9
+
 build_model_code <- function(spec, kind, residual_prop, residual_add, no_iiv = FALSE) {
   cl <- as_positive_number(get_theta(spec, "CL"), "model.theta.CL")
   v <- as_positive_number(get_theta(spec, "V"), "model.theta.V")
@@ -342,7 +347,7 @@ build_model_code <- function(spec, kind, residual_prop, residual_add, no_iiv = F
       "dxdt_GUT = -KA_I * GUT;",
       "dxdt_CENT = KA_I * GUT - (CL_I / V_I) * CENT;",
       "$TABLE",
-      "double CP = (CENT / V_I) * mult;",
+      "double CP = (std::max(CENT, 0.0) / V_I) * mult;",
       "double IPRED = CP;",
       "double DV = IPRED * (1 + EPS(1) * prop_err) + EPS(2) * add_err;",
       "if (DV < 0) DV = 0;",
@@ -359,7 +364,7 @@ build_model_code <- function(spec, kind, residual_prop, residual_add, no_iiv = F
       "$ODE",
       "dxdt_CENT = -(CL_I / V_I) * CENT;",
       "$TABLE",
-      "double CP = (CENT / V_I) * mult;",
+      "double CP = (std::max(CENT, 0.0) / V_I) * mult;",
       "double IPRED = CP;",
       "double DV = IPRED * (1 + EPS(1) * prop_err) + EPS(2) * add_err;",
       "if (DV < 0) DV = 0;",
@@ -535,6 +540,11 @@ write_manifest <- function(path, spec_path, output_path, model_code_path, spec, 
     settings = list(
       subjects = nrow(subjects),
       observation_times_h = times,
+      solver_atol_mg = solver_atol_mg,
+      solver_rtol = solver_rtol,
+      negative_amount_policy = "Zero negative central amounts within 10 absolute tolerances for CP/IPRED and DV generation; stop for larger negative amounts.",
+      time_zero_observation = "predose",
+      iv_bolus_right_limit = "IPRED_0PLUS",
       dose_count = dose_count,
       interval_h = interval_h,
       seed = seed,
@@ -620,9 +630,13 @@ main <- function() {
   input <- make_input_data(subjects, times, dose_count, interval_h, kind, infusion_h)
   obs_input <- input[input$evid == 0, , drop = FALSE]
   out <- tryCatch(
-    mrgsolve::mrgsim_df(mod, data = input, obsonly = TRUE, carry_out = "row_id", seed = seed),
+    mrgsolve::mrgsim_df(mod, data = input, obsonly = TRUE, carry_out = "row_id", seed = seed,
+                        atol = solver_atol_mg, rtol = solver_rtol),
     error = function(e) stop(paste("mrgsolve simulation failed:", conditionMessage(e)), call. = FALSE)
   )
+  if (any(!is.finite(out$CENT)) || any(out$CENT < -10 * solver_atol_mg)) {
+    stop("Non-finite or materially negative central compartment amount from the ODE solver.", call. = FALSE)
+  }
   if (!"row_id" %in% names(out)) stop("mrgsolve output did not retain row_id; cannot safely align observations.", call. = FALSE)
   out <- out[order(out$row_id), , drop = FALSE]
   if (nrow(out) != nrow(obs_input)) stop(paste0("mrgsolve returned ", nrow(out), " observation rows; expected ", nrow(obs_input), "."), call. = FALSE)
@@ -648,13 +662,21 @@ main <- function() {
   result <- merge(result, metadata, by = "ID", all.x = TRUE, sort = FALSE)
   result$STUDYID <- as.character(first_non_missing((spec$study %||% list())$id, "OSP_mrgsolve"))
   result$TIME_H <- result$time
+  dose_times <- unique(input$time[input$evid == 1])
+  result$DOSE_PHASE <- ifelse(result$EVID == 1, "DOSE", ifelse(result$time %in% dose_times, "PREDOSE", "POSTDOSE"))
+  result$IPRED_0PLUS <- NA_real_
+  if (kind == "iv_bolus") {
+    zero <- result$EVID == 0 & result$time == 0
+    result$IPRED_0PLUS[zero] <- result$IPRED[zero] +
+      result$DOSE_MG[zero] / result$V_I[zero] * as.numeric(get_units(spec, "mult", 1000))
+  }
   result$ROUTE <- toupper(as.character(first_non_missing((spec$regimen %||% list())$route, kind)))
   result$CP_UNIT <- conc_unit
   result$IPRED_UNIT <- conc_unit
   result$DV_UNIT <- conc_unit
   result$CONC_UNIT <- conc_unit
   result <- result[order(result$ID, result$time, result$ROW_ORDER), , drop = FALSE]
-  fields <- c("STUDYID", "USUBJID", "ID", "time", "TIME_H", "CMT", "EVID", "MDV", "AMT", "RATE", "CP", "IPRED", "DV", "CL_I", "V_I", "KA_I", "CP_UNIT", "IPRED_UNIT", "DV_UNIT", "CONC_UNIT", "WT", "AGE", "SEX", "ARM", "DOSE_MG", "DOSE_UNIT", "ROUTE", "ROW_ORDER")
+  fields <- c("STUDYID", "USUBJID", "ID", "time", "TIME_H", "CMT", "EVID", "MDV", "AMT", "RATE", "CP", "IPRED", "DV", "CL_I", "V_I", "KA_I", "CP_UNIT", "IPRED_UNIT", "DV_UNIT", "CONC_UNIT", "WT", "AGE", "SEX", "ARM", "DOSE_MG", "DOSE_UNIT", "ROUTE", "ROW_ORDER", "DOSE_PHASE", "IPRED_0PLUS")
   result <- result[, fields, drop = FALSE]
   dir.create(dirname(opts$output), recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(result, opts$output, row.names = FALSE, na = "")

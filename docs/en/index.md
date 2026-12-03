@@ -17,7 +17,7 @@ lang_pair: /
     </div>
     <div class="run-card">
       <div class="run-head">Example run <code>analytical_demo</code></div>
-      <dl><div><dt>Drug</dt><dd>Triazolam, three subjects</dd></div>
+      <dl><div><dt>Drug</dt><dd>Alprazolam, three subjects</dd></div>
       <div><dt>Sampling</dt><dd>Eight times per subject</dd></div>
       <div><dt>Analysis CSVs</dt><dd>24 ADPC rows and 27 PopPK input rows</dd></div></dl>
       <a href="{{ '/en/guide/' | relative_url }}#cli">Inspect the generated CSVs <span aria-hidden="true">→</span></a>
@@ -32,6 +32,7 @@ lang_pair: /
     <a class="path" href="{{ '/en/guide/' | relative_url }}#ai"><strong>Run a fixture with AI</strong><span>Give Codex or Claude Code a reproducible task and inspect its run record.</span><b aria-hidden="true">→</b></a>
     <a class="path" href="{{ '/en/guide/' | relative_url }}#r"><strong>Simulate concentrations in R</strong><span>Run one drug in mrgsolve and inspect its concentration CSV and settings.</span><b aria-hidden="true">→</b></a>
   </div>
+  <p class="scope">25 fixtures assume the same absorption rate (KA = 1.2 h⁻¹) and lag (ALAG1 = 0.5 h). These values supply no drug- or formulation-specific evidence for absorption. In the omeprazole model, slower absorption determines the oral terminal half-life (flip-flop). <a href="{{ '/en/dose-review/' | relative_url }}">Compare the half-lives</a></p>
 </section>
 <section class="frame resources">
   <h2>Features and evidence</h2>
@@ -40,7 +41,7 @@ lang_pair: /
     <a href="{{ '/en/features/' | relative_url }}">Compare features and choose an entry point <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/dose-sources/' | relative_url }}">Dose, route and source for each drug <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/dose-review/' | relative_url }}">Dose changes and verification results <span aria-hidden="true">→</span></a>
-    <a href="{{ '/en/architecture/' | relative_url }}">How the CLI, AI agents and separately distributed Skills fit together <span aria-hidden="true">→</span></a>
+    <a href="{{ '/en/architecture/' | relative_url }}">How to run the harness from the CLI, with AI or in R <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/parameter-values/' | relative_url }}">Parameter tables and CSV downloads <span aria-hidden="true">→</span></a>
     <a href="{{ '/en/reference/' | relative_url }}">Manuals, audit records and release notes <span aria-hidden="true">→</span></a>
   </div>

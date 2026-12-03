@@ -30,10 +30,10 @@ It only improves auditability for deterministic workflow fixtures.
 ## Source-referenced dose selection
 
 ```bash
-python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
+python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out-dir outputs/first_pk
 ```
 
-Open `outputs/first_pk/triazolam/workflow/analysis_inputs/ADPC.csv` (24 data rows). Use a new output directory when repeating the run.
+Open `outputs/first_pk/alprazolam/workflow/analysis_inputs/ADPC.csv` (24 data rows). Use a new output directory when repeating the run.
 
 Each of the 37 drug specs records a dose, route and input duration for one administration. The reference identifies a US labeled regimen, a PK study described in a label, a human PK study, or a component strength in a combination product. For investigational agents, the study population and dose group identify the conditions used. Weight-based examples record the reference weight used for the conversion. The run manifest carries the regimen reference and model assessment. See [dose changes and sources](docs/SOURCE_REFERENCED_DOSES.md).
 
@@ -85,6 +85,7 @@ make harness-check
 
 ```bash
 python3 -m tools.pk_fixture_cli doctor
+python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
 python3 -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 python3 -m tools.pk_fixture_cli run harness_examples/demo_repeated_oral_trough_ss_50.yml
 ```
@@ -94,8 +95,8 @@ Generate ADNCA-like records and concentration plots as a separate R post-step
 
 ```bash
 Rscript tools/make_adnca.R \
-  --analysis-dir outputs/demo_dm_ex_pc_50/apixaban/workflow/analysis_inputs \
-  --out-dir outputs/demo_dm_ex_pc_50/apixaban/workflow/adnca
+  --analysis-dir outputs/demo_alprazolam_50/alprazolam/workflow/analysis_inputs \
+  --out-dir outputs/demo_alprazolam_50/alprazolam/workflow/adnca
 ```
 
 The same command detects the repeated-dose summaries when run against the

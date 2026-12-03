@@ -318,3 +318,193 @@ def test_cl_implied_auc_respects_clearance_basis_and_fraction(
 def test_reported_mean_auc_uses_arithmetic_mean():
     summary = {"auc0_inf_mean": 5, "auc0_inf_geomean": 4}
     assert _target_observed(summary, "auc", {"summary": "mean"}) == 5
+
+
+def test_terminal_fit_selects_longest_best_post_peak_window_and_ignores_numerical_tail():
+    conc = [100, 70, 40, 20, 10, 5, 2.5, 1.25, 1e-12, 2e-12, 1.8e-12]
+    rows = [{"ID": "1", "time": t, "CP": c} for t, c in enumerate(conc)]
+    subject = compute_subject_metrics(rows)["1"]
+    assert (subject.lambda_z_start_h, subject.lambda_z_end_h, subject.lambda_z_n_points) == (2, 7, 6)
+    assert subject.lambda_z_adj_r2 == pytest.approx(1)
+    assert subject.half_life_h == pytest.approx(1)
+    assert subject.clast == 1.25
+    assert subject.numerical_floor > max(conc[8:])
+
+
+@pytest.mark.parametrize("gap", [{"LLOQ": 40}, {"CENS": 1}, {"MDV": 1}, {"CP": -5}])
+def test_terminal_window_cannot_bridge_censored_or_invalid_point(gap):
+    rows = [{"ID": "1", "time": t, "CP": c} for t, c in enumerate([100, 80, 60, 30, 15, 10])]
+    rows[3].update(gap)
+    subject = compute_subject_metrics(rows)["1"]
+    assert subject.lambda_z_reason == "insufficient_contiguous_post_peak_points"
+    assert subject.auc0_last is not None
+    assert subject.auc0_inf is subject.auc_extrapolated_pct is None
+
+
+def test_extrapolation_uses_last_quantifiable_concentration_in_its_units(tmp_path):
+    sim, pk, targets, spec = (tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml", "assay.yml"))
+    write_sim_csv(sim)
+    with sim.open("a", encoding="utf-8") as f:
+        f.write("1,4,0,6.25\n1,5,0,3.125\n1,6,0,0\n")
+    write_yaml(pk, {})
+    write_yaml(targets, {})
+    write_yaml(spec, {"assay": {"lloq": {"value": 12.5, "unit": "ng/mL"}}})
+    result = validate_simulation(sim, pk, targets, spec_yml=spec)
+    m = result.subject_metrics["1"]
+    assert result.summary["assay_lloq"] == 12.5
+    assert (m.tlast_h, m.clast, m.lambda_z_n_points) == (3, 12.5, 3)
+    assert m.auc0_last == 131.25
+    extrap = 12.5 / math.log(2)
+    assert m.auc_extrapolated_pct == pytest.approx(100 * extrap / (extrap + 131.25))
+    assert m.auc_extrapolated_gt20 is False
+    assert result.summary["auc_extrapolated_pct_max"] == m.auc_extrapolated_pct
+
+
+def test_excessive_extrapolation_and_unevaluable_subjects_never_pass(tmp_path):
+    sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
+    sim.write_text("ID,time,evid,CP\n1,0,0,100\n1,0.5,0,80\n1,1,0,64\n1,1.5,0,51.2\n2,0,1,\n")
+    write_yaml(pk, {})
+    write_yaml(targets, {})
+    result = validate_simulation(sim, pk, targets)
+    summary = result.summary
+    assert result.status == "WARN"
+    assert (summary["n_subjects"], summary["n_lambda_z_estimable"], summary["n_auc_inf_estimable"]) == (2, 1, 1)
+    assert summary["n_auc_extrapolated_gt20"] == 1
+    assert result.subject_metrics["1"].auc_extrapolated_gt20 is True
+    assert result.subject_metrics["2"].auc_extrapolated_gt20 is None
+    assert result.subject_metrics["2"].lambda_z_reason == "no_quantifiable_concentrations"
+    assert "Individual terminal estimates" in render_markdown(result, sim, pk, targets)
+
+
+def test_insufficient_post_peak_or_flat_tail_reports_missing_comparisons(tmp_path):
+    sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
+    sim.write_text("ID,time,evid,CP\n1,0,0,0\n1,1,0,4\n1,2,0,10\n1,3,0,5\n1,4,0,2\n"
+                   "2,0,0,10\n2,1,0,7\n2,2,0,7\n2,3,0,7\n")
+    write_yaml(pk, {})
+    write_yaml(targets, {"targets": {"auc": {"value": 10}, "t_half": {"value": 2}}})
+    result = validate_simulation(sim, pk, targets)
+    assert result.status == "WARN"
+    assert result.summary["n_auc_inf_estimable"] == 0
+    assert result.subject_metrics["1"].lambda_z_reason == "insufficient_contiguous_post_peak_points"
+    assert result.subject_metrics["2"].lambda_z_reason == "no_negative_terminal_slope"
+    assert all(c.status == "NOT_ESTIMABLE" and c.observed is None for c in result.comparisons)
+    with pytest.raises(ValueError, match="at least 3"):
+        compute_subject_metrics([], tolerances=SimulationTolerances(terminal_points=2))
+
+
+def test_recorded_solver_absolute_amount_floor_is_converted_per_subject(tmp_path):
+    sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
+    sim.write_text("ID,time,CP,V_I,CONC_UNIT\n" + "".join(
+        f"{sid},{t},{c},{volume},ng/mL\n"
+        for sid, volume in ((1, 2), (2, 10))
+        for t, c in enumerate([1, 0.5, 0.25, 0.125, 0.004])
+    ))
+    write_yaml(pk, {})
+    write_yaml(targets, {})
+    write_yaml(Path(f"{sim}.manifest.yml"), {
+        "engine": "mrgsolve", "settings": {"solver_atol_mg": 1e-6},
+        "units": {"concentration": "ng/mL", "concentration_multiplier": 1000},
+    })
+    result = validate_simulation(sim, pk, targets)
+    assert result.summary["assay_lloq"] is None
+    assert result.summary["solver_atol_mg"] == 1e-6
+    assert result.subject_metrics["1"].numerical_floor == pytest.approx(0.005)
+    assert result.subject_metrics["1"].tlast_h == 3
+    assert result.subject_metrics["2"].numerical_floor == pytest.approx(0.001)
+    assert result.subject_metrics["2"].tlast_h == 4
+
+
+def test_iv_bolus_right_limit_is_used_for_model_auc_and_peak_only():
+    rows = [{"ID": "1", "time": t, "CP": c} for t, c in enumerate([0, 50, 25, 12.5])]
+    rows[0].update(DOSE_PHASE="PREDOSE", IPRED_0PLUS=100)
+    m = compute_subject_metrics(rows)["1"]
+    assert m.cmax == 100 and m.tmax_h == 0
+    assert m.auc0_last == pytest.approx(131.25)
+    assert m.half_life_h == pytest.approx(1)
+    assert rows[0]["CP"] == 0
+
+
+def test_fixture_half_life_comparison_and_declared_summary_are_separate(tmp_path):
+    sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
+    sim.write_text("ID,time,CP\n" + "".join(
+        f"{sid},{t},{100 * 2 ** (-t / half_life)}\n"
+        for sid, half_life in ((1, 1.0), (2, 1.0), (3, 4.0)) for t in range(30)
+    ))
+    write_yaml(pk, {"pk_parsed": {"half_life_h": 1}})
+    write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": "arithmetic_mean"}}})
+    result = validate_simulation(sim, pk, targets)
+    assert result.status == "OK"
+    assert result.summary["half_life_comparison_statistic"] == "median"
+    assert result.summary["half_life_target_declared_summary"] == "arithmetic_mean"
+    assert result.summary["half_life_at_declared_target_summary_h"] == pytest.approx(2)
+    assert all(c.observed == pytest.approx(1) for c in result.comparisons)
+
+
+def test_auc_from_zero_is_unavailable_if_profile_starts_after_zero():
+    rows = [{"ID": "1", "time": t + 1, "CP": c} for t, c in enumerate([16, 8, 4, 2])]
+    subject = compute_subject_metrics(rows)["1"]
+    assert subject.half_life_h == pytest.approx(1)
+    assert subject.auc0_last is subject.auc0_inf is subject.auc_extrapolated_pct is None
+    assert subject.auc_reason == "missing_time_zero"
+
+
+def test_target_comparisons_convert_concentration_auc_and_time_units(tmp_path):
+    sim, pk, targets = [tmp_path / n for n in ("sim.csv", "pk.yml", "targets.yml")]
+    sim.write_text("ID,time,TIME_UNIT,TIME_H,CP,CONC_UNIT\n" + "".join(
+        f"1,{60*t},min,{t},{0.016 * 2**(-t)},{('µg/mL', 'mg/L')[t % 2]}\n" for t in range(7)
+    ))
+    expected_auc_ng_h_ml = 23.625 + 0.25 / math.log(2)
+    write_yaml(pk, {})
+    write_yaml(targets, {"targets": {"cmax": {"value": 16, "unit": "ng/mL"},
+                                     "auc": {"value": expected_auc_ng_h_ml * 60, "unit": "ng·min/mL"},
+                                     "t_half": {"value": 60, "unit": "min"}}})
+    result = validate_simulation(sim, pk, targets)
+    assert result.status == "OK"
+    assert result.summary["half_life_h_median"] == pytest.approx(1)
+    assert {c.label for c in result.comparisons} == {"targets.cmax", "targets.auc", "targets.t_half"}
+    for comp in result.comparisons:
+        assert comp.observed == pytest.approx(comp.expected)
+
+
+@pytest.mark.parametrize(("column", "value", "message"), [
+    ("CONC_UNIT", "mg/L", "Mixed concentration units"),
+    ("TIME_UNIT", "min", "Mixed time units"),
+    ("CONC_UNIT", "mM", "Unsupported concentration unit"),
+    ("TIME_UNIT", "fortnight", "Unsupported time unit"),
+])
+def test_mixed_or_unsupported_units_are_not_silently_labeled(tmp_path, column, value, message):
+    sim, pk, targets = [tmp_path / n for n in ("sim.csv", "pk.yml", "targets.yml")]
+    rows = [dict(ID=1, time=i, CP=8 / 2**i, TIME_UNIT="h", CONC_UNIT="ng/mL") for i in range(4)]
+    rows[2][column] = value
+    with sim.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+    write_yaml(pk, {})
+    write_yaml(targets, {})
+    with pytest.raises(ValueError, match=message):
+        validate_simulation(sim, pk, targets)
+
+
+def test_conflicting_explicit_time_in_hours_is_rejected():
+    with pytest.raises(ValueError, match="TIME_H conflicts"):
+        compute_subject_metrics([{"ID": "1", "TIME": 60, "TIME_UNIT": "min", "TIME_H": 60, "CP": 2}])
+
+
+@pytest.mark.parametrize(("adjusted_r2", "review"), [(0.899999, True), (0.9, False), (0.900001, False)])
+def test_adjusted_r2_review_threshold_and_retained_estimates(tmp_path, adjusted_r2, review):
+    sim, pk, targets = [tmp_path / n for n in ("sim.csv", "pk.yml", "targets.yml")]
+    # For three centered time points, (1, -2, 1) is orthogonal to the trend.
+    r2 = (1 + adjusted_r2) / 2
+    amplitude = math.sqrt((1 / r2 - 1) / 3)
+    tail = [math.exp(-i + amplitude*d) for i, d in enumerate((1, -2, 1), 1)]
+    sim.write_text("ID,time,CP\n" + "".join(f"1,{i},{c}\n" for i,c in enumerate([10, *tail])))
+    write_yaml(pk, {})
+    write_yaml(targets, {})
+    result = validate_simulation(sim, pk, targets)
+    subject = result.subject_metrics["1"]
+    assert subject.lambda_z_adj_r2 == pytest.approx(adjusted_r2)
+    assert subject.lambda_z_low_fit is review
+    assert subject.half_life_h == pytest.approx(math.log(2))
+    assert result.summary["n_lambda_z_low_fit"] == int(review)
+    assert result.status == ("WARN" if review else "OK")

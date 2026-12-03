@@ -12,11 +12,18 @@ import argparse
 import csv
 import math
 import random
+import re
 import sys
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterable, Literal
+
+
+if __package__:
+    from .nca_units import simulation_time_hours, simulation_time_scale
+else:
+    from nca_units import simulation_time_hours, simulation_time_scale
 
 
 Method = Literal["exact", "nearest", "linear", "log-linear"]
@@ -63,7 +70,9 @@ def _time_col(fieldnames: Iterable[str]) -> str:
         return "time"
     if "TIME" in fields:
         return "TIME"
-    raise ValueError("Input CSV must contain a `time` or `TIME` column.")
+    if "TIME_H" in fields:
+        return "TIME_H"
+    raise ValueError("Input CSV must contain a `time`, `TIME` or `TIME_H` column.")
 
 
 def _id_col(fieldnames: Iterable[str]) -> str:
@@ -87,7 +96,7 @@ def _is_observation(row: dict[str, str]) -> bool:
 
 def _default_tpt(time_h: float) -> str:
     if abs(time_h) < 1e-12:
-        return "Pre-dose"
+        return "0 h"
     return f"{_format_float(time_h)} h"
 
 
@@ -175,7 +184,7 @@ def _group_observations(
 def _find_exact(rows: list[dict[str, str]], time_col: str, target_time: float) -> dict[str, str] | None:
     for row in rows:
         row_time = _to_float(row.get(time_col))
-        if row_time is not None and abs(row_time - target_time) <= 1e-9:
+        if row_time is not None and (row_time == target_time or (min(row_time, target_time) > 0 and abs(row_time - target_time) <= 1e-9)):
             return row
     return None
 
@@ -237,6 +246,11 @@ def _merge_row(
         ratio = 0.0
     else:
         ratio = (target_time - lower_time) / (upper_time - lower_time)
+    right_limit = _to_float(lower.get("IPRED_0PLUS"))
+    if lower_time == 0 < target_time < upper_time and right_limit is not None:
+        # Start a post-bolus interpolation at the modelled right limit. The
+        # actual predose DV stays on its own observed row.
+        lower = {**lower, **{f: str(right_limit) for f in ("CP", "IPRED", "DV") if f in lower}}
     nearest = lower if abs(target_time - lower_time) <= abs(upper_time - target_time) else upper
 
     row: dict[str, str] = {}
@@ -255,6 +269,11 @@ def _merge_row(
         else:
             row[field] = nearest.get(field, "")
 
+    if lower_time != target_time or upper_time != target_time:
+        if "IPRED_0PLUS" in row:
+            row["IPRED_0PLUS"] = ""
+        if "DOSE_PHASE" in row:
+            row["DOSE_PHASE"] = "POSTDOSE" if target_time > 0 else ""
     for evid_col in ("evid", "EVID"):
         if evid_col in row:
             row[evid_col] = "0"
@@ -289,7 +308,12 @@ def _sample_one(
             method=method,
         )
     if method == "nearest":
-        nearest = _find_nearest(rows, time_col, target_time, nearest_window_h)
+        eligible = rows
+        if target_time > 0 and rows[0].get("IPRED_0PLUS"):
+            eligible = [row for row in rows if float(row[time_col]) > 0]
+            if not eligible:
+                raise ValueError("No postdose observation available for nearest sampling after the IV bolus.")
+        nearest = _find_nearest(eligible, time_col, target_time, nearest_window_h)
         return _merge_row(
             lower=nearest,
             upper=nearest,
@@ -334,12 +358,44 @@ def sample_clinical_timepoints(
     jitter_min: float = 0.0,
     seed: int = 20260217,
     predose_mdv1: bool = False,
+    legacy_bolus_arms: set[str] | None = None,
 ) -> SamplingResult:
     sim_path = Path(sim_csv)
     out_path = Path(out_csv)
     fieldnames, rows = _read_sim_csv(sim_path)
     time_col = _time_col(fieldnames)
     id_col = _id_col(fieldnames)
+    unit_columns = [key for key in fieldnames if key.upper() in {"TIME_UNIT", "TIMEU"}]
+    scale = simulation_time_scale(rows)
+    if unit_columns or "TIME_H" in fieldnames:
+        time_columns = [key for key in ("time", "TIME", "TIME_H") if key in fieldnames]
+        for row in rows:
+            hours = simulation_time_hours(row, scale)
+            for key in time_columns:
+                row[key] = "" if hours is None else str(hours)
+            for key in unit_columns:
+                row[key] = "h"
+    # Older analytical exports have a post-bolus C(0+) at time zero. Identify
+    # that version by its generator schema and the source spec's bolus arms.
+    old_analytic = {"SEX_CHAR", "ARM", "evid", "amt", "CP", "IPRED", "DV", "DOSE_MG"}
+    if "DOSE_PHASE" not in fieldnames and old_analytic.issubset(fieldnames) and legacy_bolus_arms:
+        fieldnames.append("DOSE_PHASE")
+        for row in rows:
+            if row["ARM"] in legacy_bolus_arms:
+                row["DOSE_PHASE"] = "POSTDOSE"
+    # Earlier mrgsolve exports include numeric event ordering even without
+    # phase labels. Resolve an observed tie from that order, regardless of DV.
+    if "DOSE_PHASE" not in fieldnames and {"ROW_ORDER", "V_I", "CL_I", "EVID"}.issubset(fieldnames):
+        dose_order = {
+            (r[id_col], _to_float(r[time_col])): _to_float(r["ROW_ORDER"])
+            for r in rows if _evid_value(r) == 1
+        }
+        fieldnames.append("DOSE_PHASE")
+        for row in rows:
+            tie = dose_order.get((row[id_col], _to_float(row[time_col])))
+            order = _to_float(row["ROW_ORDER"])
+            if _is_observation(row) and tie is not None and order is not None and order != tie:
+                row["DOSE_PHASE"] = "PREDOSE" if order < tie else "POSTDOSE"
     grouped = _group_observations(rows, id_col=id_col, time_col=time_col)
 
     sampling_schedule = schedule if schedule is not None else schedule_from_times(times_h or [])
@@ -365,10 +421,20 @@ def sample_clinical_timepoints(
             )
             sampled["NOMTIME_H"] = _format_float(point.nominal_time_h)
             sampled["TIME_H"] = _format_float(target_time)
-            sampled["TPT"] = point.tpt
+            phase = sampled.get("DOSE_PHASE")
+            label = point.tpt
+            declared_phase = re.search(r"\b(pre|post)[ -]?dose\b", label, re.IGNORECASE)
+            if declared_phase and phase in {"PREDOSE", "POSTDOSE"} and declared_phase[1].upper() + "DOSE" != phase:
+                raise ValueError(f"Schedule label {label!r} conflicts with DOSE_PHASE={phase} at {target_time:g} h")
+            if target_time == 0 and label == "0 h":
+                if phase == "PREDOSE" or (not phase and predose_mdv1):
+                    label = "Pre-dose"
+                elif phase == "POSTDOSE":
+                    label = "Post-dose"
+            sampled["TPT"] = label
             sampled["TPTNUM"] = str(point.tptnum)
             sampled["SAMPLE_METHOD"] = method
-            if predose_mdv1 and abs(point.nominal_time_h) < 1e-12:
+            if predose_mdv1 and point.nominal_time_h == 0 and phase != "POSTDOSE":
                 sampled["MDV" if "mdv" not in sampled else "mdv"] = "1"
             out_rows.append(sampled)
 

@@ -48,7 +48,7 @@ Optional `source_verification` documents the sources checked, blocker, next acti
 
 ## Executable specification
 
-The included R runner reads `spec_pk1_oral.yml` or `spec_pk1_iv.yml`. The separately distributed mrg-dummy v4.4 uses a different specification. [Interface comparison]({{ '/en/architecture/' | relative_url }}).
+The included R runner reads `spec_pk1_oral.yml` or `spec_pk1_iv.yml`. The separately distributed mrg-dummy v4.4 uses a different specification. [Run the bundled harness]({{ '/en/architecture/' | relative_url }}).
 
 | Field | Meaning |
 | --- | --- |
@@ -70,9 +70,11 @@ assay:
 
 New files should use `assay.lloq`. Older files can specify `lloq`, `model.assay.lloq` or `model.lloq`. The analytical generator supports oral/po, sublingual/sl, sc/subcutaneous, im/intramuscular, iv, iv_bolus, iv_infusion and intravenous. SC/IM use a first-order absorption approximation. Unsupported routes raise an error.
 
-`sample_clinical_timepoints.py` supports exact, nearest, linear and log-linear methods. Log-linear interpolation applies to positive concentrations. Other numeric columns use linear interpolation. Set `sampling.predose_mdv1: true` or `--predose-mdv1` to mark a nominal time-zero observation MDV=1 in the PopPK fixture.
+`sample_clinical_timepoints.py` supports exact, nearest, linear and log-linear methods. Log-linear interpolation applies to positive concentrations. Other numeric columns use linear interpolation. Set `sampling.predose_mdv1: true` or `--predose-mdv1` to mark a predose time-zero observation MDV=1 in the PopPK fixture. Current IV bolus runs mark the time-zero observation `DOSE_PHASE=PREDOSE` and store the modelled right limit separately in `IPRED_0PLUS`. Interpolation at positive times starts at that right limit. External CSVs without phase information normally label time zero as `0 h`.
 
-Below-limit PC observations carry `PCSTAT=BLQ`, `PCBLFL=Y` and `PCLLOQ`. Default PopPK fields are DV=0, MDV=1, BLQ=1, CENS=1 and LIMIT=LLOQ. Adapt this representation to the target control stream or data standard, including any required character result, blank numeric result and supplementary qualification flags.
+Sampling schedules use hours. If `TIME_UNIT` or `TIMEU` gives the units of `time` or `TIME`, the sampler converts to hours first (60 minutes equals 1 hour). `TIME_H` always denotes hours.
+
+Below-limit PC observations have a character result (e.g. `<50`), blank PCSTRESN, `PCSTAT=BLQ`, `PCBLFL=Y` and the threshold in PCLLOQ. ADPC AVAL, NCA CONC and PopPK DV are blank. BLQ observations have MDV=1, and PopPK carries CENS=1 and LIMIT=LLOQ. An M3 model must explicitly handle censoring and record inclusion. [Run the aciclovir assay example]({{ '/en/features/' | relative_url }}#blq).
 
 ### External subject table
 

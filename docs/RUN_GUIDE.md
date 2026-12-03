@@ -26,13 +26,24 @@ python3 -m pip install -r requirements.txt
 ## 1剤で最初の解析用CSVを作る
 {: #cli}
 
-[環境の準備](#setup)が済んだら、トリアゾラム3例をPythonで生成します。
+[環境の準備](#setup)が済んだら、アルプラゾラム3例をPythonで生成します。
 
 ```sh
-python3 -m tools.pk_fixture_cli simulate --drugs triazolam --n-subjects 3 --out-dir outputs/first_pk
+python3 -m tools.pk_fixture_cli simulate --drugs alprazolam --n-subjects 3 --out-dir outputs/first_pk
 ```
 
-`outputs/first_pk/triazolam/workflow/analysis_inputs/` の `ADPC.csv` と `NCA_INPUT.csv` は各24行（3例×8採血時点）、`POPPK_INPUT.csv` は投与3行を加えた27行です。数値検査は `outputs/first_pk/summary.md` で確認できます。この例では Workflow と Validation は OK、Clinical は `clinical_hold` です。もう一度実行するときは新しい出力先を指定してください。
+`outputs/first_pk/alprazolam/workflow/analysis_inputs/` の `ADPC.csv` と `NCA_INPUT.csv` は各24行（3例×8採血時点）、`POPPK_INPUT.csv` は投与3行を加えた27行です。数値検査は `outputs/first_pk/summary.md` で確認できます。この例では Workflow と Validation は OK、Clinical は `not_assessed` です。もう一度実行するときは新しい出力先を指定してください。
+
+半減期の照合には、経口1 mg投与後に文献で報告された9～16 hの中点12.5 hを使います。CL・Vは別に設定しており、この半減期を逆算に使っていません。初回コマンドの既定では個体間変動と残差誤差は0で、3例とも推定半減期は10.01 hです。AUCは投与量とクリアランスから計算した値との整合を確認します。臨床評価は未実施です。[原典のPK要約](https://pubmed.ncbi.nlm.nih.gov/8513649/)・[薬剤別の比較根拠](DOSE_REGIMEN_REVIEW.md)
+
+## 50例のDM・EX・PCを作る
+{: #fifty-subjects}
+
+```sh
+python3 -m tools.pk_fixture_cli run harness_examples/demo_alprazolam_50.yml
+```
+
+`outputs/demo_alprazolam_50/alprazolam/workflow/` にDM・EX各50行、PC・ADPC・NCA入力各400行、PopPK入力450行を生成します。こちらは個体間変動と残差誤差を加えた例で、推定半減期の中央値は9.99 h、AUC外挿率は最大2.18%でした。半減期の検査に失敗したときに処理を止める例は、従来のアピキサバンの設定で再現できます。[50例の仕様と失敗例](DEMO_DM_EX_PC_50_SPEC.md)
 
 ## 5剤で警告と失敗の読み方を試す
 {: #five-drugs}
@@ -71,7 +82,7 @@ summary.mdと各薬剤の検証レポートから説明してください。
 使ったコマンド、設定、出力先を示し、薬剤のPK値は変更しないでください。
 ```
 
-`CLAUDE.md` も共通の作業ルールである `AGENTS.md` を参照します。AIが選択したコマンドと入力設定は人がターミナルでも再実行できます。[CLI・AI・Skillsの対応表](HARNESS_ARCHITECTURE.md)
+`CLAUDE.md` も共通の作業ルールである `AGENTS.md` を参照します。AIが選択したコマンドと入力設定は人がターミナルでも再実行できます。[CLI・AI・Rの入口](HARNESS_ARCHITECTURE.md)
 
 ## 実行結果を読む
 {: #results}
@@ -84,7 +95,7 @@ summary.mdと各薬剤の検証レポートから説明してください。
 | `summary.md` の Workflow / Validation | 薬剤ごとの処理状態と、生成濃度から再計算した指標の検査結果。 |
 | 同じ表の Clinical / Clinical use / Dose purpose | 臨床モデルの評価状態、用途、投与設定の位置づけ。用量は計算用で、患者の用量選択には使えません。 |
 
-2026年12月2日に同梱の5薬剤設定を実行すると、終了コードは0で、全体は **WARN** でした。薬剤別の `Validation` はアルブテロールとアルプラゾラムが **OK**、アシクロビルが **WARN**、アブシキシマブとフェロジピンが **FAILED** でした。後者2剤では、1-コンパートメントモデルの終末半減期が出典値から外れました。全薬剤で採血データと解析用CSVを出力しています。
+v0.12.0で同梱の5薬剤設定を実行すると、終了コードは0で、全体は **WARN** でした。薬剤別の `Validation` はアルブテロールとアルプラゾラムが **OK**、アシクロビルが **WARN**、アブシキシマブとフェロジピンが **FAILED** でした。後者2剤では、1-コンパートメントモデルの終末半減期が出典値から外れました。全薬剤で採血データと解析用CSVを出力しています。
 
 アシクロビル200 mgでは、全身クリアランスとFを使ったAUC比較（F × Dose / CL）はOK、出典の半減期との比較はWARNでした。見かけのクリアランスCL/Fを使う設定ではDose / (CL/F)を使います。いずれも計算上の整合性を検査します。
 
@@ -112,4 +123,4 @@ python3 -m tools.pk_fixture_cli workflow \
   --times 0,1,2,4,8,12,24 --out-dir outputs/first_r/workflow
 ```
 
-この4例の実行では、RでCSVを生成し、後段のworkflowも終了コード0で採血データと解析用CSVを出力しました。数値検査は **WARN** です。AUCの幾何平均は1,347.13 ng·h/mL、F × Dose / CLの目標は1,019.37 ng·h/mLで、差は約32%でした。半減期の比較もWARNでした。比較値は `outputs/first_r/workflow/reports/simulation_validation.md` に記録されています。4例は操作確認用の設定です。反復投与はイベントの扱いが異なるため、[R runnerの反復投与手順](MRGSOLVE_RUNNER.md)を使います。個体間変動と残差誤差を順に加えて曲線を比べる例は、[同梱のR初回実習](MRGSOLVE_FIRST_RUN.ja.md)にあります。
+この4例の実行では、RでCSVを生成し、後段のworkflowも終了コード0で採血データと解析用CSVを出力しました。数値検査は **WARN** です。AUCの幾何平均は1,347.13 ng·h/mL、F × Dose / CLの目標は1,019.37 ng·h/mLで、差は約32%でした。半減期は各被験者の推定値をまとめ、原典の2.5 hと比較します。比較値は `outputs/first_r/workflow/reports/simulation_validation.md` に記録されています。4例は操作確認用の設定です。反復投与はイベントの扱いが異なるため、[R runnerの反復投与手順](MRGSOLVE_RUNNER.md)を使います。個体間変動と残差誤差を順に加えて曲線を比べる例は、[同梱のR初回実習](MRGSOLVE_FIRST_RUN.ja.md)にあります。
