@@ -16,7 +16,6 @@ import argparse
 import csv
 import math
 import random
-import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
@@ -27,13 +26,13 @@ from typing import Any
 import yaml
 
 try:
-    from assay import is_censored_result, spec_lloq, lloq_for_unit
-    from pc_timing import collection_time, finite_hours, format_duration, timestamp
+    from assay import is_censored_result, spec_lloq, lloq_for_unit, measured_limit, measurement_text
+    from pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import is_censored_result, spec_lloq, lloq_for_unit
-    from tools.pc_timing import collection_time, finite_hours, format_duration, timestamp
+    from tools.assay import is_censored_result, spec_lloq, lloq_for_unit, measured_limit, measurement_text
+    from tools.pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 
@@ -219,13 +218,8 @@ def _pc_result(
     row_limit = _row_value_case_insensitive(row, ["PCLLOQ", "LLOQ"] + (["LIMIT"] if censored else []))
     if row_limit and _to_float(row_limit) != 0:
         limit = max(limit or 0, positive_number(row_limit, "sample LLOQ"))
-    qualifier = _row_value_case_insensitive(row, ["PCSTRESC", "PCORRES"])
-    if censored and qualifier.startswith("<"):
-        numeric_limit = _to_float(qualifier[1:])
-        if numeric_limit is not None:
-            if limit is not None and numeric_limit != limit:
-                raise ValueError(f"Censored result {qualifier!r} disagrees with the sample LLOQ {limit:g}")
-            limit = positive_number(numeric_limit, "censored result limit")
+    if censored:
+        limit = measured_limit(row, unit, limit)
     # The fixture can deliberately exclude a measured predose zero with MDV=1.
     # In other MDV rows a numeric placeholder does not represent a measurement.
     excluded = _to_float(row.get("MDV") or row.get("mdv")) == 1
@@ -234,11 +228,9 @@ def _pc_result(
     predose = phase == "PREDOSE" or (not phase and "PREDOSE" in label)
     if excluded and not (predose and conc == 0):
         conc = None
-    threshold = format(limit, ".15g") if limit is not None else ""
+    threshold = measurement_text(limit) if limit is not None else ""
     blq = censored or (conc is not None and limit is not None and conc < limit)
-    value = "" if conc is None else _format_number(conc)
-    if limit is not None and conc is not None:
-        value = format(conc, ".15g")
+    value = "" if conc is None else measurement_text(conc)
     result = value
     if blq:
         result = f"<{threshold}" if threshold else "BLQ"
@@ -758,9 +750,7 @@ def _check_fill_times(row: dict[str, str], sample: dict[str, str], study_start: 
     instant = timestamp(row.get("PCDTC"))
     if instant is not None:
         # An ISO time may be truncated to minutes, seconds, or fractional seconds.
-        clock = re.split(r"[+Z-]", row["PCDTC"].split("T", 1)[1])[0].replace(":", "").replace(",", ".")
-        digits, _, fraction = clock.partition(".")
-        tick_s = 60 ** max(0, 3 - len(digits) // 2) * 10.0 ** -len(fraction)
+        tick_s = timestamp_resolution_s(row["PCDTC"])
         _, elapsed = _collection_clocks(instant, None, study_start)
         check("PCDTC", elapsed, actual, max(tick_s / 3600, 1e-10))
     if row.get("PCELTM"):
@@ -816,6 +806,11 @@ def _fill_existing_pc_skeleton(
             # Keep original and standardized results in their own concentration units.
             same_unit = str(row.get("PCORRESU") or "").strip().casefold() == str(row.get("PCSTRESU") or "").strip().casefold()
             if is_censored_result(row):
+                result_unit = str(row.get("PCSTRESU") or row.get("PCORRESU") or "").strip()
+                declared = positive_number(row["PCLLOQ"], "PCLLOQ") if not _is_blank(row.get("PCLLOQ")) else None
+                limit = measured_limit(row, result_unit, declared)
+                if limit is not None:
+                    row["PCLLOQ"] = measurement_text(limit)
                 original = str(row.get("PCORRES") or "").strip()
                 standard = str(row.get("PCSTRESC") or "").strip()
                 if (not standard or _to_float(standard) is not None) and not _is_blank(row.get("PCLLOQ")):
@@ -863,7 +858,7 @@ def _fill_existing_pc_skeleton(
                             row["PCELTM"] = format_duration(time - dose_time)
         # A retained original-only result keeps its own unit when the standard unit is absent.
         if _is_blank(row.get("PCORRESU")):
-            row["PCORRESU"] = row.get("PCSTRESU") or unit
+            row["PCORRESU"] = row.get("PCSTRESU") or (unit if filling else "")
         if _is_blank(row.get("PCSTRESU")):
             row["PCSTRESU"] = row["PCORRESU"]
 

@@ -9,7 +9,7 @@ def test_extracts_bsa_normalized_clearance_from_text() -> None:
     text = (
         "Clinical pharmacokinetics: apparent clearance CL/F was "
         "327 mL/min/1.73 m2 and volume of distribution Vd was 0.6 L/kg. "
-        "Terminal half-life was 2.5 hours. Absolute bioavailability was 10%."
+        "Terminal half-life was 2.5 hours. Absolute oral bioavailability was 10%."
     )
     pk = extract_pk_from_text(text, route="oral")
     assert pk["clearance"] == {"value": 19.62, "unit": "L/h"}

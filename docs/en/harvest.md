@@ -66,6 +66,10 @@ Missing units or source definitions (for example, `MISSING_CLEARANCE` or `UNRESO
 
 SPL extraction starts in clinical pharmacology/PK sections, then checks other sections. Row-wise table text, inferred unit headers and direct parsing of normalized `PKROW:` lines expand coverage. When a half-life and one of CL/V are available, a fallback can derive the other under the assumption that the half-life is described by a one-compartment elimination rate of ln(2)/half-life. The report records this estimate for review of the half-life and its phase. Only explicit units in the value, its row label or its column header contribute to normalized CL and V.
 
+An SPL table must identify the estimate column. A missing mean or median requires source review, even if the row reports a sample size or a dispersion statistic. Denominators are part of the value's unit. For example, 2 L/h per kg gives 140 L/h at 70 kg. The evidence keeps the reported number and nearby definition, and `pk_raw.text` retains the source text analyzed.
+
+Oral and sublingual systemic exposure calculations require absolute bioavailability for the modeled route. A different route, analyte or study population, a relative change, or conflicting estimates require source review. Missing applicable F is reported as `UNCONFIRMED_BIOAVAILABILITY`.
+
 `param_basis` ranks candidates. In `auto`, candidates are ranked independently of product route. `apparent` or `systemic` fixes the preference. `any` ranks by text proximity and section. Confirm the actual basis from the source's study design and method. Oral product labels can report systemic values from IV studies. Oral and sublingual templates using explicitly apparent CL/F and V/F use F1=1. Systemic oral parameters require a source-supported F. Mixed or unknown definitions require source review. The evidence list retains organ-specific clearances and compartment volumes (peripheral Vp/V2, central Vc/V1 and tissue volumes) for review against the original model and study.
 
 If a field is missing, inspect the reason codes, try the correct formulation/SETID, look for accessible full text by PMCID or enter a reviewed source manually.

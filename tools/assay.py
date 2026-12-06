@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
 if __package__:
     from .dose_regimen import positive_number
+    from .nca_units import concentration_multiplier
 else:
     from dose_regimen import positive_number
+    from nca_units import concentration_multiplier
 
 
 def spec_lloq(spec: dict[str, Any]) -> tuple[float, str] | None:
@@ -50,3 +53,38 @@ def is_censored_result(row: dict[str, Any]) -> bool:
         if result in {"BLQ", "BQL"} or re.fullmatch(r"<\s*(?:L?LOQ|[+]?(?:[0-9]*\.[0-9]+|[0-9]+)(?:E[+-]?[0-9]+)?)", result):
             return True
     return False
+
+
+def measurement_text(value: float) -> str:
+    """Write a finite observation using its shortest round-trip decimal representation."""
+    if not math.isfinite(value):
+        raise ValueError(f"Non-finite measurement {value!r}")
+    return str(value).removesuffix(".0")
+
+
+def converted_concentration(value: float, source: str, target: str) -> float:
+    factor = concentration_multiplier(target) / concentration_multiplier(source)
+    result = value * factor
+    if not math.isfinite(result) or (value != 0 and result == 0):
+        raise ValueError(f"Concentration {value} cannot be represented in {target}")
+    return result
+
+
+def measured_limit(row: dict[str, Any], unit: str, declared: float | None = None) -> float | None:
+    """Reconcile numeric original/standard censoring qualifiers in the standardized unit."""
+    limits = [] if declared is None else [declared]
+    for result, unit_field in (("PCSTRESC", "PCSTRESU"), ("PCORRES", "PCORRESU")):
+        qualifier = str(row.get(result) or row.get(result.lower()) or "").strip()
+        if not qualifier.startswith("<"):
+            continue
+        text = qualifier[1:].strip()
+        if text.upper() in {"LOQ", "LLOQ"}:
+            continue
+        limit = positive_number(text, f"{result} censored result limit")
+        source = str(row.get(unit_field) or row.get(unit_field.lower()) or unit).strip()
+        if source.casefold() != unit.casefold():
+            limit = converted_concentration(limit, source, unit)
+        limits.append(limit)
+    if limits and any(not math.isclose(limit, limits[0], rel_tol=1e-12, abs_tol=0) for limit in limits[1:]):
+        raise ValueError(f"Censored result disagrees with the sample LLOQ or another qualifier: {limits} {unit}")
+    return limits[0] if limits else None

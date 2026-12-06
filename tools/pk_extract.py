@@ -40,12 +40,20 @@ NUM = r"(?:\d+(?:\.\d+)?|\d*\.\d+)(?:e[-+]?\d+)?"
 RANGE = rf"(?P<lo>{NUM})\s*(?:-|to)\s*(?P<hi>{NUM})"
 PM = rf"(?P<mean>{NUM})\s*(?:\u00b1|\+/-)\s*(?P<sd>{NUM})"
 
-# unit patterns (CL)
-#
-# IMPORTANT: Many sources write "hr" instead of "h" (e.g., L/hr, mL/hr/kg).
-# Our regex extractor must match these forms *before* unit normalization.
-CL_UNIT = r"(?:mL\s*/\s*min\s*/\s*kg|mL\s*/\s*min\s*/\s*70\s*kg|mL\s*/\s*min\s*/\s*1\.\s*73\s*m\s*2|mL\s*/\s*min\s*/\s*m\s*2|mL\s*/\s*min|mL\s*/\s*(?:h|hr)\s*/\s*70\s*kg|mL\s*/\s*(?:h|hr)\s*/\s*kg|mL\s*/\s*(?:h|hr)|L\s*/\s*(?:h|hr)\s*/\s*kg|L\s*/\s*(?:h|hr)\s*/\s*70\s*kg|L\s*/\s*(?:h|hr)\s*/\s*m\s*2|L\s*/\s*(?:h|hr)\s*/\s*1\.\s*73\s*m\s*2|L\s*/\s*(?:h|hr)|L\s*/\s*min|L\s*/\s*day)"
-V_UNIT  = r"(?:mL\s*/\s*kg|mL\s*/\s*70\s*kg|L\s*/\s*kg|L\s*/\s*70\s*kg|L\s*/\s*1\.\s*73\s*m\s*2|L\s*/\s*m\s*2|mL(?!\s*/)|L(?!\s*/))"
+# Capture the entire denominator. Only units understood by the converter can be adopted.
+_PER = r"(?:\s*/\s*|\s+per\s+)"
+_WEIGHT = r"(?:70\s*)?(?:kg|kilograms?)"
+_BSA = r"(?:1\.\s*73\s*)?m\s*(?:2|²|\^2)"
+_SIZE = rf"(?:{_WEIGHT}|{_BSA})"
+CL_UNIT = rf"m?L{_PER}(?:h(?:rs?|ours?)?|min|days?)(?:{_PER}{_SIZE})?"
+V_UNIT = rf"m?L(?:{_PER}{_SIZE})?"
+# An unsupported trailing denominator (per g, kg^-1, /mL, etc.) cannot be dropped.
+_UNIT_END = r"(?![\w/⁻¹²^*·]|\s*(?:[/^*·]|per\b|(?:kg|g|m[l²2]?|h|hr|min)\s*[-⁻^]))"
+
+def _conversion_unit(unit: str) -> str:
+    unit = re.sub(r"\bper\b", "/", unit, flags=re.I)
+    unit = re.sub(r"\bkilograms?\b", "kg", unit, flags=re.I)
+    return unit.replace("²", "2")
 
 # keyword patterns
 CL_KW = r"\b(?:cl\s*/\s*f|apparent\s+(?:oral\s+)?clearance|systemic\s+clearance|oral\s+clearance|total\s+(?:body\s+)?clearance|clearance|cl)\b"
@@ -84,6 +92,7 @@ class Candidate:
     basis: str  # 'systemic' | 'apparent' | 'unknown'
     distance: int
     pos: int
+    value_raw: str
 
 
 # Organ-specific or intrinsic clearance cannot stand in for whole-body clearance.
@@ -104,6 +113,53 @@ _COMPARTMENT_V = re.compile(
 _IV_STUDY = r"(?:following|after)\s+(?:(?:a|an|single|the)\s+)*(?:IV|intravenous)\s+(?:administration|dosing|dose|bolus|infusion|injection)\b"
 
 
+_CLAUSE_END = re.compile(r"(?<!\d)\.|\.(?!\d)|[;\n|]")
+_OTHER_ANALYTE = re.compile(r"\b(?:metabolites?|metabolic products?|probe drugs?|comparator drugs?|(?-i:M[1-9]\d*))\b", re.I)
+_OTHER_POPULATION = re.compile(
+    r"\b(?:p(?:a?e)diatric|children|child|adolescents?|neonates?|newborns?|infants?|"
+    r"pregnan(?:t|cy)|rats?|mice|mouse|rabbits?|beagles?|dogs?|monkeys?|rhesus|canine|murine|in vitro|"
+    r"renal(?:ly)? impaired|hepatic(?:ally)? impaired|(?:renal|hepatic) (?:impairment|insufficiency|failure)|dialysis patients?)\b", re.I
+)
+_ADULT_POPULATION = re.compile(r"\b(?:healthy (?:adult[s]?|volunteers?|subjects?)|adult (?:volunteers?|subjects?|patients?)|adults)\b", re.I)
+
+
+def _population_unconfirmed(context: str, multiple_populations: bool) -> bool:
+    return bool(_OTHER_POPULATION.search(context) or (multiple_populations and not _ADULT_POPULATION.search(context)))
+
+
+_ROUTE_TERMS = {
+    "po": r"\b(?:oral(?:ly)?|per os|by mouth)\b",
+    "sl": r"\bsublingual(?:ly)?\b",
+}
+_OTHER_F_ROUTE = re.compile(
+    r"\b(?:subcutaneous(?:ly)?|intramuscular(?:ly)?|intranasal(?:ly)?|rectal(?:ly)?|"
+    r"inhal(?:ed|ation)|buccal(?:ly)?|transdermal(?:ly)?|SC|IM)\b", re.I
+)
+_F_CHANGE = re.compile(
+    r"\b(?:low(?:er|est)|high(?:er|est)|less|more|decreas(?:e|ed)|increas(?:e|ed)|"
+    r"reduc(?:ed|tion)|change|difference|of (?:the )?(?:reference|comparator))\b", re.I
+)
+
+
+def _f_context_reason(context: str, route: str, multiple_populations: bool) -> Optional[str]:
+    if _OTHER_ANALYTE.search(context) or _population_unconfirmed(context, multiple_populations):
+        return "different_analyte_or_population"
+    if len(re.findall(r"\bbioavailability\b", context, re.I)) > 1:
+        return "ambiguous_bioavailability_context"
+    percentages = re.findall(rf"{NUM}\s*(?:%|percent\b)", context, re.I)
+    if (len(percentages) > 1 or re.search(rf"{NUM}\s*%?\s*(?:[-–]|to|or|versus|vs\.?)\s*{NUM}", context, re.I)
+            or re.search(r"\b(?:and|whereas|versus|or)\s+(?:was\s+)?0?\.\d+", context, re.I)):
+        return "multiple_bioavailability_estimates"
+    if _F_CHANGE.search(context):
+        return "relative_bioavailability_change"
+    route = route.lower().strip()
+    expected = "sl" if route in {"sl", "s.l.", "sublingual"} else "po" if route in {"oral", "po", "p.o.", "per os"} else None
+    observed = {key for key, pattern in _ROUTE_TERMS.items() if re.search(pattern, context, re.I)}
+    if observed != {expected} or _OTHER_F_ROUTE.search(context):
+        return "bioavailability_route_unconfirmed"
+    return None
+
+
 def _infer_basis(kind: str, label: str, *, iv_study: bool = False) -> str:
     """Use the parameter's own definition or its directly attached study qualifier."""
     parameter = r"(?:cl|clearance)" if kind == "clearance" else r"(?:v(?:d|ss|z)?|volume(?: of distribution)?)"
@@ -122,8 +178,9 @@ def _infer_basis(kind: str, label: str, *, iv_study: bool = False) -> str:
 def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str, evidence: list) -> List[Candidate]:
     """Keep the parameter label, number, unit and study context together."""
     candidates = []
+    multiple_populations = bool(_OTHER_POPULATION.search(text))
     # A decimal point is part of the PK value and must not split its context.
-    for clause in re.split(r"(?<!\d)\.|\.(?!\d)|[;\n|]", text):
+    for clause in _CLAUSE_END.split(text):
         for match in re.finditer(kw_pattern, clause, re.I):
             keyword = match.group()
             if keyword.lower() == "v":
@@ -136,13 +193,29 @@ def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str
             value = re.match(
                 rf"[\s():=,~-]*(?:(?:of|for)\s+[a-z][a-z-]*\s+)?"
                 rf"(?:(?:was|were|is|of|averaged|approximately|about|mean|median|estimated|at|to be)\s+)*"
-                rf"(?P<number>{PM}|{RANGE}|{NUM})\s*(?P<unit>{unit_pattern})(?![\w/]|\s*/)",
+                rf"(?P<number>{PM}|{RANGE}|{NUM})\s*(?P<unit>{unit_pattern}){_UNIT_END}",
                 tail, re.I,
             )
             if value:
                 number = _pick_value(value.group("number"))
                 before = clause[:match.start()]
                 after = tail[value.end():]
+                # Keep the source definition and the actual number together even in a long paragraph.
+                end = len(clause) - len(after)
+                snippet = clause[max(0, match.start() - 145):end + 145].strip()
+                raw_value = value.group("number") + " " + value.group("unit")
+                qualifier = re.match(r"\s*(?:of|for)\s+([a-z][a-z-]*)", tail, re.I)
+                other = _OTHER_ANALYTE.search(clause) or _population_unconfirmed(clause, multiple_populations)
+                if other or (qualifier and qualifier[1].lower() not in {"about", "approximately", "mean", "median"}):
+                    evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
+                                     "reason": "different_or_unconfirmed_analyte_or_population"})
+                    continue
+                unit = _conversion_unit(value.group("unit"))
+                converted = (convert_clearance if kind == "clearance" else convert_volume)(number, unit)
+                if converted.unit not in {"L/h", "L/h/kg", "L", "L/kg"}:
+                    evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
+                                     "reason": "missing_or_unsupported_unit"})
+                    continue
                 component = _COMPONENT_CL if kind == "clearance" else _COMPARTMENT_V
                 if any(part.end() >= match.start() and part.start() < match.end()
                        for part in component.finditer(clause)):
@@ -155,8 +228,8 @@ def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str
                     or re.match(r"\s+" + _IV_STUDY, after, re.I)
                 )
                 basis = _infer_basis(kind, keyword, iv_study=iv_study)
-                candidates.append(Candidate(number, value.group("unit"), clause.strip(), keyword,
-                                            basis, value.start("number"), match.start()))
+                candidates.append(Candidate(number, unit, snippet, keyword,
+                                            basis, value.start("number"), match.start(), raw_value))
     return candidates
 
 
@@ -244,6 +317,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
     table text is flattened. This helper parses PKROW segments directly and
     produces the same schema as `extract_pk_from_text` (partial results allowed).
     """
+    multiple_populations = bool(_OTHER_POPULATION.search(raw_text or ""))
     segs = [m.group(1).strip() for m in _PKROW_SEG.finditer(raw_text or "")]
     if not segs:
         return {
@@ -312,6 +386,10 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
                 unresolved.append({"param": "bioavailability", "value_raw": seg, "context": ctx,
                                    "reason": "unsupported_bioavailability_unit"})
                 continue
+            reason = _f_context_reason(ctx, route, multiple_populations)
+            if reason:
+                unresolved.append({"param": "bioavailability", "value_raw": seg, "context": ctx, "reason": reason})
+                continue
             if "absolute" not in lbl:
                 unresolved.append({"param": "bioavailability", "value_raw": seg, "context": ctx,
                                    "reason": "absolute_bioavailability_unconfirmed"})
@@ -351,6 +429,13 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
             continue
 
         kind = "clearance" if is_cl else "volume"
+        if _OTHER_ANALYTE.search(label) or _population_unconfirmed(label, multiple_populations) or re.search(
+            r"\b(?:clearance|cl(?:\s*/\s*f)?|volume of distribution|v(?:d|ss)?(?:\s*/\s*f)?)\s+(?:of|for)\s+[a-z]",
+            label, re.I
+        ):
+            unresolved.append({"param": kind, "value_raw": seg, "context": ctx,
+                               "reason": "different_or_unconfirmed_analyte_or_population"})
+            continue
         component = _COMPONENT_CL if is_cl else _COMPARTMENT_V
         if component.search(label):
             unresolved.append({"param": kind, "value_raw": seg, "context": ctx,
@@ -361,9 +446,16 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
             unresolved.append({"param": kind, "value_raw": seg, "context": ctx,
                                "reason": "missing_or_unsupported_unit"})
             continue
+        source_unit = unit
+        unit = _conversion_unit(unit)
+        converted = (convert_clearance if is_cl else convert_volume)(val, unit)
+        if converted.unit not in {"L/h", "L/h/kg", "L", "L/kg"}:
+            unresolved.append({"param": kind, "value_raw": seg, "context": ctx,
+                               "reason": "missing_or_unsupported_unit"})
+            continue
         row_iv = bool(re.search(_IV_STUDY + r"\s*$", label, re.I)) and not re.search(r"\boral\b", label, re.I)
         basis = _infer_basis(kind, label, iv_study=row_iv)
-        candidate = Candidate(val, unit, ctx, label, basis, 0, i)
+        candidate = Candidate(val, unit, ctx, label, basis, 0, i, f"{numexpr} {source_unit}")
         (cl_cands if is_cl else v_cands).append(candidate)
 
     out: Dict[str, Any] = {
@@ -385,7 +477,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         out["clearance"] = {"value": pq.value, "unit": pq.unit}
         out["clearance_basis"] = cl.basis
         out["notes"].extend(pq.notes)
-        out["evidence"].append({"param": "clearance", "value_raw": f"{cl.value} {cl.unit_raw}", "context": cl.context[:400]})
+        out["evidence"].append({"param": "clearance", "value_raw": cl.value_raw, "context": cl.context[:400]})
 
     v = _best(v_cands, kind="volume", text_len=max(1, len(raw_text)), route=route, prefer_basis=pref)
     if v:
@@ -393,7 +485,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         out["volume"] = {"value": pq.value, "unit": pq.unit}
         out["volume_basis"] = v.basis
         out["notes"].extend(pq.notes)
-        out["evidence"].append({"param": "volume", "value_raw": f"{v.value} {v.unit_raw}", "context": v.context[:400]})
+        out["evidence"].append({"param": "volume", "value_raw": v.value_raw, "context": v.context[:400]})
 
     if hl_cands:
         val, unit, ctx, _ = sorted(hl_cands, key=lambda x: x[3], reverse=True)[0]
@@ -402,7 +494,11 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         out["notes"].extend(pq.notes)
         out["evidence"].append({"param": "half_life", "value_raw": f"{val} {unit}", "context": ctx[:400]})
 
-    if f_cands:
+    if len({val / 100 if pct else val for val, pct, *_ in f_cands}) > 1:
+        for _, _, raw, context, _ in f_cands:
+            out["evidence"].append({"param": "bioavailability", "value_raw": raw, "context": context,
+                                    "reason": "conflicting_bioavailability_values"})
+    elif f_cands:
         val, is_percent, value_raw, ctx, _ = sorted(f_cands, key=lambda x: x[4], reverse=True)[0]
         if is_percent:
             val = val / 100.0
@@ -429,6 +525,8 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
     Rationale:
       - auto ranks candidates without using the product route to infer basis.
     """
+    # Raw table rows remain in pk_raw for audit. Only the matched estimate column is executable.
+    text = re.sub(r"\[\[SPL_RAW_TABLE\]\].*?\[\[END_SPL_RAW_TABLE\]\]", "", text, flags=re.S)
     text = normalize_text(text)
 
     res: Dict[str, Any] = {
@@ -463,7 +561,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["clearance"] = {"value": pq.value, "unit": pq.unit}
         res["clearance_basis"] = cl.basis
         res["notes"].extend(pq.notes)
-        res["evidence"].append({"param": "clearance", "value_raw": f"{val} {unit_raw}", "context": ctx[:400]})
+        res["evidence"].append({"param": "clearance", "value_raw": cl.value_raw, "context": ctx})
 
     # Volume
     v_cands = _find_candidates(text, V_KW, V_UNIT, kind="volume", evidence=res["evidence"])
@@ -478,7 +576,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["volume"] = {"value": pq.value, "unit": pq.unit}
         res["volume_basis"] = v.basis
         res["notes"].extend(pq.notes)
-        res["evidence"].append({"param": "volume", "value_raw": f"{val} {unit_raw}", "context": ctx[:400]})
+        res["evidence"].append({"param": "volume", "value_raw": v.value_raw, "context": ctx})
 
     # Add a note on basis selection when we succeeded.
     if res.get("clearance") or res.get("volume"):
@@ -517,34 +615,44 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
     # Only an absolute F attached to its own number can parameterize oral systemic CL.
     # Keep other bioavailability observations visible for manual review.
     pattern = re.compile(
-        rf"\b(?P<label>(?:(?:absolute|relative)\s+)?(?:oral\s+)?bioavailability)\b"
+        rf"\b(?P<label>(?:(?:absolute|relative)\s+)?(?:(?:oral|sublingual)\s+)?bioavailability)\b"
         rf"\s*(?:(?:of|for)\s+[a-z][a-z-]*\s+)?(?:\(F\)\s*)?(?:was|is|of|=|:)?\s*"
         rf"(?:(?:about|approximately|estimated at|estimated to be)\s+)?"
         rf"(?P<number>{PM}|{RANGE}|{NUM})\s*(?P<pct>%|percent)?(?![\w%]|\.\d)",
         re.I,
     )
-    for match in pattern.finditer(text):
-        number = _pick_value(match.group("number"))
-        fraction = number / 100 if match.group("pct") else number
-        evidence = {"param": "bioavailability", "value_raw": match.group("number") + (match.group("pct") or ""),
-                    "context": match.group().strip()}
-        suffix = text[match.end():].lstrip()
-        # A dose (e.g. "bioavailability of 0.5 mg") is not a dimensionless fraction.
-        dimensionless = (
-            match.group("pct") or not re.match(r"[a-zµμ/]", suffix, re.I)
-            or re.match(r"(?:in|after|following|at|for|with|when|and|versus|vs)\b", suffix, re.I)
-        )
-        if not dimensionless:
-            evidence["reason"] = "unsupported_bioavailability_unit"
-        elif "absolute" not in match.group("label").lower():
-            evidence["reason"] = "absolute_bioavailability_unconfirmed"
-        elif not 0 < fraction <= 1:
-            evidence["reason"] = "outside_fraction_range"
-        else:
-            res["bioavailability_frac"] = fraction
+    f_values = set()
+    multiple_populations = bool(_OTHER_POPULATION.search(text))
+    for clause in _CLAUSE_END.split(text):
+        for match in pattern.finditer(clause):
+            number = _pick_value(match.group("number"))
+            fraction = number / 100 if match.group("pct") else number
+            evidence = {"param": "bioavailability", "value_raw": match.group("number") + (match.group("pct") or ""),
+                        "context": clause.strip()}
+            suffix = clause[match.end():].lstrip()
+            # A dose (e.g. "bioavailability of 0.5 mg") is not a dimensionless fraction.
+            dimensionless = (
+                match.group("pct") or not re.match(r"[a-zµμ/]", suffix, re.I)
+                or re.match(r"(?:in|after|following|at|for|with|when|and|versus|vs)\b", suffix, re.I)
+            )
+            reason = _f_context_reason(clause, route, multiple_populations)
+            if reason:
+                evidence["reason"] = reason
+            elif not dimensionless:
+                evidence["reason"] = "unsupported_bioavailability_unit"
+            elif "absolute" not in match.group("label").lower():
+                evidence["reason"] = "absolute_bioavailability_unconfirmed"
+            elif not 0 < fraction <= 1:
+                evidence["reason"] = "outside_fraction_range"
+            else:
+                f_values.add(fraction)
             res["evidence"].append(evidence)
-            break
-        res["evidence"].append(evidence)
+    if len(f_values) == 1:
+        res["bioavailability_frac"] = f_values.pop()
+    elif f_values:
+        for item in res["evidence"]:
+            if item["param"] == "bioavailability" and "reason" not in item:
+                item["reason"] = "conflicting_bioavailability_values"
 
     return res
 
@@ -566,9 +674,12 @@ def rescue_extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis:
             if not merged.get(field):
                 merged[field] = pkrow.get(field)
                 merged[field + "_basis"] = pkrow.get(field + "_basis")
-        for field in ("half_life_h", "bioavailability_frac"):
-            if merged.get(field) is None:
-                merged[field] = pkrow.get(field)
+        if merged.get("half_life_h") is None:
+            merged["half_life_h"] = pkrow.get("half_life_h")
+        f_values = {part["bioavailability_frac"] for part in (base, pkrow) if part["bioavailability_frac"] is not None}
+        conflicts = any(item.get("reason") == "conflicting_bioavailability_values"
+                        for part in (base, pkrow) for item in part["evidence"])
+        merged["bioavailability_frac"] = f_values.pop() if len(f_values) == 1 and not conflicts else None
         merged["evidence"] = (base.get("evidence") or []) + (pkrow.get("evidence") or [])
         merged["notes"] = (base.get("notes") or []) + (pkrow.get("notes") or [])
         md = dict(base.get("diagnostics") or {})

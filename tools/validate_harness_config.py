@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,21 @@ if __package__:
     from .sample_clinical_timepoints import load_schedule_csv, validate_sampling_times
 else:
     from sample_clinical_timepoints import load_schedule_csv, validate_sampling_times
+
+
+DEFAULT_SIMULATION_SEED = 20260217
+
+
+def parse_seed(value: Any, label: str = "seed", *, for_r: bool = False) -> int:
+    if type(value) is not int and not (isinstance(value, str) and re.fullmatch(r"[+-]?[0-9]+", value.strip())):
+        raise ValueError(f"{label} must be an integer")
+    try:
+        seed = int(value)
+    except ValueError:
+        raise ValueError(f"{label} must be an integer") from None
+    if for_r and not 0 <= seed <= 2**31 - 1:
+        raise ValueError(f"{label} must be between 0 and {2**31 - 1} for mrgsolve")
+    return seed
 
 
 def _is_non_empty_string(value: Any) -> bool:
@@ -95,7 +111,7 @@ def _validate_validation(config: dict[str, Any], issues: list[str]) -> None:
         issues.append("validation.warn_rel must be less than or equal to validation.fail_rel")
 
 
-def _validate_variability(simulation: dict[str, Any], issues: list[str]) -> None:
+def _validate_variability(simulation: dict[str, Any], issues: list[str], *, for_r: bool = False) -> None:
     variability = simulation.get("variability")
     if variability is None:
         return
@@ -107,9 +123,9 @@ def _validate_variability(simulation: dict[str, Any], issues: list[str]) -> None
             issues.append(f"simulation.variability.{key} must be a non-negative number")
     if "seed" in variability:
         try:
-            int(variability["seed"])
-        except (TypeError, ValueError, OverflowError):
-            issues.append("simulation.variability.seed must be an integer")
+            parse_seed(variability["seed"], "simulation.variability.seed", for_r=for_r)
+        except ValueError as exc:
+            issues.append(str(exc))
 
 
 def validate_demo_assays(assays: Any, drugs: list[str]) -> list[str]:
@@ -175,6 +191,11 @@ def _validate_post_simulation(config: dict[str, Any], issues: list[str]) -> None
     existing_domains = config.get("existing_domains")
     if existing_domains is not None and not isinstance(existing_domains, dict):
         issues.append("existing_domains must be a mapping")
+    if "seed" in config:
+        try:
+            parse_seed(config["seed"])
+        except ValueError as exc:
+            issues.append(str(exc))
 
 
 def _validate_numeric_list(value: Any, label: str, issues: list[str]) -> list[float]:
@@ -268,7 +289,7 @@ def _validate_repeated_oral_demo(config: dict[str, Any], issues: list[str]) -> N
                     pass
     variability = simulation.get("variability")
     if variability is not None:
-        _validate_variability(simulation, issues)
+        _validate_variability(simulation, issues, for_r=engine == "mrgsolve")
 
     sampling = config.get("sampling") or {}
     if not isinstance(sampling, dict):

@@ -519,7 +519,7 @@ def test_existing_pc_skeleton_measurement_status_and_baseline(tmp_path: Path, st
     rows = [
         {"USUBJID": "OSP_test-001", "PCTPTNUM": "1"},
         {"USUBJID": "OSP_test-001", "PCTPTNUM": "2", "PCSTAT": "NOT DONE", "PCREASND": "MISSED"},
-        {"USUBJID": "OSP_test-002", "PCTPTNUM": "1", "PCSTRESN": "70", "PCELTM": "PT0H", "PCTPT": "Pre-dose"},
+        {"USUBJID": "OSP_test-002", "PCTPTNUM": "1", "PCSTRESN": "70", "PCSTRESU": "ng/mL", "PCELTM": "PT0H", "PCTPT": "Pre-dose"},
         {"USUBJID": "OSP_test-002", "PCTPTNUM": "2", "PCORRES": "<0.05", "PCORRESU": "µg/mL",
          "PCSTRESC": standard, "PCSTRESU": "ng/mL", "PCLLOQ": "50", "PCBLFL": "Y",
          "PCELTM": "PT1H"},
@@ -551,7 +551,7 @@ def test_existing_pc_uses_the_collection_reference_for_baseline_and_analysis(tmp
     samples, spec, pc_path, ex_path = [tmp_path / n for n in ("clinical.csv", "spec.yml", "PC.csv", "EX.csv")]
     write_clinical_samples(samples)
     write_spec(spec)
-    dose = {"EXDOSE": "100", "EXTRT": "TEST", "EXROUTE": "ORAL", "EXSTDTC": "2026-01-01T08:00:00"}
+    dose = {"EXDOSE": "100", "EXDOSU": "mg", "EXTRT": "TEST", "EXROUTE": "ORAL", "EXSTDTC": "2026-01-01T08:00:00"}
     second = "2026-01-02T08:00:00"
     exposures = [
         {**dose, "USUBJID": "OSP_test-001", "EXTIME_H": "NA"},
@@ -559,7 +559,7 @@ def test_existing_pc_uses_the_collection_reference_for_baseline_and_analysis(tmp
         {**dose, "USUBJID": "OSP_test-002", "EXSTDTC": second, "EXTIME_H": "Inf"},
     ]
     write_csv(ex_path, exposures, list(exposures[0]))
-    pc = {"PCSTRESN": "70", "PCELTM": elapsed}
+    pc = {"PCSTRESN": "70", "PCSTRESU": "ng/mL", "PCELTM": elapsed}
     records = [
         {**pc, "USUBJID": "OSP_test-001"},
         {**pc, "USUBJID": "OSP_test-002", "PCTPTREF": "Day 2 dose", "PCRFTDTC": second},
@@ -831,14 +831,14 @@ def test_pc_keeps_scheduled_and_actual_collection_times_separate(tmp_path, sourc
             row["PCTPTNUM"] = "2"
         if source == "measured":
             # A retained result has its own collection time, distinct from the simulated draw.
-            row.update(PCDTC="2026-01-01T09:15:00", PCSTRESN="321")
+            row.update(PCDTC="2026-01-01T09:15:00", PCSTRESN="321", PCSTRESU="ng/mL")
             actual = "1.25"
         if source == "uncollected":
             row.update(PCSTAT="NOT DONE", PCREASND="MISSED")
             actual = ""
         skeleton_rows = [row]
         if source == "uncollected":
-            skeleton_rows.append({"USUBJID": sample["USUBJID"], "PCTPTNUM": "3", "TIME_H": "2", "PCSTRESN": "42"})
+            skeleton_rows.append({"USUBJID": sample["USUBJID"], "PCTPTNUM": "3", "TIME_H": "2", "PCSTRESN": "42", "PCSTRESU": "ng/mL"})
         write_csv(skeleton, skeleton_rows, list(dict.fromkeys(k for r in skeleton_rows for k in r)))
     result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
                                     out_dir=tmp_path / "sdtm")
@@ -949,7 +949,7 @@ def test_single_dose_elapsed_is_relative_to_the_actual_exposure(tmp_path, use_sk
     samples, spec, ex = [tmp_path / name for name in ("samples.csv", "spec.yml", "EX.csv")]
     write_clinical_samples(samples)
     write_spec(spec)
-    doses = [{"USUBJID": sid, "EXTRT": "X", "EXDOSE": "100", "EXROUTE": "ORAL", "EXTIME_H": "0.5",
+    doses = [{"USUBJID": sid, "EXTRT": "X", "EXDOSE": "100", "EXDOSU": "mg", "EXROUTE": "ORAL", "EXTIME_H": "0.5",
               "EXSTDTC": "2026-01-01T08:30:00"} for sid in ("OSP_test-001", "OSP_test-002")]
     write_csv(ex, doses, list(doses[0]))
     skeleton = None
@@ -1015,7 +1015,7 @@ def test_skeleton_fill_compares_elapsed_from_the_named_repeated_dose(tmp_path, e
     sample = read_csv(samples)[1]
     sample.update(TIME_H="13", NOMTIME_H="13")
     write_csv(samples, [sample], list(sample))
-    doses = [{"USUBJID": sample["USUBJID"], "EXTRT": "X", "EXDOSE": "100", "EXROUTE": "ORAL",
+    doses = [{"USUBJID": sample["USUBJID"], "EXTRT": "X", "EXDOSE": "100", "EXDOSU": "mg", "EXROUTE": "ORAL",
               "EXTIME_H": h, "EXSTDTC": dt}
              for h, dt in (("0", "2026-01-01T08:00:00"), ("12", "2026-01-01T20:00:00"))]
     for seq, dose in enumerate(doses, start=1):
@@ -1032,3 +1032,31 @@ def test_skeleton_fill_compares_elapsed_from_the_named_repeated_dose(tmp_path, e
         domains = make_sdtm_like_domains(**kwargs)
         analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
         assert read_csv(analysis.files["ADPC"])[0]["TIME_H"] == "13"
+
+
+@pytest.mark.parametrize("skeleton", [False, True])
+def test_quantifiable_small_concentration_and_retained_numeric_limit(tmp_path, skeleton):
+    samples, spec, pc_path = [tmp_path / name for name in ("samples.csv", "spec.yml", "pc.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    row = read_csv(samples)[1]
+    row.update(DV="4.351161180253535e-13", DV_UNIT="mg/mL")
+    write_csv(samples, [row], list(row))
+    kwargs = {}
+    if skeleton:
+        rows = [{"USUBJID": row["USUBJID"], "PCTPTNUM": row["TPTNUM"], "TIME_H": "1"},
+                {"USUBJID": row["USUBJID"], "PCTPTNUM": "3", "TIME_H": "2", "PCORRES": "<5e-6",
+                 "PCORRESU": "mg/mL", "PCSTRESU": "µg/mL"}]
+        write_csv(pc_path, rows, list(rows[1]))
+        kwargs["pc_csv"] = pc_path
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm", **kwargs)
+    pc = read_csv(domains.files["PC"])
+    assert float(pc[0]["PCSTRESN"]) == float(row["DV"])
+    if skeleton:
+        assert (pc[1]["PCORRES"], pc[1]["PCLLOQ"], pc[1]["PCSTRESC"]) == ("<5e-6", "0.005", "<0.005")
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    obs = next(r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["EVID"] == "0")
+    expected = float(row["DV"]) * (1e6 if skeleton else 1)
+    assert float(obs["DV"]) == pytest.approx(expected, rel=1e-15, abs=0)
+    assert (obs["MDV"], obs["BLQ"]) == ("0", "0")
+    assert obs["CONC_UNIT"] == ("ng/mL" if skeleton else "mg/mL")

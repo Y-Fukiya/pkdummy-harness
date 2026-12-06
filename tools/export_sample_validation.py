@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from tools import __version__
+from tools.build_shinylive_samples import check_bundle
 from tools.run_demo_set import make_demo_sim_full
 from tools.validate_simulation import validate_simulation
 
@@ -26,7 +27,10 @@ FIELDS = (
 
 def build_table(root: Path) -> str:
     samples = root / "shiny/samples/data"
+    check_bundle(samples, root)
     catalog = json.loads((samples / "catalog.json").read_text(encoding="utf-8"))
+    if any(drug["subjects"] != 50 for drug in catalog):
+        raise ValueError("The mrgsolve_50 comparison table requires a 50-subject run for each drug")
     with (root / "docs/parameters/DOSE_EVENT_AUDIT_20261202.csv").open(encoding="utf-8", newline="") as f:
         archived = {row["drug"]: row["python_pk_validation_status"] for row in csv.DictReader(f)}
     if sorted(archived) != sorted(drug["slug"] for drug in catalog):

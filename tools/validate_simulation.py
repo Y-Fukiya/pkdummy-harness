@@ -20,15 +20,17 @@ import yaml
 
 try:
     from .assay import is_censored_result, spec_lloq
-    from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_scale
+    from .dose_regimen import positive_number
+    from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
-    from .simulation_rows import simulation_observations, simulation_subject_id
+    from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from .simulation_assessment import uses_held_clearance_assumption
 except ImportError:  # direct script invocation
     from assay import is_censored_result, spec_lloq
-    from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_scale
+    from dose_regimen import positive_number
+    from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
-    from simulation_rows import simulation_observations, simulation_subject_id
+    from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from simulation_assessment import uses_held_clearance_assumption
 
 try:
@@ -41,7 +43,7 @@ except Exception:  # pragma: no cover - allows running as a loose script
 # numbers below are fixture-level sanity recalculations, not a formal NCA. See
 # docs and tests/test_nca_recalc_ground_truth.py for the characterised behaviour.
 NCA_RECALC_METHOD = (
-    "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; "
+    "fixture_nca_v3; interval=from_dose_time_zero; auc=linear_trapezoid_to_last_quantifiable; "
     "lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; "
     "auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median"
 )
@@ -277,9 +279,16 @@ def compute_subject_metrics(
     grouped: dict[str, dict[float, tuple[float | None, float]]] = {}
     for row in rows:
         sid = simulation_subject_id(row)
+        if sid and simulation_event_id(row) in {1, 4}:
+            dose_time = simulation_time_hours(row, time_scale)
+            if dose_time != 0:
+                recorded = "missing" if dose_time is None else f"{dose_time:g} h"
+                raise ValueError(f"Single-dose NCA requires the dosing event for {sid!r} at time 0 h, got {recorded}")
         if sid and sid not in grouped:
             grouped[sid] = {}
     for sid, time_h, row in simulation_observations(rows, time_scale):
+        if time_h < 0:
+            continue  # These single-dose metrics start at the dose time (0 h).
         observations = grouped[sid]
         if _to_float(row.get("MDV", row.get("mdv"))) == 1:
             observations[time_h] = (None, 0.0)
@@ -420,12 +429,6 @@ def summarize_metrics(metrics: dict[str, SubjectMetrics], *, concentration_unit:
     }
 
 
-def _relative_error(observed: float, expected: float) -> float:
-    if expected == 0:
-        return abs(observed - expected)
-    return abs(observed - expected) / abs(expected)
-
-
 def _status_for_error(rel_error: float, tolerances: SimulationTolerances) -> str:
     if rel_error > tolerances.fail_rel:
         return "FAIL"
@@ -454,13 +457,19 @@ def _add_comparison(
         comparisons.append(Comparison(label, None, exp, None, unit, "NOT_ESTIMABLE"))
         warnings.append(f"{label}: not estimable (expected={exp:g} {unit})")
         return
-    rel_error = _relative_error(float(observed), float(exp))
-    status = _status_for_error(rel_error, tolerances)
+    if exp == 0:
+        rel_error = None
+        status = "OK" if observed == 0 else "FAIL"
+        detail = "zero target requires an exact match"
+    else:
+        rel_error = abs(observed - exp) / abs(exp)
+        status = _status_for_error(rel_error, tolerances)
+        detail = f"rel_error={rel_error:.3g}"
     comparison = Comparison(label, float(observed), float(exp), rel_error, unit, status)
     comparisons.append(comparison)
     msg = (
         f"{label}: observed={comparison.observed:g} {unit}, "
-        f"expected={comparison.expected:g} {unit}, rel_error={comparison.rel_error:.3g}"
+        f"expected={comparison.expected:g} {unit}, {detail}"
     )
     if status == "FAIL":
         failures.append(msg)
@@ -530,16 +539,65 @@ def _target_observed(summary: dict[str, Any], metric: str, target: dict[str, Any
     return summary.get(f"{prefixes[metric]}_{suffix}")
 
 
-def simulation_dose_mg(targets: dict[str, Any], rows: list[dict[str, str]]) -> float | None:
-    dose = (((targets.get("scenario") or {}).get("dose") or {}).get("value"))
-    value = _to_float(dose)
-    if value is not None:
-        return value
+class NoCommonDose(ValueError):
+    """The observed population cannot be compared with one exposure target."""
+
+
+def simulation_dose_mg(targets: dict[str, Any], rows: list[dict[str, Any]]) -> float | None:
+    """Resolve the common single dose, checking declarations against recorded amounts."""
+    scenario = targets.get("scenario") or {}
+    regimen = scenario.get("regimen")
+    if regimen is not None and str(regimen).strip().lower().replace("_", "-").replace(" ", "-") not in {"single", "single-dose"}:
+        raise ValueError(f"Single-dose NCA requires a single-dose scenario, got regimen {regimen!r}")
+    scenario_dose = scenario.get("dose")
+    declared = None
+    if scenario_dose is not None:
+        if not isinstance(scenario_dose, dict) or scenario_dose.get("unit") != "mg":
+            raise ValueError("scenario.dose must specify a finite positive amount in mg")
+        declared = positive_number(scenario_dose.get("value"), "scenario.dose.value")
+
+    by_subject: dict[str, set[float]] = {}
+    dosed_subjects = set()
     for row in rows:
-        value = _to_float(row.get("DOSE_MG") if "DOSE_MG" in row else row.get("dose_mg"))
-        if value is not None and value > 0:
-            return value
-    return None
+        subject = simulation_subject_id(row)
+        if not subject:
+            continue
+        subject_doses = by_subject.setdefault(subject, set())
+        fields = [("DOSE_MG", row.get("DOSE_MG", row.get("dose_mg")))]
+        if simulation_event_id(row) in {1, 4}:
+            if subject in dosed_subjects:
+                raise ValueError(f"Single-dose NCA cannot compare multiple dosing events for subject {subject!r}")
+            dosed_subjects.add(subject)
+            if any((_to_float(row.get(key, row.get(key.lower()))) or 0) > 0 for key in ("ADDL", "SS")):
+                raise ValueError(f"Single-dose NCA cannot compare a repeated or steady-state dose for subject {subject!r}")
+            fields.append(("AMT", row.get("AMT", row.get("amt"))))
+        for field, raw in fields:
+            if raw is None or str(raw).strip().upper() in {"", "NA", "NULL", "."}:
+                continue
+            units = [row.get("DOSE_UNIT", row.get("dose_unit"))]
+            if field == "AMT":
+                units.append(row.get("AMT_UNIT", row.get("amt_unit")))
+            for unit in units:
+                if unit and str(unit).strip().lower() != "mg":
+                    raise ValueError(f"Simulation {field} for {subject!r} requires mg, got {unit!r}")
+            value = positive_number(raw, f"Simulation {field} for {subject!r}")
+            if declared is not None and not math.isclose(declared, value, rel_tol=1e-9):
+                raise ValueError(f"Simulation {field} for {subject!r} is {value:g} mg "
+                                 f"but scenario.dose is {declared:g} mg")
+            subject_doses.add(value)
+
+    for subject, values in by_subject.items():
+        if len(values) > 1 and not math.isclose(min(values), max(values), rel_tol=1e-9):
+            raise ValueError(f"Conflicting simulation doses for {subject!r}: {min(values):g} and {max(values):g} mg")
+    if declared is not None:
+        return declared
+    doses = sorted({value for values in by_subject.values() for value in values})
+    if len(doses) > 1 and not math.isclose(doses[0], doses[-1], rel_tol=1e-9):
+        amounts = ", ".join(f"{dose:g}" for dose in doses)
+        raise NoCommonDose(f"Multiple single-dose groups ({amounts} mg). Compare exposure by dose group.")
+    if doses and not all(by_subject.values()):
+        raise NoCommonDose("A recorded dose is missing for part of the population.")
+    return doses[0] if doses else None
 
 
 def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any], spec: dict[str, Any] | None = None) -> tuple[float, str]:
@@ -598,20 +656,36 @@ def validate_simulation(
     solver_manifest_path: Path | None = None,
     half_life_comparison_statistic: str | None = None,
 ) -> ValidationResult:
-    tolerances = tolerances or SimulationTolerances()
     rows = read_csv_rows(sim_csv)
     pk = load_yaml(pk_yml)
     targets = load_yaml(targets_yml)
-    concentration_unit = infer_concentration_unit(rows)
     if spec_yml is None and pk_yml.parent == targets_yml.parent:
         specs = list(pk_yml.parent.glob("spec_pk1_*.yml"))
         if len(specs) > 1:
             raise ValueError("Multiple specs found; specify the simulation spec for LLOQ")
         spec_yml = next(iter(specs), None)
     spec = load_yaml(spec_yml) if spec_yml else {}
-    assay_lloq = _assay_limit(spec, concentration_unit)
     manifest_path = solver_manifest_path or Path(f"{sim_csv}.manifest.yml")
     manifest = load_yaml(manifest_path) if solver_manifest_path is not None or manifest_path.is_file() else {}
+    return validate_simulation_rows(rows, pk, targets, spec=spec, manifest=manifest, tolerances=tolerances,
+                                    half_life_comparison_statistic=half_life_comparison_statistic)
+
+
+def validate_simulation_rows(
+    rows: list[dict[str, Any]], pk: dict[str, Any], targets: dict[str, Any], *,
+    spec: dict[str, Any], manifest: dict[str, Any], tolerances: SimulationTolerances | None = None,
+    half_life_comparison_statistic: str | None = None,
+) -> ValidationResult:
+    """Apply the same dose, unit, assay and solver checks to in-memory simulation rows."""
+    tolerances = tolerances or SimulationTolerances()
+    concentration_unit = infer_concentration_unit(rows)
+    assay_lloq = _assay_limit(spec, concentration_unit)
+    dose_warning = None
+    try:
+        dose_mg = simulation_dose_mg(targets, rows)
+    except NoCommonDose as exc:
+        dose_mg = None
+        dose_warning = str(exc)
     solver_atol = (manifest.get("settings") or {}).get("solver_atol_mg") if manifest.get("engine") == "mrgsolve" else None
     scaled_floor = None
     if solver_atol is not None:
@@ -626,7 +700,7 @@ def validate_simulation(
                                               solver_amount_floor_scaled=scaled_floor)
     return compare_subject_metrics(
         subject_metrics, pk, targets, spec=spec, concentration_unit=concentration_unit,
-        dose_mg=simulation_dose_mg(targets, rows), solver_atol_mg=solver_atol, tolerances=tolerances,
+        dose_mg=dose_mg, dose_warning=dose_warning, solver_atol_mg=solver_atol, tolerances=tolerances,
         half_life_comparison_statistic=half_life_comparison_statistic,
     )
 
@@ -640,6 +714,7 @@ def compare_subject_metrics(
     concentration_unit: str,
     dose_mg: float | None,
     solver_atol_mg: float | None,
+    dose_warning: str | None = None,
     tolerances: SimulationTolerances | None = None,
     half_life_comparison_statistic: str | None = None,
 ) -> ValidationResult:
@@ -649,6 +724,8 @@ def compare_subject_metrics(
     summary = summarize_metrics(subject_metrics, concentration_unit=concentration_unit)
     # Self-describe the provenance of these recalculated numbers.
     summary["solver_atol_mg"] = solver_atol_mg
+    summary["warn_rel"] = tolerances.warn_rel
+    summary["fail_rel"] = tolerances.fail_rel
     summary["assay_lloq"] = _assay_limit(spec, concentration_unit)
     summary["harness_version"] = HARNESS_VERSION
     summary["nca_recalc_method"] = NCA_RECALC_METHOD
@@ -656,6 +733,8 @@ def compare_subject_metrics(
     warnings: list[str] = []
     failures: list[str] = []
 
+    if dose_warning:
+        warnings.append(f"{dose_warning} Skipped pooled AUC, Cmax and clearance-derived AUC comparisons.")
     if not any(m.n_points >= 2 for m in subject_metrics.values()):
         failures.append("no usable observation concentration profile with at least two points found")
     if summary["n_lambda_z_estimable"] < summary["n_subjects"]:
@@ -688,6 +767,10 @@ def compare_subject_metrics(
     for label, metric, unit in target_specs:
         target = target_map.get(metric if metric != "t_half" else "t_half") or {}
         if target:
+            if metric == "auc" and str(target.get("type", "AUC0-inf")).strip().lower() not in {"auc0-inf", "auc0-∞"}:
+                raise ValueError(f"Unsupported targets.auc.type {target['type']!r}. Expected AUC0-inf.")
+            if dose_warning and metric in {"auc", "cmax"}:
+                continue
             observed = summary["half_life_comparison_observed_h"] if metric == "t_half" else _target_observed(summary, metric, target)
             target_unit = str(target.get("unit") or unit)
             if metric == "auc":
@@ -732,6 +815,8 @@ def compare_subject_metrics(
             tolerances=tolerances,
         )
     cl_abs = _to_float(derived.get("CL_abs_L_per_h_at_70kg"))
+    if cl_abs and cl_abs > 0 and dose_mg is None and not dose_warning:
+        warnings.append("derived.CL_abs implied AUC skipped: no dose declared in the scenario or recorded for the subjects.")
     if dose_mg and cl_abs and cl_abs > 0:
         multiplier = _auc_multiplier_from_mg_per_l(concentration_unit)
         if multiplier is None:
@@ -865,6 +950,9 @@ def render_markdown(
         _half_life_report_note(result),
         "",
         "## Comparisons",
+        "",
+        f"Relative error thresholds: WARN above {result.summary['warn_rel']}, FAIL above {result.summary['fail_rel']}. "
+        "A zero target requires an exact match because its relative error is undefined.",
         "",
         "| Check | Observed | Expected | Relative error | Status |",
         "| --- | ---: | ---: | ---: | --- |",

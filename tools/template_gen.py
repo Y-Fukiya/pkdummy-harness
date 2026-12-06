@@ -357,7 +357,7 @@ def generate_drug_folder(
         name=name,
         route_inferred=route_code,
         sources=sources,
-        pk_raw={"text": pk_text[:5000]},
+        pk_raw={"text": pk_text},
         pk_parsed=pk_parsed,
         wt_kg=wt_kg,
     )

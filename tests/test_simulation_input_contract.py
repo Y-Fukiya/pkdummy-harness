@@ -4,6 +4,7 @@ import csv
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tools.pk_fixture_cli import main
 from tools.run_demo_set import make_demo_sim_full
@@ -49,6 +50,19 @@ def test_exact_sampling_prefers_an_exact_time_over_a_nearby_row(tmp_path):
         assert next(csv.DictReader(csv_file))["CP"] == "50"
 
 
+@pytest.mark.parametrize(("method", "time_h", "expected"), [
+    ("exact", 1, "1.0000000000005e-15"),
+    ("nearest", 1.25, "1.0000000000005e-15"),
+    ("linear", 1.5, "2e-15"),
+])
+def test_sampling_preserves_small_quantifiable_values(tmp_path, method, time_h, expected):
+    sim = tmp_path / "sim.csv"
+    sim.write_text("ID,time,EVID,CP\n1,1,0,1.0000000000005e-15\n1,2,0,3e-15\n", encoding="utf-8")
+    out = tmp_path / "samples.csv"
+    sample_clinical_timepoints(sim, out, times_h=[time_h], method=method)
+    assert read_csv_rows(out)[0]["CP"] == expected
+
+
 @pytest.mark.parametrize("times", ["1,1,2", "1,1.00", "1,nan", "1,inf", "-1,1"])
 def test_invalid_schedule_is_rejected_before_simulating(tmp_path, times, capsys):
     out = tmp_path / "demo"
@@ -56,6 +70,44 @@ def test_invalid_schedule_is_rejected_before_simulating(tmp_path, times, capsys)
     assert main(["simulate", "--drugs", "alprazolam", "--drugs-dir", str(ROOT / "drugs"),
                  "--n-subjects", "2", f"--times={times}", "--out-dir", str(out)]) == 1
     assert "sampling time" in capsys.readouterr().out.lower()
+    assert not out.exists()
+
+
+def test_simulate_cli_preserves_explicit_zero_seed(tmp_path):
+    args = ["simulate", "--drugs", "alprazolam", "--drugs-dir", str(ROOT / "drugs"),
+            "--n-subjects", "2", "--iiv-cv", "0.1", "--residual-cv", "0.05"]
+    results = []
+    for label, seed in (("first", 0), ("again", 0), ("default", None)):
+        out = tmp_path / label
+        seed_args = [] if seed is None else ["--variability-seed", str(seed)]
+        assert main([*args, "--out-dir", str(out), *seed_args]) == 0
+        manifest = yaml.safe_load((out / "DEMO_MANIFEST.yml").read_text(encoding="utf-8"))
+        assert manifest["settings"]["variability"]["seed"] == (20260217 if seed is None else seed)
+        results.append((out / "alprazolam/raw/sim_full.csv").read_bytes())
+    assert results[0] == results[1]
+    assert results[0] != results[2]
+
+
+@pytest.mark.parametrize(("engine", "seed", "error"), [
+    ("analytical_demo", 42.9, "must be an integer"),
+    ("analytical_demo", False, "must be an integer"),
+    ("mrgsolve", -0.0, "must be an integer"),
+    ("mrgsolve", 2147483647.0, "must be an integer"),
+    ("mrgsolve", 2147483648, "must be between 0 and 2147483647"),
+    ("mrgsolve", -1, "must be between 0 and 2147483647"),
+])
+def test_run_rejects_invalid_simulation_seed_before_writing(tmp_path, engine, seed, error, capsys):
+    example = ROOT / "harness_examples/demo_repeated_oral_trough_ss_50.yml"
+    config = yaml.safe_load(example.read_text(encoding="utf-8"))
+    config["simulation"]["engine"] = engine
+    config["simulation"]["variability"]["seed"] = seed
+    out = tmp_path / "run"
+    config["out_dir"] = str(out)
+    path = tmp_path / "config.yml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    assert main(["run", str(path)]) != 0
+    terminal = capsys.readouterr()
+    assert f"simulation.variability.seed {error}" in terminal.out + terminal.err
     assert not out.exists()
 
 

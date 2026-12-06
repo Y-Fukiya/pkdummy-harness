@@ -255,3 +255,88 @@ def test_pc_original_units_cannot_be_used_as_standard_units(tmp_path):
     row = read_csv(result.files["ADPC"])[1]
     assert (row["AVAL"], row["AVALU"], row["BLQ"]) == ("204", "ng/mL", "0")
     assert row["NOMTIME_H"] == row["TIME_H"] == "1"  # Older PC has no schedule column.
+
+
+def test_external_analysis_normalizes_mixed_results_limits_and_predictions(tmp_path):
+    sdtm = write_sdtm_like(tmp_path)
+    pc = read_csv(sdtm / "PC.csv")
+    pc[0].update(PCSTRESN="7", IPRED_0PLUS="8")
+    pc[1].update(PCSTRESN="0.007", PCSTRESU="µg/mL", IPRED_0PLUS="0.008")
+    third = {**pc[1], "PCSTRESN": "", "PCSTRESC": "BLQ", "PCORRES": "<5e-6", "PCORRESU": "mg/mL"}
+    write_csv(sdtm / "PC.csv", [*pc, third], list(third))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    adpc = read_csv(result.files["ADPC"])
+    assert [(r["AVAL"], r["AVALU"], r["LLOQ"]) for r in adpc] == [
+        ("7", "ng/mL", ""), ("0.007", "µg/mL", ""), ("", "µg/mL", "0.005")]
+    for file, result_key in (("NCA_INPUT", "CONC"), ("POPPK_INPUT", "DV")):
+        obs = [r for r in read_csv(result.files[file]) if r.get("EVID", "0") == "0"]
+        assert [r[result_key] for r in obs] == ["7", "7", ""]
+        assert {r["CONC_UNIT"] for r in obs} == {"ng/mL"}
+        assert {r["IPRED_0PLUS"] for r in obs} == {"8"}
+        assert obs[-1]["LLOQ"] == "5"
+    assert (obs[-1]["CENS"], obs[-1]["LIMIT"], obs[-1]["MDV"]) == ("1", "5", "1")
+    third["PCLLOQ"] = "0.5"
+    write_csv(sdtm / "PC.csv", [third], list(third))
+    with pytest.raises(ValueError, match="disagrees"):
+        make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "conflict")
+
+
+@pytest.mark.parametrize("unit", ["", "mg/kg", "IU"])
+def test_analysis_rejects_external_dose_without_an_absolute_mass_unit(tmp_path, unit):
+    sdtm = write_sdtm_like(tmp_path)
+    ex = read_csv(sdtm / "EX.csv")[0]
+    ex.update(EXDOSU=unit)
+    write_csv(sdtm / "EX.csv", [ex], list(ex))
+    with pytest.raises(ValueError, match="EXDOSU"):
+        make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+
+
+def test_dates_only_iv_doses_share_the_collection_clock_and_preserve_event_order(tmp_path):
+    sdtm = write_sdtm_like(tmp_path)
+    ex = read_csv(sdtm / "EX.csv")[0]
+    first = {**ex, "EXDOSE": "1000", "EXDOSU": "µg", "EXROUTE": "IV INFUSION",
+             "EXSTDTC": "2026-01-01T08:30:00+01:00", "EXENDTC": "2026-01-01T07:45:00Z"}
+    second = {**first, "EXSEQ": "2", "EXDOSE": "0.002", "EXDOSU": "g", "EXROUTE": "IV",
+              "EXSTDTC": "2026-01-02T08:30:00+01:00", "EXENDTC": "2026-01-02T09:00:00+01:00"}
+    write_csv(sdtm / "EX.csv", [second, first], list(second))
+    pc = read_csv(sdtm / "PC.csv")
+    pc[0].update(PCDTC="2026-01-01T07:15:00Z", TIME_H="0.25")
+    pc[1].update(PCDTC="2026-01-02T09:00:00+01:00", TIME_H="25")
+    write_csv(sdtm / "PC.csv", pc, list(pc[0]))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    nca = read_csv(result.files["NCA_INPUT"])
+    assert [(row["DOSE_MG"], row["DOSE_UNIT"]) for row in nca] == [("1", "mg"), ("2", "mg")]
+    pop = read_csv(result.files["POPPK_INPUT"])
+    assert [(r["EVID"], r["TIME"], r["AMT"], r["RATE"]) for r in pop] == [
+        ("0", "0.25", "0", "0"), ("1", "0.5", "1", "4"), ("1", "24.5", "2", "4"), ("0", "25", "0", "0")]
+    assert read_csv(sdtm / "EX.csv") == [second, first]
+    for delta in ({"EXINFH": "2"}, {"EXENDTC": "2026-01-01T06:45:00Z"}, {"EXINFH": "nan"}):
+        changed = {**first, **delta}
+        write_csv(sdtm / "EX.csv", [changed], list(changed))
+        with pytest.raises(ValueError, match="EXINFH|precedes"):
+            make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "invalid")
+    write_csv(sdtm / "EX.csv", [first], list(first))
+    pc[0]["TIME_H"] = "1"
+    write_csv(sdtm / "PC.csv", pc, list(pc[0]))
+    with pytest.raises(ValueError, match="study start"):
+        make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "inconsistent-clock")
+
+
+@pytest.mark.parametrize(("pre_phase", "post_phase"), [("PREDOSE", "POSTDOSE"), ("", ""), ("Pre-dose", "Postdose")])
+def test_fractional_hour_predose_uses_the_previous_amount_at_the_recorded_time(tmp_path, pre_phase, post_phase):
+    sdtm = write_sdtm_like(tmp_path)
+    ex = read_csv(sdtm / "EX.csv")[0]
+    hours = "0.3333333333333333"
+    first = {**ex, "EXDOSE": "1", "EXTIME_H": "0"}
+    second = {**ex, "EXSEQ": "2", "EXDOSE": "2", "EXTIME_H": hours, "EXSTDTC": "2026-01-01T08:20:00"}
+    write_csv(sdtm / "EX.csv", [second, first], list(first))
+    pc = read_csv(sdtm / "PC.csv")[0]
+    pre = {**pc, "PCELTM": "", "TIME_H": hours, "DOSE_PHASE": pre_phase}
+    post = {**pre, "PCTPT": "Post-dose", "DOSE_PHASE": post_phase}
+    write_csv(sdtm / "PC.csv", [pre, post], list(pre))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    nca = read_csv(result.files["NCA_INPUT"])
+    assert [(r["TIME_H"], r["DOSE_MG"]) for r in nca] == [(hours, "1"), (hours, "2")]
+    events = read_csv(result.files["POPPK_INPUT"])
+    assert [(r["DOSE_PHASE"], r["TIME"], r["DOSE_MG"]) for r in events[1:]] == [
+        (pre_phase, hours, "1"), ("DOSE", hours, "2"), (post_phase, hours, "2")]

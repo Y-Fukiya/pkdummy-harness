@@ -445,7 +445,7 @@ def main() -> int:
                                          "url": f"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={dm['setid']}",
                                          "picked": dm.get("picked")})
                     if dm.get("text"):
-                        pk_text_parts.append("[DailyMed]\n" + dm["text"][:20000])
+                        pk_text_parts.append("[DailyMed]\n" + dm["text"])
                     if dm.get("pk"):
                         pk_merged = merge_pk(pk_merged, dm["pk"], source="dailymed")
             except Exception as e:
@@ -469,7 +469,7 @@ def main() -> int:
                     sources_meta.append({"type": "pubmed", "id": "pubmed", "url": url, "chosen": chosen,
                                          "pmids": pm.get("pmids"), "pmcids": pm.get("pmcids")})
                     if pm.get("text"):
-                        pk_text_parts.append("[PubMed/PMC]\n" + pm["text"][:20000])
+                        pk_text_parts.append("[PubMed/PMC]\n" + pm["text"])
                     if pm.get("pk"):
                         pk_merged = merge_pk(pk_merged, pm["pk"], source="pubmed")
             except Exception as e:
@@ -520,6 +520,12 @@ def main() -> int:
                 basis_error = str(error)
                 reason_codes.append("UNRESOLVED_PK_BASIS")
                 job_result["error"] = basis_error
+
+        if (not missing and not basis_error and normalize_route(route) in {"po", "sl"}
+                and pk_merged["clearance_basis"] == "systemic" and pk_merged["bioavailability_frac"] is None):
+            basis_error = "Systemic CL/V require an absolute F supported for the modeled route and population."
+            reason_codes.append("UNCONFIRMED_BIOAVAILABILITY")
+            job_result["error"] = basis_error
 
         if missing or basis_error:
             status = "missing_params" if missing else "unresolved_basis"

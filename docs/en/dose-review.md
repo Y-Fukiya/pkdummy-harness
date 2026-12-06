@@ -22,6 +22,8 @@ The December 2 Python audit checked dose events and PK for two identical typical
 
 For each subject, extrapolated AUC (%) is 100 × (AUC₀–∞ − AUC₀–last) / AUC₀–∞. The median and the count above 20% use subjects with estimable AUC₀–∞. The viewer samples all drugs from 0 to 72 h. The full calculation grid ends at the time specified for the drug, rounded up to the next grid point when necessary. When follow-up is short relative to the half-life, agreement with Dose/CL alone tells us little about observed exposure. The fixture flags cases above 20% and cases with an unestimable AUC separately and accounts for them in the overall check.
 
+Before exporting this table, the checker recalculates the 0–72 h IPRED summary from each drug’s sample CSV. Each drug records SHA-256 hashes for the sample and profile CSVs produced from its raw R output. At shared time points, the checker compares the median and the 5th and 95th percentiles. It also checks the number of subjects against the run manifest. To verify the entire grid against the raw output, rerun R with the recorded seed and settings.
+
 {% include sample_validation_table.html lang="en" %}
 
 For tizanidine, the current mrgsolve median terminal half-life is 2.74 h against a target of 2.5 h (OK). For omeprazole, the median is 0.610 h and agrees with the model terminal half-life calculated from each subject’s CL, V and KA. The absorption-limited terminal half-life still differs from the elimination half-life derived from CL and V, so the overall result remains FAILED. For motavizumab YTE, all 50 subjects exceed 20% extrapolated AUC, with a median of 97.63%.

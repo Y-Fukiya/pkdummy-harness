@@ -25,7 +25,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
-from tools.validate_harness_config import validate_demo_assays
+from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_demo_assays
 from tools.run_directory import reserve_run_directory
 from tools.run_workflow import WorkflowResult, run_workflow
 from tools.sample_clinical_timepoints import load_schedule_csv, parse_times, validate_sampling_times
@@ -270,7 +270,7 @@ def _variability_settings(variability: dict[str, Any] | None) -> dict[str, float
     return {
         "iiv_cv": float(variability.get("iiv_cv", 0.0) or 0.0),
         "residual_cv": float(variability.get("residual_cv", 0.0) or 0.0),
-        "seed": int(variability.get("seed", 20260217) or 20260217),
+        "seed": parse_seed(variability.get("seed", DEFAULT_SIMULATION_SEED), "simulation.variability.seed"),
     }
 
 
@@ -446,6 +446,7 @@ def run_demo_set(
     else:
         times = None
         load_schedule_csv(Path(schedule_csv))
+    variability = _variability_settings(variability)
     reserve_run_directory(out_path)
     workflows: dict[str, WorkflowResult] = {}
     fixture_contexts: dict[str, dict[str, Any]] = {}
@@ -568,7 +569,7 @@ def run_demo_set(
                 "n_subjects_override": n_subjects_override,
                 "allow_validation_failed": allow_validation_failed,
                 "demo_simulator": "analytical_1comp_fixture_generator_not_mrgsolve",
-                "variability": _variability_settings(variability),
+                "variability": variability,
             },
             "outputs": {key: str(value) for key, value in files.items()},
             "counts": counts,
@@ -613,7 +614,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--iiv-cv", type=float, default=0.0, help="Optional demo-only lognormal IIV CV for CL/V/KA")
     parser.add_argument("--residual-cv", type=float, default=0.0, help="Optional demo-only lognormal residual CV for DV")
-    parser.add_argument("--variability-seed", type=int, default=20260217, help="Seed for demo-only variability")
+    parser.add_argument("--variability-seed", type=int, default=DEFAULT_SIMULATION_SEED, help="Seed for demo-only variability")
     return parser
 
 

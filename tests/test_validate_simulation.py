@@ -14,8 +14,10 @@ from tools.validate_simulation import (
     _target_observed,
     compute_subject_metrics,
     render_markdown,
+    simulation_dose_mg,
     validate_simulation,
     validate_simulation_run,
+    validate_simulation_rows,
 )
 
 
@@ -354,7 +356,7 @@ def test_held_oral_model_labels_cl_auc_as_a_fixture_assumption(tmp_path: Path):
     auc = next(comp for comp in result.comparisons if comp.label == "derived.CL_abs implied AUC")
     assert auc.expected == pytest.approx(250 * 1000 / 58.1)
     assert result.summary["cl_implied_auc_formula"] == "Dose / fixture CL (source basis unconfirmed)"
-    spec = yaml.safe_load((folder / "spec_pk1_oral.yml").read_text())
+    spec = yaml.safe_load((folder / "spec_pk1_oral.yml").read_text(encoding="utf-8"))
     del spec["model"]["fixture_clearance_basis"]
     spec_path = tmp_path / "without_assumption.yml"
     write_yaml(spec_path, spec)
@@ -617,3 +619,110 @@ def test_adjusted_r2_review_threshold_and_retained_estimates(tmp_path, adjusted_
     assert subject.half_life_h == pytest.approx(math.log(2))
     assert result.summary["n_lambda_z_low_fit"] == int(review)
     assert result.status == ("WARN" if review else "OK")
+
+@pytest.mark.parametrize("predose", [0, 1000])
+def test_predose_measurement_leaves_single_dose_metrics_unchanged(predose):
+    profile = [{"ID": "1", "time": t, "CP": 16 * 2**(-t)} for t in range(7)]
+    with_predose = [{"ID": "1", "time": -0.5, "CP": predose}, *profile]
+    assert compute_subject_metrics(with_predose) == compute_subject_metrics(profile)
+
+
+@pytest.mark.parametrize("unit", ["h", "min"])
+@pytest.mark.parametrize("peak_at_zero", [True, False])
+def test_zero_target_requires_exact_match_in_any_unit(unit, peak_at_zero):
+    rows = [{"ID": 1, "TIME": t / 10, "CP": c} for t, c in enumerate([8 if peak_at_zero else 0, 4, 2, 1, 0.5])]
+    targets = {"targets": {"tmax": {"value": 0, "unit": unit}}}
+    result = validate_simulation_rows(rows, {}, targets, spec={}, manifest={},
+                                      tolerances=SimulationTolerances(warn_rel=0.03, fail_rel=0.14))
+    check, = result.comparisons
+    assert check.status == ("OK" if peak_at_zero else "FAIL")
+    assert check.rel_error is None
+    assert result.summary["warn_rel"] == 0.03 and result.summary["fail_rel"] == 0.14
+    report = render_markdown(result, Path("sim.csv"), Path("pk.yml"), Path("targets.yml"))
+    assert "WARN above 0.03, FAIL above 0.14" in report
+    assert "A zero target requires an exact match" in report
+
+
+def test_mixed_doses_skip_pooled_exposure_independently_of_row_order():
+    rows = [{"ID": dose, "time": t, "CP": 16 * 2**(-t) * dose, "DOSE_MG": dose}
+            for dose in (1, 4) for t in range(7)]
+    targets = {"scenario": {"route": "iv"}, "targets": {
+        "auc": {"value": 1}, "cmax": {"value": 1}, "t_half": {"value": 1},
+    }}
+    pk = {"pk_parsed": {"clearance_basis": "systemic"}, "derived": {"CL_abs_L_per_h_at_70kg": 1}}
+    for ordered in [rows, list(reversed(rows))]:
+        result = validate_simulation_rows(ordered, pk, targets, spec={}, manifest={})
+        assert result.status == "WARN"
+        assert [comp.label for comp in result.comparisons] == ["targets.t_half"]
+        assert any("Multiple single-dose groups (1, 4 mg)" in msg for msg in result.warnings)
+    for row in rows:
+        if row["ID"] == 4:
+            del row["DOSE_MG"]
+    result = validate_simulation_rows(rows, pk, targets, spec={}, manifest={})
+    assert any("recorded dose is missing for part" in msg for msg in result.warnings)
+    assert [comp.label for comp in result.comparisons] == ["targets.t_half"]
+
+
+@pytest.mark.parametrize(("dose", "row", "error"), [
+    ({"value": 1000, "unit": "ug"}, {}, "positive amount in mg"),
+    ({"value": 0, "unit": "mg"}, {}, "finite positive"),
+    ({"value": 1, "unit": "mg"}, {"DOSE_MG": 2}, "scenario.dose is 1 mg"),
+    ({"value": 1, "unit": "mg"}, {"EVID": 1, "AMT": 2}, "scenario.dose is 1 mg"),
+    (None, {"DOSE_MG": 1, "EVID": 1, "AMT": 2}, "Conflicting simulation doses"),
+    (None, {"DOSE_MG": "nan"}, "finite positive"),
+    (None, {"EVID": 1, "AMT": 10, "AMT_UNIT": "ug"}, "requires mg"),
+])
+def test_dose_conflicts_are_diagnosed(dose, row, error):
+    targets = {} if dose is None else {"scenario": {"dose": dose}}
+    with pytest.raises(ValueError, match=error):
+        simulation_dose_mg(targets, [{"ID": "A", **row}])
+
+
+def test_dose_event_amount_used_without_subject_metadata():
+    rows = [{"ID": "A", "EVID": 1, "AMT": 2}, {"ID": "A", "EVID": 0, "AMT": 0}]
+    assert simulation_dose_mg({}, rows) == 2
+
+
+def test_unsupported_auc_interval_rejected_before_target_comparison():
+    with pytest.raises(ValueError, match=r"Unsupported targets.auc.type 'AUC0-last'"):
+        validate_simulation_rows([], {}, {"targets": {"auc": {"type": "AUC0-last", "value": 1}}},
+                                 spec={}, manifest={})
+
+
+@pytest.mark.parametrize(("regimen", "dose_rows"), [
+    ("repeated", []),
+    ("single", [{"EVID": 1, "TIME": 0}, {"EVID": 1, "TIME": 8}]),
+    ("single", [{"EVID": 1, "TIME": 0, "ADDL": 1, "II": 8}]),
+    ("single", [{"EVID": 1, "TIME": 0, "SS": 1}]),
+])
+def test_single_dose_validation_rejects_repeat_or_steady_state(regimen, dose_rows):
+    targets = {"scenario": {"regimen": regimen, "dose": {"value": 12, "unit": "mg"}}}
+    rows = [{"ID": "1", "DOSE_MG": 12, **row} for row in dose_rows]
+    with pytest.raises(ValueError, match="Single-dose NCA"):
+        validate_simulation_rows(rows, {}, targets, spec={}, manifest={})
+
+
+def test_missing_all_doses_warns_when_clearance_implies_an_auc_check():
+    rows = [{"ID": 1, "TIME": t, "CP": 16 * 2**(-t)} for t in range(7)]
+    pk = {"pk_parsed": {"clearance_basis": "systemic"}, "derived": {"CL_abs_L_per_h_at_70kg": 10}}
+    targets = {"targets": {"cmax": {"value": 16, "unit": "ng/mL"}}}
+    result = validate_simulation_rows(rows, pk, targets, spec={}, manifest={})
+    assert result.status == "WARN"
+    assert [c.status for c in result.comparisons] == ["OK"]
+    assert any("implied AUC skipped: no dose declared" in msg for msg in result.warnings)
+
+
+@pytest.mark.parametrize("dose_time", [-30, 60, None])
+def test_single_dose_nca_requires_a_recorded_dosing_event_at_zero(dose_time):
+    rows = [{"ID": "1", "EVID": 0, "TIME": 60*t, "TIME_UNIT": "min", "CP": 16 * 2**(-t)} for t in range(7)]
+    targets = {"targets": {"tmax": {"value": 0}}}
+    def check(profile):
+        return validate_simulation_rows(profile, {}, targets, spec={}, manifest={})
+
+    observations_only = check(rows)
+    at_zero = {"ID": "1", "EVID": 1, "TIME": 0, "TIME_UNIT": "min", "AMT": 1}
+    assert check([at_zero, *rows]) == observations_only
+    assert observations_only.status == "OK"
+    assert "fixture_nca_v3; interval=from_dose_time_zero" in observations_only.summary["nca_recalc_method"]
+    with pytest.raises(ValueError, match="dosing event for '1' at time 0 h"):
+        check([{**at_zero, "TIME": dose_time}, *rows])

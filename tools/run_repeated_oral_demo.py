@@ -33,7 +33,8 @@ if __package__ in {None, ""}:
 
 from tools import __version__
 from tools.run_directory import reserve_run_directory
-from tools.validate_harness_config import validate_trough_window
+from tools.run_workflow import _sha256_file
+from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_trough_window
 from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_repeated_nca import make_repeated_nca
 from tools.make_sdtm_like_domains import _arm_dose, _spec_drug_name, _spec_route, make_sdtm_like_domains
@@ -213,14 +214,17 @@ def _sampling_settings(config: dict[str, Any], *, analysis_time_h: float, interv
 
 def _mrgsolve_output_to_repeated_fixture(
     *,
+    source_csv: Path,
     sim_csv: Path,
     dosing_csv: Path,
     spec: dict[str, Any],
     study_id: str,
     study_start: datetime,
 ) -> tuple[int, int]:
-    """Normalize mrgsolve's event-aware CSV into the repeated fixture contract."""
-    with sim_csv.open("r", encoding="utf-8", newline="") as handle:
+    """Write the repeated fixture without modifying mrgsolve's checksummed output."""
+    if source_csv.resolve() == sim_csv.resolve():
+        raise ValueError("The normalized fixture path must differ from the original mrgsolve CSV.")
+    with source_csv.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = list(reader.fieldnames or [])
         rows = list(reader)
@@ -302,6 +306,7 @@ def _generate_simulation_mrgsolve(
     *,
     spec_path: Path,
     spec: dict[str, Any],
+    mrgsolve_csv: Path,
     out_csv: Path,
     dosing_csv: Path,
     study_id: str,
@@ -314,17 +319,16 @@ def _generate_simulation_mrgsolve(
     variability: dict[str, Any] | None,
 ) -> tuple[int, int]:
     """Run the independent R/mrgsolve engine for repeated dosing."""
-    seed = int((variability or {}).get("seed", 20260217) or 20260217)
+    seed = (variability or {}).get("seed", DEFAULT_SIMULATION_SEED)
     rscript = shutil.which("Rscript")
     if rscript is None:
         raise ValueError("simulation.engine=mrgsolve requires Rscript on PATH.")
     runner = Path(__file__).resolve().with_name("mrgsolve_runner.R")
-    out_csv.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         rscript,
         str(runner),
-        "--spec", str(spec_path),
-        "--out", str(out_csv),
+        "--spec", str(spec_path.resolve()),
+        "--out", str(mrgsolve_csv.resolve()),
         "--n-subjects", str(n_subjects),
         "--t-end-h", _format_number(t_end_h),
         "--dt-h", _format_number(dt_h),
@@ -337,6 +341,7 @@ def _generate_simulation_mrgsolve(
         tail = "\n".join(completed.stdout.splitlines()[-20:])
         raise ValueError(f"mrgsolve repeated simulation failed (exit {completed.returncode}):\n{tail}")
     return _mrgsolve_output_to_repeated_fixture(
+        source_csv=mrgsolve_csv,
         sim_csv=out_csv,
         dosing_csv=dosing_csv,
         spec=spec,
@@ -375,7 +380,7 @@ def _generate_simulation(
     conc_unit = str(((spec.get("model") or {}).get("units") or {}).get("conc") or "ng/mL")
     iiv_cv = float(var.get("iiv_cv", 0.0) or 0.0)
     residual_cv = float(var.get("residual_cv", 0.0) or 0.0)
-    seed = int(var.get("seed", 20260217) or 20260217)
+    seed = var.get("seed", DEFAULT_SIMULATION_SEED)
     rng = random.Random(seed)
     times = _time_grid(t_end_h, dt_h)
     dose_times = [round(index * interval_h, 10) for index in range(dose_count)]
@@ -809,6 +814,11 @@ def run_repeated_oral_demo(
         raise ValueError("All sampling times must be on the dense simulation grid.")
     study_id = _study_id(config, spec)
     study_start = _study_start(config)
+    variability = dict(simulation.get("variability") or {})
+    seed = parse_seed(
+        variability.get("seed", DEFAULT_SIMULATION_SEED), "simulation.variability.seed", for_r=engine == "mrgsolve",
+    )
+    variability["seed"] = seed
     output = Path(out_dir)
     reserve_run_directory(output)
     drug_out = output / slug
@@ -817,11 +827,13 @@ def run_repeated_oral_demo(
     sim_csv = raw_dir / "sim_full.csv"
     dosing_csv = raw_dir / "dosing_events.csv"
     clinical_csv = workflow_dir / "raw" / "clinical_samples.csv"
-    variability = simulation.get("variability") or {}
+    simulation_checksums = {}
     if engine == "mrgsolve":
+        mrgsolve_csv = raw_dir / "mrgsolve" / "sim_full.csv"
         sim_rows, dosing_rows = _generate_simulation_mrgsolve(
             spec_path=spec_path,
             spec=spec,
+            mrgsolve_csv=mrgsolve_csv,
             out_csv=sim_csv,
             dosing_csv=dosing_csv,
             study_id=study_id,
@@ -833,6 +845,23 @@ def run_repeated_oral_demo(
             dt_h=dt_h,
             variability=variability,
         )
+        mrgsolve_manifest = Path(f"{mrgsolve_csv}.manifest.yml")
+        sim_manifest = Path(f"{sim_csv}.manifest.yml")
+        simulation_checksums = {"mrgsolve_raw": _sha256_file(mrgsolve_csv), "sim_full": _sha256_file(sim_csv)}
+        # Keep the conventional sidecar for tools that read solver settings beside sim_full.csv.
+        # Its checksum describes the normalized file. The R-emitted sidecar stays with the original.
+        _write_yaml(sim_manifest, {
+            **_load_yaml(mrgsolve_manifest),
+            "purpose": "normalized_repeated_oral_workflow_fixture",
+            "output": str(sim_csv.resolve()),
+            "output_checksum": {"algorithm": "sha256", "digest": simulation_checksums["sim_full"]},
+            "derived_from": {
+                "output": str(mrgsolve_csv.resolve()),
+                "manifest": str(mrgsolve_manifest.resolve()),
+                "sha256": simulation_checksums["mrgsolve_raw"],
+                "transformation": "Apply the configured study and subject identifiers and add lowercase event-column aliases.",
+            },
+        })
     else:
         sim_rows, dosing_rows = _generate_simulation(
             spec=spec,
@@ -864,7 +893,7 @@ def run_repeated_oral_demo(
         times_h=sample_times,
         method="exact",
         predose_mdv1=False,
-        seed=int(variability.get("seed", 20260217) or 20260217),
+        seed=seed,
     )
     _enrich_samples(
         clinical_csv=clinical_csv,
@@ -883,7 +912,7 @@ def run_repeated_oral_demo(
         out_dir=sdtm_dir,
         ex_csv=dosing_csv,
         study_start=study_start.isoformat(timespec="seconds"),
-        seed=int(variability.get("seed", 20260217) or 20260217),
+        seed=seed,
         pc_conc_col="DV",
         pc_conc_unit=conc_unit,
         strict_subject_match=True,
@@ -973,9 +1002,7 @@ def run_repeated_oral_demo(
         **workflow_artifacts,
     }
     if engine == "mrgsolve":
-        mrgsolve_manifest = Path(f"{sim_csv}.manifest.yml")
-        if mrgsolve_manifest.exists():
-            outputs["mrgsolve_manifest"] = mrgsolve_manifest
+        outputs.update(mrgsolve_raw=mrgsolve_csv, mrgsolve_manifest=mrgsolve_manifest, sim_full_manifest=sim_manifest)
     _write_yaml(
         demo_manifest,
         {
@@ -1002,6 +1029,7 @@ def run_repeated_oral_demo(
                 "model_qc_rel_threshold": MODEL_QC_REL_THRESHOLD,
             },
             "outputs": {key: str(value) for key, value in outputs.items()},
+            **({"output_checksums": simulation_checksums} if simulation_checksums else {}),
             "counts": counts,
             "warnings": warnings,
             "validation": {

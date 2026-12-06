@@ -11,9 +11,13 @@ drug library's derived semantics are called out explicitly.
 
 - Reject ambiguous simulation observations, duplicate sampling times and non-finite validation or sampling settings. Preserve subject IDs, sample times and result qualifiers through the PC and analysis inputs.
 - Check concentration units and visit matching when filling existing PC records. Check that repeated-dose trough requests refer to dose times or the final interval boundary.
+- Convert external EX doses to mg in the analysis inputs and resolve dose times and infusion rates from documented exposure fields. Preserve small quantifiable concentrations and reconcile units and censoring limits before analysis.
+- Check single-dose AUC comparisons against the recorded dose and supported AUC interval. Record the comparison thresholds and retain the time-zero observation for profiles with predose samples.
+- Honor an explicit integer seed of zero in both simulation engines. Keep the repeated-dose mrgsolve CSV and its checksum beside the separate analysis fixture and its manifest.
 - Keep existing catalog entries and provenance when gathering source candidates again. New specs require explicit concentration parameter units and evidence for the CL/V definitions.
+- Retain the source text for harvested values and require coherent study, route and unit evidence when selecting clearance, volume or absolute bioavailability for a new spec.
 - Record clarithromycin's clearance definition as unconfirmed and retain the previous model inputs as fixture assumptions. Correct the source description for sildenafil.
-- Refresh all viewer metadata when its source inputs change. The sample viewer supports English and Japanese through the same data.
+- Refresh viewer metadata when its source inputs change, recalculate the sparse validation summary from the published samples, and cross-check the subject and row counts. The sample viewer supports English and Japanese through the same data.
 
 ## [0.12.2] - 2026-12-03
 

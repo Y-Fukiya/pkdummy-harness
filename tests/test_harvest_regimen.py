@@ -29,7 +29,8 @@ def test_legacy_jobs_resolve_the_same_regimen_as_the_library():
             with pytest.raises(ValueError, match="specify dose_mg"):
                 harvest.resolve_job_regimen(ROOT, name, job, None)
             continue
-        spec = yaml.safe_load(next((ROOT / "drugs" / slug).glob("spec_pk1_*.yml")).read_text())
+        spec_path = next((ROOT / "drugs" / slug).glob("spec_pk1_*.yml"))
+        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
         route, dose, reference = harvest.resolve_job_regimen(ROOT, name, job, None)
         assert reference == spec["regimen"]["dose_reference"]
         assert normalize_route(route) == normalize_route(reference["route"])
@@ -72,7 +73,7 @@ def test_unresolved_regimen_is_reported_and_next_job_is_generated(tmp_path, monk
     excluded = list(csv.DictReader((tmp_path / "EXCLUDED.csv").read_text().splitlines()))
     assert [(row["drug"], row["reason"]) for row in excluded] == [("dAb2", "UNRESOLVED_REGIMEN")]
     assert [entry.name for entry in (tmp_path / "drugs").iterdir()] == [slug]
-    actual = yaml.safe_load((folder / "spec_pk1_iv.yml").read_text())["regimen"]
+    actual = yaml.safe_load((folder / "spec_pk1_iv.yml").read_text(encoding="utf-8"))["regimen"]
     assert actual["arms"]["A"]["dose_mg"] == 21
     assert actual["arms"]["A"]["infusion_h"] == 0.25
 
@@ -140,7 +141,7 @@ def test_registered_sildenafil_reharvest_preserves_hold_and_both_ledgers(tmp_pat
     original = {p: p.read_bytes() for p in paths}
     assert yaml.safe_load(original[folder / "pk.yml"])["simulation_validity"]["status"] == "clinical_hold"
     body = ("Systemic clearance was 41 L/h. Systemic volume of distribution was 105 L. "
-            "Absolute bioavailability was 41%.")
+            "Absolute oral bioavailability was 41%.")
     rc, result = run_spl_job(tmp_path, monkeypatch, body, drug="Sildenafil", dose_mg=50)
     assert rc == 0 and result["status"] == "review_only"
     assert result["pk"]["clearance"] == {"value": 41, "unit": "L/h"}
@@ -216,3 +217,104 @@ def test_whole_body_volume_with_iv_context_still_generates(tmp_path, monkeypatch
     assert code == 0 and result["pk"]["volume_basis"] == "systemic"
     spec = yaml.safe_load((tmp_path / "drugs/candidate/spec_pk1_oral.yml").read_text())
     assert spec["model"]["theta"]["V"] == 19 and spec["model"]["theta"]["F1"] == 0.4
+
+
+@pytest.mark.parametrize("unit_cl,unit_v", [
+    ("L/h/kg", "L/kg"), ("L/h per kg", "L per kilogram"), ("L per hour per kg", "L per kg"),
+])
+@pytest.mark.parametrize("table", [False, True])
+def test_weight_denominators_survive_harvest(tmp_path, monkeypatch, unit_cl, unit_v, table):
+    if table:
+        body = ("<table><tr><th>Parameter</th><th>Mean</th><th>N</th><th>Unit</th></tr>"
+                f"<tr><td>Systemic clearance</td><td>2</td><td>24</td><td>{unit_cl}</td></tr>"
+                f"<tr><td>Systemic volume of distribution</td><td>0.7</td><td>18</td><td>{unit_v}</td></tr></table>")
+    else:
+        body = f"Systemic clearance was 2 {unit_cl}. Systemic volume of distribution was 0.7 {unit_v}."
+    code, _ = run_spl_job(tmp_path, monkeypatch, body + " Absolute oral bioavailability was 40%.")
+    folder = tmp_path / "drugs/candidate"
+    assert code == 0
+    theta = yaml.safe_load((folder / "spec_pk1_oral.yml").read_text(encoding="utf-8"))["model"]["theta"]
+    assert (theta["CL"], theta["V"], theta["F1"]) == (140, 49, 0.4)
+    target = yaml.safe_load((folder / "targets.yml").read_text(encoding="utf-8"))["targets"]["auc"]
+    assert target["value"] == pytest.approx(10 * 1000 * 0.4 / 140)
+
+
+@pytest.mark.parametrize("unit", ["L/h per gram", "L/h per mL", "L/h/kg/day", "L/h kg⁻¹"])
+def test_unrecognized_denominator_is_not_an_absolute_clearance(tmp_path, monkeypatch, unit):
+    body = f"CL/F was 2 {unit}. V/F was 49 L."
+    code, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and result["pk"]["clearance"] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("header,estimate", [("Mean", "Not estimable"), ("Median", "NA"), ("SD", "1.4")])
+def test_spl_sample_count_and_dispersion_are_not_estimates(tmp_path, monkeypatch, header, estimate):
+    body = (f"<table><tr><th>Parameter</th><th>{header}</th><th>N</th><th>Unit</th></tr>"
+            f"<tr><td>CL/F</td><td>{estimate}</td><td>24</td><td>L/h</td></tr></table>"
+            " V/F was 50 L.")
+    code, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and result["pk"]["clearance"] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("statement", [
+    "After subcutaneous injection, absolute bioavailability was 80%. Absolute oral bioavailability is unknown.",
+    "Absolute oral bioavailability was 40% lower than the reference formulation.",
+    "Absolute oral bioavailability was 70% in infants.",
+    "In this study the subjects were rats. Absolute oral bioavailability was 60%.",
+    "Absolute oral bioavailability of the metabolite was 60%.",
+    "Absolute sublingual bioavailability was 40%.",
+    "Absolute bioavailability was 40%.",
+    "Absolute oral bioavailability was 60%. Absolute oral bioavailability was 30%.",
+    "Absolute oral bioavailability was 40% to 60%.",
+    "Absolute oral bioavailability was 40% with food and 80% when fasting.",
+    "Absolute oral bioavailability was 0.4 with food and 0.8 when fasting.",
+    "<table><caption>Children</caption><tr><th>Parameter</th><th>Mean</th><th>Unit</th></tr>"
+    "<tr><td>Absolute oral bioavailability</td><td>60</td><td>%</td></tr></table>",
+])
+def test_systemic_oral_exposure_needs_applicable_absolute_f(tmp_path, monkeypatch, statement):
+    body = ("In healthy adults, systemic clearance was 5 L/h. In healthy adults, systemic volume of distribution was 20 L. "
+            + statement)
+    code, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and result["pk"]["bioavailability_frac"] is None
+    assert "UNCONFIRMED_BIOAVAILABILITY" in result["reason_codes"]
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("affected,statement", [
+    ("clearance", "Systemic clearance of metabolite was 12 L/h. Systemic volume of distribution was 20 L."),
+    ("volume", "Systemic clearance was 5 L/h. Metabolite systemic volume of distribution was 20 L."),
+    ("clearance", "<table><tr><th>Parameter</th><th>Mean</th><th>Unit</th></tr>"
+     "<tr><td>Systemic clearance of M1</td><td>12</td><td>L/h</td></tr></table> Systemic volume of distribution was 20 L."),
+])
+def test_metabolite_cannot_supply_parent_drug_cl_or_v(tmp_path, monkeypatch, affected, statement):
+    code, result = run_spl_job(tmp_path, monkeypatch, statement + " Absolute oral bioavailability was 40%.")
+    assert code == 2 and result["pk"][affected] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+def test_long_source_keeps_the_selected_definition_and_raw_number(tmp_path, monkeypatch):
+    definition = "systemic clearance was 5.20 L/h"
+    body = "additional study variables were recorded " * 650 + f"and {definition}. "
+    body += "Systemic volume of distribution was 20 L. After oral administration, absolute bioavailability was 40%."
+    code, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 0
+    pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+    assert definition in pk["pk_raw"]["text"]
+    evidence = next(item for item in result["evidence"] if item["param"] == "clearance")
+    assert evidence["source_id"] == "dailymed" and definition in evidence["context"]
+    assert evidence["value_raw"] == "5.20 L/h"
+
+
+@pytest.mark.parametrize("label,header,value,unit", [
+    ("Systemic clearance (mL/min)", "Mean", "100", "L/h"),
+    ("Systemic clearance", "Mean (mL/min)", "100", "L/h"),
+    ("Systemic clearance", "Mean", "100 mL/min", "L/h"),
+])
+def test_inconsistent_units_on_one_estimate_require_review(tmp_path, monkeypatch, label, header, value, unit):
+    table = (f"<table><tr><th>Parameter</th><th>{header}</th><th>Unit</th></tr>"
+             f"<tr><td>{label}</td><td>{value}</td><td>{unit}</td></tr></table>")
+    code, job = run_spl_job(tmp_path, monkeypatch,
+                            table + " Systemic volume of distribution was 20 L. Absolute oral bioavailability was 40%.")
+    assert code == 2 and job["pk"]["clearance"] is None
+    assert not (tmp_path / "drugs/candidate").exists()

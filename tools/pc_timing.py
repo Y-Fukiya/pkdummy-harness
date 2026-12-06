@@ -54,19 +54,58 @@ def timestamp(value: object) -> datetime | None:
     return None
 
 
-def exposure_origin(doses: list[dict]) -> datetime | None:
-    """Infer study hour zero from an exposure timestamp and its study hour."""
+def timestamp_resolution_s(value: str) -> float:
+    """The least significant clock field in a valid ISO timestamp, in seconds."""
+    clock = re.split(r"[+Z-]", value.split("T", 1)[1])[0].replace(":", "").replace(",", ".")
+    digits, _, fraction = clock.partition(".")
+    return 60 ** max(0, 3 - len(digits) // 2) * 10.0 ** -len(fraction)
+
+
+def exposure_hour(row: dict) -> float | None:
+    hours = []
+    for field in ("EXTIME_H", "TIME_H", "EXELTM"):
+        value = row.get(field)
+        hour = finite_hours(value)
+        if hour is None and field == "EXELTM":
+            hour = duration_hours(value)
+        if hour is not None:
+            hours.append(hour)
+    if hours and any(abs(hour - hours[0]) > 1e-8 for hour in hours[1:]):
+        raise ValueError(f"Conflicting exposure time fields for {row.get('USUBJID')}: {hours}")
+    return hours[0] if hours else None
+
+
+def exposure_origin(doses: list[dict], collections: list[dict], configured: datetime | None = None,
+                    subject_start: datetime | None = None) -> datetime | None:
+    """Resolve a single study clock from the configured origin and paired EX/PC clocks."""
+    candidates = [(configured, 0)] if configured is not None else []
     instants = []
-    for dose in doses:
-        instant = timestamp(dose.get("EXSTDTC"))
+    has_pc_hour = False
+    for row, field in [*((r, "EXSTDTC") for r in doses), *((r, "PCDTC") for r in collections)]:
+        is_dose = field == "EXSTDTC"
+        hour = exposure_hour(row) if is_dose else next(
+            (h for key in ("TIME_H", "TIME", "time") if (h := finite_hours(row.get(key))) is not None), None)
+        has_pc_hour |= not is_dose and hour is not None
+        instant = timestamp(row.get(field))
         if instant is None:
             continue
-        hours = finite_hours(dose.get("EXTIME_H"))
-        if hours is not None:
-            origin = _shift(instant, -hours)
-            if origin is not None:
-                return origin
-        instants.append(instant)
+        if is_dose:
+            instants.append(instant)
+        if hour is not None:
+            origin = _shift(instant, -hour)
+            if origin is None:
+                raise ValueError(f"{field} and study hour imply an unrepresentable study start")
+            candidates.append((origin, timestamp_resolution_s(row[field])))
+    if candidates:
+        best, precision = min(candidates, key=lambda candidate: candidate[1])
+        for origin, tick in candidates:
+            if (origin.tzinfo is None) != (best.tzinfo is None) or abs((origin - best).total_seconds()) > tick + precision + 1e-6:
+                raise ValueError("Conflicting EX/PC timestamps and study hours imply different study starts")
+        return best
+    if subject_start is not None:
+        return subject_start
+    if instants and has_pc_hour:
+        raise ValueError("Cannot place EX timestamps and PC study hours on one clock without a study start or timestamp/hour pair")
     if len(instants) == len(doses) and instants and len({t.tzinfo is None for t in instants}) == 1:
         return min(instants)
     return None
@@ -96,7 +135,7 @@ def collection_time(
             dose = candidates[0]
             reference = timestamp(dose.get("EXSTDTC"))
             ex_hour = dose.get("EXTIME_H")
-            reference_hour = finite_hours(ex_hour)
+            reference_hour = exposure_hour(dose)
             if reference_hour is None and ex_hour in (None, "") and len(doses) == 1 and reference is None:
                 reference_hour = 0
     if instant is None and reference is not None and duration is not None:

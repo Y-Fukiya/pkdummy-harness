@@ -158,15 +158,15 @@ def test_held_model_assumption_does_not_authorize_a_source_conversion(tmp_path: 
     folder.mkdir(parents=True)
     for path in source.glob("*.yml"):
         (folder / path.name).write_bytes(path.read_bytes())
-    (tmp_path / "INDEX.csv").write_text(build_index_text(tmp_path))
+    (tmp_path / "INDEX.csv").write_text(build_index_text(tmp_path), encoding="utf-8")
     assert check_contract(tmp_path, check_atlas=False) == []
     pk_path = folder / "pk.yml"
-    pk = yaml.safe_load(pk_path.read_text())
+    pk = yaml.safe_load(pk_path.read_text(encoding="utf-8"))
     pk["derived"]["CL_systemic_L_per_h_at_70kg"] = 30.5025
-    pk_path.write_text(yaml.safe_dump(pk))
+    pk_path.write_text(yaml.safe_dump(pk), encoding="utf-8")
     assert any("CL_systemic" in issue for issue in check_contract(tmp_path, check_atlas=False))
     pk["simulation_validity"] = {"status": "not_assessed", "reasons": []}
-    pk_path.write_text(yaml.safe_dump(pk))
+    pk_path.write_text(yaml.safe_dump(pk), encoding="utf-8")
     assert any("fixture_clearance_basis" in issue for issue in check_contract(tmp_path, check_atlas=False))
 
 

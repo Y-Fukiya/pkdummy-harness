@@ -27,7 +27,7 @@ if __package__ in {None, ""}:
 from tools import __version__
 from tools.run_demo_set import run_demo_set
 from tools.run_repeated_oral_demo import run_repeated_oral_demo
-from tools.validate_harness_config import validate_harness_config
+from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_harness_config
 from tools.run_workflow import run_workflow
 from tools.export_fixture_context import load_manifest_fixture_context
 
@@ -245,7 +245,7 @@ def _run_post_simulation_mode(config: dict[str, Any], *, config_path: Path) -> H
         method=str((config.get("sampling") or {}).get("method", "linear")),  # type: ignore[arg-type]
         jitter_min=float((config.get("sampling") or {}).get("jitter_min", 0.0)),
         predose_mdv1=bool((config.get("sampling") or {}).get("predose_mdv1", False)),
-        seed=int(config.get("seed", 20260217)),
+        seed=parse_seed(config.get("seed", DEFAULT_SIMULATION_SEED)),
         strict_subject_match=bool(config.get("strict_subject_match", False)),
         overwrite_existing_pc_conc=bool(config.get("overwrite_existing_pc_conc", False)),
         warn_rel=float(validation.get("warn_rel", 0.25)),

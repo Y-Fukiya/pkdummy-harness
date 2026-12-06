@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import math
 import shutil
@@ -26,6 +27,8 @@ if __package__ in {None, ""}:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT_SCHEMA_VERSION = 3
+MAX_PROFILE_TIMES = 201
 SAMPLE_TIMES = (0, 0.5, 1, 2, 4, 8, 12, 24, 48, 72)
 PROFILE_FIELDS = ("TIME_H", "N", "IPRED_MEDIAN", "IPRED_P05", "IPRED_P95")
 SAMPLE_FIELDS = ("ID", "TIME_H", "DOSE_PHASE", "IPRED", "DV", "CONC_UNIT", "DOSE_MG", "ROUTE", "WT", "AGE", "SEX", "V_I", "IPRED_0PLUS")
@@ -79,14 +82,36 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def write_csv(path: Path, rows: list[dict], fields: tuple[str, ...]) -> None:
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+def write_csv(path: Path, rows: list[dict], fields: tuple[str, ...]) -> str:
+    """Hash the exact UTF-8 projection of the verified raw rows as it is generated."""
+    with io.StringIO(newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+        content = stream.getvalue().encode("utf-8")
+    path.write_bytes(content)
+    return hashlib.sha256(content).hexdigest()
 
 
-def summarize_csv(path: Path, max_times: int = 201) -> tuple[list[dict], list[dict]]:
+def display_times(times: list[float], limit: int) -> list[float]:
+    if len(times) <= limit:
+        return times
+    return [times[round(i * (len(times) - 1) / (limit - 1))] for i in range(limit)]
+
+
+def profile_point(time: float, observations: list[float]) -> dict:
+    values = sorted(observations)
+
+    def quantile(p: float) -> float:
+        position = (len(values) - 1) * p
+        low = math.floor(position)
+        return values[low] + (position - low) * (values[math.ceil(position)] - values[low])
+
+    return {"TIME_H": time, "N": len(values), "IPRED_MEDIAN": statistics.median(values),
+            "IPRED_P05": quantile(0.05), "IPRED_P95": quantile(0.95)}
+
+
+def summarize_csv(path: Path, max_times: int = MAX_PROFILE_TIMES) -> tuple[list[dict], list[dict]]:
     """Summarize observations only; sampled values retain their original CSV text.
 
     Quantiles use linear interpolation (R quantile type 7). Display thinning
@@ -119,21 +144,7 @@ def summarize_csv(path: Path, max_times: int = 201) -> tuple[list[dict], list[di
     times = sorted(by_time)
     if not times:
         raise ValueError(f"No observations in {path}")
-    if len(times) > max_times:
-        times = [times[round(i * (len(times) - 1) / (max_times - 1))] for i in range(max_times)]
-    profiles = []
-    for time in times:
-        values = sorted(by_time[time])
-
-        def quantile(p: float) -> float:
-            position = (len(values) - 1) * p
-            low = math.floor(position)
-            high = math.ceil(position)
-            return values[low] + (position - low) * (values[high] - values[low])
-
-        profiles.append({"TIME_H": time, "N": len(values), "IPRED_MEDIAN": statistics.median(values),
-                         "IPRED_P05": quantile(0.05), "IPRED_P95": quantile(0.95)})
-    return profiles, samples
+    return [profile_point(t, by_time[t]) for t in display_times(times, max_times)], samples
 
 
 def run_seed_matches(manifest: dict, expected: int) -> bool:
@@ -180,7 +191,10 @@ def cached_run(receipt: Path, raw: Path, manifest_path: Path, request: dict) -> 
 
 
 def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, seed: int) -> None:
+    from tools.validate_harness_config import parse_seed
     from tools.validate_simulation import HARNESS_VERSION, NCA_RECALC_METHOD, validate_simulation
+
+    seed = parse_seed(seed, for_r=True)
 
     method = method_hashes(root)
     ledger = root / "docs/parameters/DOSE_CITATIONS.csv"
@@ -246,8 +260,13 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             profiles, samples = summarize_csv(raw)
             folder = stage / slug
             folder.mkdir()
-            write_csv(folder / "profiles.csv", profiles, PROFILE_FIELDS)
-            write_csv(folder / "samples.csv", samples, SAMPLE_FIELDS)
+            if sha256(raw) != hashes["raw_sha256"]:
+                raise ValueError(f"Raw CSV changed while generating the display files: {slug}")
+            csv_provenance = {
+                "raw_sha256": hashes["raw_sha256"],
+                "profiles_sha256": write_csv(folder / "profiles.csv", profiles, PROFILE_FIELDS),
+                "samples_sha256": write_csv(folder / "samples.csv", samples, SAMPLE_FIELDS),
+            }
             # The ten published sampling times can cover much less than the full
             # spec grid. Check the available IPRED samples on that schedule too.
             sampled = validate_simulation(folder / "samples.csv", pk_path, targets_path, spec_yml=spec_path,
@@ -266,7 +285,7 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
                     context[key] = source.relative_to(root).as_posix()
             metadata = {"slug": slug, "name": pk["name"], "pk": pk, "spec": spec,
                         "inputs": inputs, "run": manifest, "validation": asdict(validation),
-                        **hashes, "display_grid_points": len(profiles),
+                        **hashes, "csv_provenance": csv_provenance, "display_grid_points": len(profiles),
                         "sampling_override": override, "sampled_ipred_summary": sampled.summary,
                         "historical_python_status": historical[slug]}
             write_json(folder / "metadata.json", metadata)
@@ -279,7 +298,7 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
         write_json(stage / "catalog.json", catalog)
         files = {p.relative_to(stage).as_posix(): sha256(p) for p in sorted(stage.rglob("*")) if p.is_file()}
         write_json(stage / "manifest.json", {
-            "schema_version": 2, "harness_version": HARNESS_VERSION, "nca_recalc_method": NCA_RECALC_METHOD,
+            "schema_version": SNAPSHOT_SCHEMA_VERSION, "harness_version": HARNESS_VERSION, "nca_recalc_method": NCA_RECALC_METHOD,
             "half_life_comparison_statistic": VIEWER_HALF_LIFE_STATISTIC,
             "method_file_sha256_lf": method, "historical_audit": AUDIT_FILE,
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -359,9 +378,9 @@ def same_result_value(expected: object, actual: object) -> bool:
     return expected == actual
 
 
-def check_full_grid_validation(metadata: dict, samples: list[dict]) -> None:
-    """Recreate the displayed comparisons from the saved full-grid subject metrics and source inputs."""
-    from tools.validate_simulation import SubjectMetrics, compare_subject_metrics, simulation_dose_mg
+def check_validation(metadata: dict, samples: list[dict]) -> None:
+    """Replay the sparse CSV and the saved full-grid subject metrics independently."""
+    from tools.validate_simulation import SubjectMetrics, compare_subject_metrics, simulation_dose_mg, validate_simulation_rows
 
     saved = metadata["validation"]
     metrics = {key: SubjectMetrics(**value) for key, value in saved["subject_metrics"].items()}
@@ -369,6 +388,10 @@ def check_full_grid_validation(metadata: dict, samples: list[dict]) -> None:
         raise ValueError(f"Full-grid validation subjects differ from samples: {metadata['slug']}")
     targets = yaml.safe_load(metadata["inputs"]["targets.yml"]["text"])
     run = metadata["run"]
+    sparse = validate_simulation_rows(samples, metadata["pk"], targets, spec=metadata["spec"], manifest=run,
+                                      half_life_comparison_statistic=VIEWER_HALF_LIFE_STATISTIC)
+    if not same_result_value(sparse.summary, metadata["sampled_ipred_summary"]):
+        raise ValueError(f"Recomputed sampled IPRED summary differs from samples.csv: {metadata['slug']}")
     recomputed = compare_subject_metrics(
         metrics, metadata["pk"], targets, spec=metadata["spec"], concentration_unit=run["units"]["concentration"],
         dose_mg=simulation_dose_mg(targets, samples), solver_atol_mg=run["settings"]["solver_atol_mg"],
@@ -380,6 +403,79 @@ def check_full_grid_validation(metadata: dict, samples: list[dict]) -> None:
             value = [asdict(comparison) for comparison in value]
         if not same_result_value(value, saved.get(field)):
             raise ValueError(f"Mismatch in recomputed full-grid validation {field}: {metadata['slug']}")
+
+
+def check_display_rows(data: Path, entry: dict, metadata: dict, manifest: dict, doses: set) -> None:
+    slug = entry["slug"]
+    run = metadata["run"]
+    with (data / slug / "samples.csv").open(newline="", encoding="utf-8") as handle:
+        samples = list(csv.DictReader(handle))
+    if {Decimal(row["DOSE_MG"]) for row in samples} != doses:
+        raise ValueError(f"Sample dose differs from the dose ledger: {slug}")
+    files = manifest["files"]
+    if metadata.get("csv_provenance") != {
+        "raw_sha256": metadata["raw_sha256"], "profiles_sha256": files[f"{slug}/profiles.csv"],
+        "samples_sha256": files[f"{slug}/samples.csv"],
+    }:
+        raise ValueError(f"Display CSV checksum differs from the recorded raw-data projection: {slug}")
+
+    ids = {row["ID"] for row in samples}
+    n = len(ids)
+    schedule = {(sid, t) for sid in ids for t in SAMPLE_TIMES}
+    if len(samples) != len(schedule) or {(row["ID"], float(row["TIME_H"])) for row in samples} != schedule:
+        raise ValueError(f"Published sample times differ from the declared schedule: {slug}")
+    if {row["CONC_UNIT"] for row in samples} != {run["units"]["concentration"]}:
+        raise ValueError(f"Concentration unit mismatch: {slug}")
+    if {row["ROUTE"] for row in samples} != {str(metadata["spec"]["regimen"]["route"]).upper()}:
+        raise ValueError(f"Sample route differs from the regimen: {slug}")
+    settings = run["settings"]
+    grid = settings["observation_times_h"]
+    if (not grid or grid[0] != 0 or any(type(t) not in (int, float) or not math.isfinite(t) for t in grid)
+            or any(t1 >= t2 for t1, t2 in zip(grid, grid[1:]))):
+        raise ValueError(f"Invalid R observation grid: {slug}")
+    if not same_result_value(1, settings["dose_count"]):
+        raise ValueError(f"Expected a single dose per subject: {slug}")
+    expected_counts = {"subjects": n, "observation_rows": n * len(grid), "dose_rows": n, "output_rows": n * (len(grid) + 1)}
+    if not same_result_value(expected_counts, run["counts"]) or any(
+        not same_result_value(n, value) for value in (manifest["subjects_per_drug"], settings["subjects"], entry["subjects"])
+    ) or n < 1:
+        raise ValueError(f"Subject or row counts differ between the R run, catalog and displayed data: {slug}")
+    if (metadata["slug"] != slug or entry["name"] != metadata["name"] or entry["name"] != metadata["pk"]["name"]
+            or entry["route"] != display_route(metadata["spec"], run["route"])
+            or entry["concentration_unit"] != run["units"]["concentration"]
+            or not same_result_value(float(grid[-1]), entry["t_end_h"])):
+        raise ValueError(f"Catalog entry differs from its run or drug metadata: {slug}")
+
+    by_time = defaultdict(list)
+    for row in samples:
+        t, value = float(row["TIME_H"]), float(row["IPRED"])
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"Invalid sample prediction: {slug}")
+        if t == 0:
+            if row["DOSE_PHASE"] != "PREDOSE" or value != 0:
+                raise ValueError(f"Invalid time-zero predose prediction: {slug}")
+            if entry["route"] == "iv_bolus":
+                value = float(row["IPRED_0PLUS"] or "nan")
+                if not math.isfinite(value) or value <= 0:
+                    raise ValueError(f"Missing IV bolus right limit: {slug}")
+        by_time[t].append(value)
+    with (data / slug / "profiles.csv").open(newline="", encoding="utf-8") as handle:
+        profiles = list(csv.DictReader(handle))
+    times = display_times(grid, MAX_PROFILE_TIMES)
+    if len(profiles) != len(times) or not same_result_value(len(times), metadata["display_grid_points"]):
+        raise ValueError(f"Display grid size differs from the R run: {slug}")
+    for row, expected_time in zip(profiles, times):
+        t = float(row["TIME_H"])
+        if int(row["N"]) != n or not same_result_value(float(expected_time), t):
+            raise ValueError(f"Display profile time or subject count differs from the R run: {slug}")
+        values = {field: float(row[field]) for field in ("IPRED_P05", "IPRED_MEDIAN", "IPRED_P95")}
+        if not 0 <= values["IPRED_P05"] <= values["IPRED_MEDIAN"] <= values["IPRED_P95"] < math.inf:
+            raise ValueError(f"Invalid profile quantiles: {slug}")
+        if t in by_time:
+            expected = profile_point(t, by_time[t])
+            if any(not same_result_value(expected[field], value) for field, value in values.items()):
+                raise ValueError(f"Profile quantiles differ from sampled IPRED at {t:g} h: {slug}")
+    check_validation(metadata, samples)
 
 
 def check_bundle(data: Path, source_root: Path | None = None) -> None:
@@ -401,8 +497,10 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
     historical = read_audit(audit_path)
     if set(historical) != set(slugs):
         raise ValueError("Historical audit and sample drug lists differ")
-    if not manifest.get("method_file_sha256_lf") or manifest.get("schema_version") != 2:
-        raise ValueError("Expected a versioned snapshot of the numerical method")
+    if not manifest.get("method_file_sha256_lf") or manifest.get("schema_version") != SNAPSHOT_SCHEMA_VERSION:
+        raise ValueError("Regenerate the sample snapshot with per-drug CSV provenance (schema 3)")
+    if manifest.get("sample_times_h") != list(SAMPLE_TIMES):
+        raise ValueError("Snapshot sampling times differ from the common sampling schedule")
     if manifest.get("half_life_comparison_statistic") != VIEWER_HALF_LIFE_STATISTIC:
         raise ValueError("Missing or incorrect viewer half-life comparison statistic")
     runner_text = (data / "mrgsolve_runner.R.txt").read_text(encoding="utf-8")
@@ -455,35 +553,7 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
             if hashlib.sha256(source["text"].encode()).hexdigest() != source["sha256"]:
                 raise ValueError(f"Source checksum mismatch: {slug}/{name}")
         check_run_context(metadata, slug)
-        with (data / slug / "samples.csv").open(newline="", encoding="utf-8") as handle:
-            samples = list(csv.DictReader(handle))
-        if source_root is not None:
-            check_full_grid_validation(metadata, samples)
-        if {Decimal(row["DOSE_MG"]) for row in samples} != doses[slug]:
-            raise ValueError(f"Sample dose differs from the dose ledger: {slug}")
-        for row in samples:
-            value = float(row["IPRED"])
-            if not math.isfinite(value) or value < 0:
-                raise ValueError(f"Invalid sample prediction: {slug}")
-            if float(row["TIME_H"]) == 0 and (row["DOSE_PHASE"] != "PREDOSE" or value != 0):
-                raise ValueError(f"Invalid time-zero predose prediction: {slug}")
-            if float(row["TIME_H"]) == 0 and entry["route"] == "iv_bolus":
-                right_limit = float(row["IPRED_0PLUS"] or "nan")
-                if not math.isfinite(right_limit) or right_limit <= 0:
-                    raise ValueError(f"Missing IV bolus right limit: {slug}")
-        with (data / slug / "profiles.csv").open(newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
-                p05, median, p95 = (float(row[k]) for k in ("IPRED_P05", "IPRED_MEDIAN", "IPRED_P95"))
-                if not 0 <= p05 <= median <= p95 or not math.isfinite(p95):
-                    raise ValueError(f"Invalid profile quantiles: {slug}")
-        ids = {row["ID"] for row in samples}
-        schedule = {(sid, time) for sid in ids for time in manifest["sample_times_h"]}
-        if len(samples) != len(schedule) or {(row["ID"], float(row["TIME_H"])) for row in samples} != schedule:
-            raise ValueError(f"Published sample times differ from the declared schedule: {slug}")
-        if len(ids) != manifest["subjects_per_drug"]:
-            raise ValueError(f"Subject count mismatch: {slug}")
-        if {row["CONC_UNIT"] for row in samples} != {metadata["run"]["units"]["concentration"]}:
-            raise ValueError(f"Concentration unit mismatch: {slug}")
+        check_display_rows(data, entry, metadata, manifest, doses[slug])
 
 
 def main() -> None:

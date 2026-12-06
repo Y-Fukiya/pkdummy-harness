@@ -100,7 +100,7 @@ def test_nondivisible_horizon_is_extended_without_modifying_spec():
     assert sampling_override({"sampling": {"t_end_h": 72.0, "dt_h": 0.1}}) == []
 
 
-def test_run_cache_observes_each_context_source_on_rebuild(tmp_path):
+def _prepare_alprazolam_source(tmp_path):
     if shutil.which("Rscript") is None or subprocess.run(
         ["Rscript", "-e", "quit(status=!(requireNamespace('yaml', quietly=TRUE) && requireNamespace('mrgsolve', quietly=TRUE)))"],
         capture_output=True,
@@ -119,6 +119,12 @@ def test_run_cache_observes_each_context_source_on_rebuild(tmp_path):
             writer = csv.DictWriter(dst, fieldnames=reader.fieldnames)
             writer.writeheader()
             writer.writerows(row for row in reader if row[key] == slug)
+
+
+def test_run_cache_observes_each_context_source_on_rebuild(tmp_path):
+    _prepare_alprazolam_source(tmp_path)
+    slug = "alprazolam"
+    drug = tmp_path / "drugs" / slug
     cli = [sys.executable, "tools/build_shinylive_samples.py", "--root", ".", "--out", "data"]
 
     def rebuild(seed=20261028, run_dir="runs"):
@@ -174,6 +180,14 @@ def test_run_cache_observes_each_context_source_on_rebuild(tmp_path):
     assert upgraded["raw_sha256"] == clean["raw_sha256"]
     assert upgraded["run"]["output_checksum"] == clean["run"]["output_checksum"]
     subprocess.run([*cli, "--check"], cwd=tmp_path, check=True)
+
+    from tools.export_sample_validation import build_table
+
+    sample_dir = tmp_path / "shiny/samples"
+    sample_dir.mkdir(parents=True)
+    (tmp_path / "data").rename(sample_dir / "data")
+    with pytest.raises(ValueError, match="mrgsolve_50 comparison table requires a 50-subject run"):
+        build_table(tmp_path)
 
 
 @pytest.mark.parametrize("algorithm", ["sha256", "md5"])
@@ -261,9 +275,24 @@ def test_snapshot_rejects_corrupted_csv(tmp_path):
         check_bundle(copy)
 
 
+@pytest.fixture(scope="module", params=[50, 2], ids=["published-50", "generated-2"])
+def viewer_app(request, tmp_path_factory):
+    if request.param == 50:
+        return ROOT / "shiny/samples"
+    root = tmp_path_factory.mktemp("two_subject_viewer")
+    _prepare_alprazolam_source(root)
+    app = root / "shiny/samples"
+    shutil.copytree(ROOT / "shiny/samples", app, ignore=shutil.ignore_patterns("data"))
+    subprocess.run(
+        [sys.executable, "tools/build_shinylive_samples.py", "--root", ".", "--out", "shiny/samples/data",
+         "--run-dir", "runs", "--subjects", str(request.param)], cwd=root, check=True,
+    )
+    return app
+
+
 @pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript is required")
 @pytest.mark.parametrize("language", ["ja", "en"])
-def test_shiny_server_filters_and_renders_saved_results(language):
+def test_shiny_server_filters_and_renders_saved_results(language, viewer_app):
     probe = subprocess.run(["Rscript", "-e", "quit(status=ifelse(requireNamespace('shiny',quietly=TRUE) && requireNamespace('jsonlite',quietly=TRUE),0,1))"], capture_output=True)
     if probe.returncode:
         pytest.skip("shiny and jsonlite are required")
@@ -271,20 +300,31 @@ def test_shiny_server_filters_and_renders_saved_results(language):
       source("app.R", local=TRUE)
       language <- commandArgs(trailingOnly=TRUE)[[1]]
       en <- language == "en"
+      n <- bundle$subjects_per_drug
+      initial_drug <- if ("cda1" %in% catalog$slug) "cda1" else "alprazolam"
+      cohort <- if (en) paste(n, "subjects") else paste0(n, "例")
       nav_context <- list(language=language, docsBase="/project/", switchUrl="?lang=ja",
-                      drug="cda1", tab="validation")
+                      drug=initial_drug, tab="validation")
       html <- as.character(viewer_ui(nav_context, translator(language)))
       doc_base <- if (en) "/project/en/" else "/project/"
       for (path in c("", "guide/#r", "guide/#ai", "features/#blq", "dose-review/"))
         stopifnot(grepl(paste0('href="', doc_base, path, '"'), html, fixed=TRUE))
-      stopifnot(grepl('value="cda1" selected', html, fixed=TRUE))
+      stopifnot(grepl(paste0('value="', initial_drug, '" selected'), html, fixed=TRUE))
+      stopifnot(grepl(if (en) paste("across all", cohort) else paste0("全", cohort, "のIPRED中央値"),
+                      html, fixed=TRUE))
       stopifnot(grepl(if (en) "Download sampling CSV" else "採血CSVを保存", html, fixed=TRUE))
       if (en) stopifnot(!grepl("[ぁ-んァ-ン]", html))
       shiny::testServer(server, {
         session$setInputs(viewer_context=nav_context)
         for (slug in catalog$slug) {
           session$setInputs(drug=slug, scale="linear", subject="all", measure="DV", source_file="pk.yml")
-          stopifnot(nrow(selected()) == 500, length(unique(selected()$ID)) == 50)
+          stopifnot(nrow(selected()) == 10*n, length(unique(selected()$ID)) == n)
+          stopifnot(grepl(if (en) paste0(cohort, ", full simulation grid") else paste0(cohort, "・全計算グリッド"),
+                          output$metrics$html, fixed=TRUE),
+                    grepl(if (en) paste0("mrgsolve (", cohort, ")") else paste0("mrgsolve（", cohort, "）"),
+                          output$status_counts$html, fixed=TRUE),
+                    grepl(if (en) paste("from", cohort) else paste0(cohort, "のモデル予測"),
+                          output$validation_notes$html, fixed=TRUE))
           stopifnot(nrow(profiles()) > 1, nzchar(output$source_text),
                     grepl(if (en) "Comparison" else "比較対象", output$validation),
                     grepl(if (en) "Shared sampling times" else "共通の採血時点", output$coverage),
@@ -300,7 +340,8 @@ def test_shiny_server_filters_and_renders_saved_results(language):
           note <- as.character(output$fit_note$html)
           stopifnot(grepl(if (en) "median individual half-life" else "個人別半減期の中央値", note))
           if (slug == "alprazolam") {
-            stopifnot(grepl(if (en) "arithmetic mean" else "算術平均", note))
+            stopifnot(grepl(if (en) paste("mean for the same", cohort) else paste0("同じ", cohort, "の算術平均"),
+                            note, fixed=TRUE))
             csv <- read.csv(output$download_samples)
             stopifnot(identical(csv, samples()))
           }
@@ -310,7 +351,7 @@ def test_shiny_server_filters_and_renders_saved_results(language):
         }
       })
     '''
-    result = subprocess.run(["Rscript", "--vanilla", "-e", script, language], cwd=ROOT / "shiny/samples", capture_output=True, text=True)
+    result = subprocess.run(["Rscript", "--vanilla", "-e", script, language], cwd=viewer_app, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -379,3 +420,99 @@ def test_snapshot_historical_audit_is_distinct_from_new_coverage_check():
     cda1 = json.loads((DATA / "cda1/metadata.json").read_text(encoding="utf-8"))
     assert cda1["sampled_ipred_summary"]["n_auc_extrapolated_gt20"] == 50
     assert cda1["validation"]["summary"]["n_auc_extrapolated_gt20"] == 0
+
+
+def refresh_bundle_digests(data: Path, *paths: Path) -> None:
+    manifest_path = data / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for path in paths:
+        manifest["files"][path.relative_to(data).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_common_schedule_cannot_publish_the_full_grid_auc_summary(tmp_path):
+    from tools.export_sample_validation import build_table
+
+    data = tmp_path / "shiny/samples/data"
+    shutil.copytree(DATA, data)
+    shutil.copytree(ROOT / "drugs", tmp_path / "drugs")
+    shutil.copytree(ROOT / "docs/parameters", tmp_path / "docs/parameters")
+    (tmp_path / "tools").mkdir()
+    for name in METHOD_FILES:
+        shutil.copyfile(ROOT / name, tmp_path / name)
+    path = data / "itraconazole/metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    full = metadata["validation"]["summary"]
+    assert full["n_auc_extrapolated_gt20"] == 4
+    assert metadata["sampled_ipred_summary"]["n_auc_extrapolated_gt20"] == 28
+    metadata["sampled_ipred_summary"] = full
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    refresh_bundle_digests(data, path)
+    with pytest.raises(ValueError, match="sampled IPRED summary differs"):
+        check_bundle(data)
+    with pytest.raises(ValueError, match="sampled IPRED summary differs"):
+        build_table(tmp_path)
+
+
+@pytest.mark.parametrize("filenames", [("samples.csv",), ("profiles.csv",), ("samples.csv", "profiles.csv")])
+def test_same_dose_foreign_csvs_rejected_after_outer_digests_are_refreshed(tmp_path, filenames):
+    data = tmp_path / "data"
+    shutil.copytree(DATA, data)
+    wrong = data / "carbamazepine"
+    destination = data / "aciclovir"
+    for name in filenames:
+        shutil.copyfile(wrong / name, destination / name)
+    refresh_bundle_digests(data, *(destination / name for name in filenames))
+    with pytest.raises(ValueError, match="recorded raw-data projection: aciclovir"):
+        check_bundle(data)
+
+
+@pytest.mark.parametrize("field", ["counts", "settings", "catalog", "profile_n", "profile_quantiles"])
+def test_display_values_match_the_observed_subjects_and_times(tmp_path, field):
+    data = tmp_path / "data"
+    shutil.copytree(DATA, data)
+    folder = data / "albuterol"
+    path = folder / "metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    if field == "counts":
+        metadata["run"]["counts"] = {"subjects": 2, "observation_rows": 292, "dose_rows": 2, "output_rows": 294}
+    elif field == "settings":
+        metadata["run"]["settings"]["subjects"] = 2
+    elif field == "catalog":
+        catalog_path = data / "catalog.json"
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        next(row for row in catalog if row["slug"] == "albuterol")["subjects"] = 2
+        catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
+        refresh_bundle_digests(data, catalog_path)
+    else:
+        profile = folder / "profiles.csv"
+        with profile.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        row = next(row for row in rows if float(row["TIME_H"]) == 2)
+        if field == "profile_n":
+            row["N"] = "2"
+        else:
+            row["IPRED_MEDIAN"] = row["IPRED_P05"]
+        with profile.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        metadata["csv_provenance"]["profiles_sha256"] = hashlib.sha256(profile.read_bytes()).hexdigest()
+        refresh_bundle_digests(data, profile)
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    refresh_bundle_digests(data, path)
+    with pytest.raises(ValueError, match="counts differ|profile time or subject count|Profile quantiles differ"):
+        check_bundle(data)
+
+
+@pytest.mark.parametrize("seed", [-1, 2147483648])
+def test_viewer_builder_rejects_out_of_range_r_seed_before_writing(tmp_path, seed):
+    result = subprocess.run(
+        [sys.executable, "tools/build_shinylive_samples.py", "--root", ".", "--out", str(tmp_path / "data"),
+         "--run-dir", str(tmp_path / "runs"), "--seed", str(seed)],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "between 0 and 2147483647" in result.stderr
+    assert not (tmp_path / "runs").exists()
+    assert not (tmp_path / "data").exists()

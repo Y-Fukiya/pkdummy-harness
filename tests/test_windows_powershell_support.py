@@ -15,6 +15,7 @@ def test_powershell_harness_check_script_mirrors_core_make_target() -> None:
     assert "$Python" in text
     assert "$StepArgs" in text
     assert "tools/validate_library.py" in text
+    assert '@("tools/export_dose_citations.py", "--check")' in text
     assert "tools/codex_harness_check.py" in text
     assert "-m pytest" in text
     assert "tools/regen_check.py" in text

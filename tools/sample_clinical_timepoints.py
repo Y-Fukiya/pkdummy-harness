@@ -69,7 +69,7 @@ def _format_float(value: float) -> str:
 
 
 def _is_concentration_field(field: str) -> bool:
-    return field.upper() in {"CP", "IPRED", "DV", "CONC", "PCSTRESN", "PCORRES", "AVAL"}
+    return field.upper() in {"CP", "IPRED", "IPRED_0PLUS", "DV", "CONC", "PCSTRESN", "PCORRES", "AVAL"}
 
 
 def _time_col(fieldnames: Iterable[str]) -> str:
@@ -275,14 +275,18 @@ def _merge_row(
         if field.upper() in DISCRETE_FIELDS:
             row[field] = nearest.get(field, "")
             continue
+        is_concentration = _is_concentration_field(field)
+        if is_concentration and lower is upper:
+            row[field] = lower.get(field, "")
+            continue
         lower_value = _to_float(lower.get(field))
         upper_value = _to_float(upper.get(field))
         if lower_value is not None and upper_value is not None:
-            if method == "log-linear" and _is_concentration_field(field) and lower_value > 0 and upper_value > 0:
+            if method == "log-linear" and is_concentration and lower_value > 0 and upper_value > 0:
                 interpolated = math.exp(math.log(lower_value) + ratio * (math.log(upper_value) - math.log(lower_value)))
             else:
                 interpolated = lower_value + ratio * (upper_value - lower_value)
-            row[field] = _format_float(interpolated)
+            row[field] = f"{interpolated:.12g}" if is_concentration else _format_float(interpolated)
         else:
             row[field] = nearest.get(field, "")
 

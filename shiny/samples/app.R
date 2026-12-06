@@ -16,6 +16,11 @@ translator <- function(language) {
   }
 }
 
+subject_count <- function(n, tr, all = FALSE) {
+  key <- if (n == 1L) "one_subject" else if (all) "all_subjects" else "subject_count"
+  tr(key, n)
+}
+
 ui <- fluidPage(
   tags$head(tags$title("PK sample explorer | pkdummy-harness"),
     includeScript("viewer-navigation.js"),
@@ -71,7 +76,7 @@ viewer_ui <- function(context, tr) {
       sidebarPanel(width = 3,
         selectInput("drug", tr("drug"), choices = setNames(catalog$slug, paste(catalog$name, "·", catalog$route)), selected = initial_drug),
         radioButtons("scale", tr("axis"), choices = setNames(c("linear", "log"), tr(c("linear", "log"))), inline = TRUE),
-        selectInput("subject", tr("subject"), choices = setNames("all", tr("all_subjects", bundle$subjects_per_drug))),
+        selectInput("subject", tr("subject"), choices = setNames("all", subject_count(bundle$subjects_per_drug, tr, all = TRUE))),
         radioButtons("measure", tr("measure"), choices = setNames(c("DV", "IPRED"), tr(c("dv", "ipred")))),
         hr(),
         downloadButton("download_samples", tr("download_samples")), br(),
@@ -88,7 +93,7 @@ viewer_ui <- function(context, tr) {
         tabsetPanel(id = "viewer_tab", selected = initial_tab,
           tabPanel(tr("profiles"), value = "profiles",
             div(class = "card", h3(tr("distribution")),
-                p(class = "muted", tr("band_note")),
+                p(class = "muted", tr("band_note", tolower(subject_count(bundle$subjects_per_drug, tr, all = TRUE)))),
                 plotOutput("profile", height = "350px"),
                 p(class = "muted", tr("grid_note"))),
             div(class = "card", h3(tr("sample_concs")), plotOutput("observations", height = "300px"),
@@ -138,7 +143,7 @@ server <- function(input, output, session) {
   samples <- reactive({ req(metadata()); read_result(input$drug, "samples") })
   observeEvent(input$drug, {
     ids <- sort(unique(samples()$ID))
-    updateSelectInput(session, "subject", choices = c(setNames("all", tr("all_subjects", length(ids))), setNames(as.character(ids), paste("ID", ids))), selected = "all")
+    updateSelectInput(session, "subject", choices = c(setNames("all", subject_count(length(ids), tr, all = TRUE)), setNames(as.character(ids), paste("ID", ids))), selected = "all")
   })
   selected <- reactive({
     data <- samples()
@@ -152,7 +157,7 @@ server <- function(input, output, session) {
     div(class = "metrics", metric(m$name, route, tr("route")),
         metric(tr("subjects"), m$run$counts$subjects, tr("single_dose")),
         metric(tr("duration"), paste0(max(profiles()$TIME_H), " h"), tr("common_end")),
-        metric(tr("current"), m$validation$status, tr("full_grid_subjects")),
+        metric(tr("current"), m$validation$status, tr("full_grid_subjects", subject_count(m$run$counts$subjects, tr))),
         metric(tr("historical_date"), m$historical_python_status, tr("historical_method")))
   })
   output$profile <- renderPlot({
@@ -187,7 +192,7 @@ server <- function(input, output, session) {
       by_status <- table(factor(x, levels = c("OK", "WARN", "FAILED")))
       paste(names(by_status), as.integer(by_status), sep = " ", collapse = " / ")
     }
-    tagList(p(paste(tr("current_50"), counts(catalog$validation_status))),
+    tagList(p(paste(tr("current_cohort", subject_count(bundle$subjects_per_drug, tr)), counts(catalog$validation_status))),
             p(paste(tr("historical_counts"), counts(catalog$historical_python_status))))
   })
   output$catalog_table <- renderTable(table_labels(data.frame(
@@ -236,7 +241,7 @@ server <- function(input, output, session) {
   output$validation_notes <- renderUI({
     m <- metadata()
     tagList(
-      p(tr("validation_note", m$validation$status)),
+      p(tr("validation_note", m$validation$status, subject_count(m$run$counts$subjects, tr))),
       p(tr("audit_note", m$historical_python_status)),
       p(tr("clinical_note", m$run$fixture_context$simulation_validity$status))
     )
@@ -281,7 +286,7 @@ server <- function(input, output, session) {
     assay <- if (is.null(x$assay_lloq)) tr("no_lloq") else tr("lloq", fmt(x$assay_lloq), x$concentration_unit)
     summary_name <- display_value(x$half_life_target_declared_summary)
     declared <- if (summary_name == "arithmetic_mean") {
-      tr("arithmetic_mean", fmt(x$half_life_at_declared_target_summary_h))
+      tr("arithmetic_mean", subject_count(x$n_subjects, tr), fmt(x$half_life_at_declared_target_summary_h))
     } else if (summary_name %in% messages$key) tr(summary_name) else summary_name
     p(paste(tr("fit_method"), assay,
             tr("fit_result", x$n_lambda_z_estimable, x$n_subjects, fmt(x$half_life_comparison_observed_h),

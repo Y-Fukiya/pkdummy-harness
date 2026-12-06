@@ -60,7 +60,7 @@ parse_args <- function(args) {
         "  --dt-h <number>      Override sampling.dt_h.",
         "  --dose-count <int>   Number of doses (default: 1).",
         "  --interval-h <num>   Interval between doses (default: 12 h).",
-        "  --seed <int>         Random seed (default: 20260217).",
+        "  --seed <int>         Random seed from 0 to 2147483647 (default: 20260217).",
         "  --model-code <path>  Save generated mrgsolve model code.",
         "  --no-residual        Set residual error to zero while retaining the model block.",
         "",
@@ -591,7 +591,11 @@ main <- function() {
   validate_model_options(spec)
   conc_unit <- as.character(get_units(spec, "conc", "ng/mL"))
   if (is.na(conc_unit) || trimws(conc_unit) == "") stop("model.units.conc must be non-empty.", call. = FALSE)
-  seed <- as.integer(as_positive_integer(opts$seed, "--seed"))
+  seed_text <- trimws(as.character(opts$seed))
+  seed <- suppressWarnings(as.integer(seed_text))
+  if (!grepl("^[+]?[0-9]+$", seed_text) || is.na(seed)) {
+    stop("--seed must be an integer between 0 and 2147483647.", call. = FALSE)
+  }
   set.seed(seed)
   kind <- route_kind(spec)
   n_override <- if (is.null(opts$n_subjects)) NULL else as_positive_integer(opts$n_subjects, "--n-subjects")

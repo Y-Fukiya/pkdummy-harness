@@ -309,7 +309,7 @@
       }
     },
     "status": "OK",
-    "created_at": "2026-12-06T17:45:46+0900",
+    "created_at": "2026-12-06T18:15:32+0900",
     "engine": "mrgsolve",
     "package_version": "1.7.2",
     "output_checksum": {
@@ -551,9 +551,11 @@
       "concentration_unit": "ng/mL",
       "auc_unit": "ng*h/mL",
       "solver_atol_mg": 1e-12,
+      "warn_rel": 0.25,
+      "fail_rel": 0.5,
       "assay_lloq": null,
       "harness_version": "0.12.2",
-      "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
+      "nca_recalc_method": "fixture_nca_v3; interval=from_dose_time_zero; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
       "half_life_comparison_statistic": "median",
       "half_life_comparison_statistic_source": "runtime_override",
       "half_life_comparison_observed_h": 15.908926024717935,
@@ -1712,6 +1714,11 @@
     }
   },
   "raw_sha256": "28604274b47e8c0f4f9a400b0a73c9a3da78ccfa18624efc38dd04de4acf0d4d",
+  "csv_provenance": {
+    "raw_sha256": "28604274b47e8c0f4f9a400b0a73c9a3da78ccfa18624efc38dd04de4acf0d4d",
+    "profiles_sha256": "779d795ac4ed658f928eca038a581703f7d0fd471c029a8333b8b719f5c8f318",
+    "samples_sha256": "51e9c431ae53baa96786f81b2d37e5c6765d9cd61ff0ca3fcc9b79ee50a4b125"
+  },
   "display_grid_points": 145,
   "sampling_override": [],
   "sampled_ipred_summary": {
@@ -1739,9 +1746,11 @@
     "concentration_unit": "ng/mL",
     "auc_unit": "ng*h/mL",
     "solver_atol_mg": 1e-12,
+    "warn_rel": 0.25,
+    "fail_rel": 0.5,
     "assay_lloq": null,
     "harness_version": "0.12.2",
-    "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
+    "nca_recalc_method": "fixture_nca_v3; interval=from_dose_time_zero; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
     "half_life_comparison_statistic": "median",
     "half_life_comparison_statistic_source": "runtime_override",
     "half_life_comparison_observed_h": 15.908922807747672,

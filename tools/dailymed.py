@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
+from .pk_extract import CL_UNIT, V_UNIT, NUM, PM, RANGE
+
 import requests
 from lxml import etree
 
@@ -79,37 +81,24 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
     def _clean(s: str) -> str:
         return re.sub(r"\s+", " ", (s or "").strip())
 
-    # Very loose unit detector used for table header inference.
-    _UNIT_LIKE = re.compile(
-        r"(?i)^(%|percent|h|hr|hours|min|day|days|l|ml|ng/mL|mg/L|l/h|l/hr|ml/min|ml/min/kg|ml/min/70\s*kg|l/h/kg|l/kg|ml/kg|l/m2|l/h/m2|ml/min/1\.73\s*m2|l/h/1\.73\s*m2|1/h)$"
-    )
+    _UNIT_LIKE = re.compile(rf"(?:{CL_UNIT}|{V_UNIT}|%|percent|h|hr|hours|min|day|days|ng/mL|mg/L|1/h)", re.I)
 
     def _extract_unit_from_text(s: str) -> str:
         s = _clean(s)
-        for item in re.findall(r"\(([^)]+)\)", s):
-            u = _clean(item)
-            if _UNIT_LIKE.fullmatch(u.replace(" ", "")):
-                return u
-        # Try comma-separated tail
+        parenthetical = re.findall(r"\(([^)]+)\)", s)
         if "," in s:
-            tail = _clean(s.split(",")[-1])
-            if _UNIT_LIKE.match(tail.replace(" ", "")):
-                return tail
+            parenthetical.append(s.rsplit(",", 1)[-1])
+        for item in parenthetical:
+            unit = _clean(item)
+            if _UNIT_LIKE.fullmatch(unit) or re.match(r"^(?:[munµμ]?g|[munµμ]?L|kg|percent|%)\b", unit, re.I):
+                return unit
         return ""
 
-    def _looks_like_number(s: str) -> bool:
-        s = s.strip()
-        return bool(re.search(r"\d", s)) and bool(re.search(r"\d(?:\.\d+)?", s))
-
-    def _looks_like_unit(s: str) -> bool:
-        s = _clean(s)
-        if not s:
-            return False
-        s2 = s.replace(" ", "")
-        if _UNIT_LIKE.match(s2):
-            return True
-        # Common composites
-        return bool(re.match(r"(?i)^(ml|min|hr|h|day|l)(/|\b)", s2))
+    def unit_key(unit: str) -> str:
+        key = re.sub(r"\bper\b", "/", unit.lower())
+        key = re.sub(r"\b(?:hours?|hrs?)\b", "h", key)
+        key = re.sub(r"\bkilograms?\b", "kg", key)
+        return re.sub(r"\s+", "", key).replace("percent", "%").replace("²", "2").replace("^2", "2")
 
     def _table_to_lines(table_el) -> List[str]:
         """Render SPL tables to text, with extra synthesized 'PKROW' lines.
@@ -174,35 +163,29 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
                     param_col = j
                     break
 
-        # Identify likely value column
-        val_col: Optional[int] = None
-        if headers:
-            for j, h in enumerate(headers):
-                hl = (h or "").lower()
-                if j == unit_col:
-                    continue
-                if any(k in hl for k in ["value", "mean", "median", "estimate", "typical"]):
-                    val_col = j
-                    break
-
-        # Fallbacks for common 2-3 col tables
-        if val_col is None:
-            if unit_col is not None and unit_col > 0:
-                val_col = unit_col - 1
-            else:
-                val_col = 1 if len(rows[0][0]) > 1 else None
+        # Once a table declares columns, only an identified estimate column may supply a value.
+        # Multiple study columns or hierarchical headers require individual source review.
+        statistical_header = re.compile(r"\b(?:SD|SE|SEM|CV|CI|count|number|range|error|change|ratio)\b", re.I)
+        estimate_header = re.compile(r"\b(?:values?|mean|median|estimate|typical)\b", re.I)
+        estimates = [j for j, h in enumerate(headers) if j not in {unit_col, param_col}
+                     and estimate_header.search(h) and not statistical_header.search(h)]
+        audit = ["[[SPL_RAW_TABLE]]", *raw_lines[:200], "[[END_SPL_RAW_TABLE]]"]
+        multiple_header_rows = len(table_el.xpath("./*[local-name()='thead']/*[local-name()='tr']")) > 1
+        if multiple_header_rows or (headers and len(estimates) != 1):
+            return audit
+        if not headers and any(len(row) != 2 for row, _ in rows):
+            return audit
+        val_col = estimates[0] if headers else 1
+        caption = _clean(" ".join(table_el.xpath("./*[local-name()='caption']//text()")))
+        column = headers[val_col] if headers else ""
+        # Keep population and route qualifiers from the caption/column with the value.
+        table_context = " ".join(filter(None, (caption, column)))
 
         # Header units on value column
         header_unit_for_val = ""
         if headers and val_col is not None and val_col < len(headers):
             header = headers[val_col]
             header_unit_for_val = _extract_unit_from_text(header)
-            if not header_unit_for_val:
-                parenthetical = re.search(r"\(([^)]+)\)", header)
-                if parenthetical:
-                    # Preserve unrecognised units on the value column for the PK parser to reject.
-                    header_unit_for_val = parenthetical.group(1).strip()
-
         # 3) Synthesize canonical "PKROW" lines
         start_i = (header_idx + 1) if header_idx is not None else 0
         kv_lines: List[str] = []
@@ -213,31 +196,33 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             # Try (param, value, unit)
             p = row[param_col] if param_col < len(row) else ""
             v = row[val_col] if (val_col is not None and val_col < len(row)) else ""
-            u = ""
+            numeric = re.fullmatch(rf"(?P<estimate>{PM}|{RANGE}|{NUM})\s*(?P<unit>.*)", v, re.I)
+            if not numeric:
+                continue
+            value_unit = numeric["unit"].strip()
+            declared = [_extract_unit_from_text(p), header_unit_for_val, value_unit]
             if unit_col is not None and unit_col < len(row):
-                u = row[unit_col]
-            if not u:
-                u = _extract_unit_from_text(p) or header_unit_for_val
+                declared.append(row[unit_col])
+            units = [u for u in declared if u]
+            if len({unit_key(u) for u in units}) > 1:
+                continue
+            u = units[0] if units else ""
+            v = numeric["estimate"]
 
             # If param cell contains both name+unit in parentheses, strip the unit part
             p_clean = re.sub(
                 r"\(([^)]+)\)",
-                lambda m: "" if _UNIT_LIKE.fullmatch(m.group(1).replace(" ", "")) else m.group(0),
+                lambda m: "" if _UNIT_LIKE.fullmatch(m.group(1).strip()) else m.group(0),
                 p,
             ).strip()
-
-            # Sometimes the value is actually in another column (e.g., 3rd column)
-            if not _looks_like_number(v):
-                for cand in row:
-                    if cand != p and _looks_like_number(cand):
-                        v = cand
-                        break
 
             # If unit is still empty but value contains a unit, keep as-is.
             if not p_clean or not v:
                 continue
 
-            if u and u not in v:
+            if table_context:
+                p_clean = f"[{table_context}] {p_clean}"
+            if u:
                 kv_lines.append(f"{p_clean} {v} {u}")
             else:
                 kv_lines.append(f"{p_clean} {v}")
@@ -246,7 +231,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         out_lines: List[str] = []
         for kv_line in kv_lines[:120]:
             out_lines.append("PKROW: " + kv_line)
-        out_lines.extend(raw_lines[:200])
+        out_lines.extend(audit)
         return out_lines
 
     sections: List[Tuple[str, str]] = []
@@ -271,7 +256,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         for tbl in text_el.xpath(".//*[local-name()='table']"):
             tl = _table_to_lines(tbl)
             if tl:
-                table_lines.extend(tl[:80])  # safety cap per table
+                table_lines.extend(tl)  # safety cap per table
 
         txt_parts: List[str] = []
         if narr:
