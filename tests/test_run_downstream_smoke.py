@@ -88,3 +88,17 @@ def test_legacy_excluded_measurements_do_not_enter_nca_or_tool_adapters(tmp_path
     for filename, key in (("nca_r.csv", "CONC"), ("nca_phoenix.csv", "Concentration")):
         exported = read_csv(result.out_dir / "adapters" / filename)
         assert [r[key] for r in exported] == ["0", "", "", "50"]
+
+
+@pytest.mark.parametrize(("unit", "scale"), [("ng/mL", 0.001), ("g/mL", 1e-12)])
+def test_nca_summary_preserves_small_positive_values_in_the_reported_unit(tmp_path, unit, scale):
+    analysis = write_analysis_inputs(tmp_path)
+    rows = read_csv(analysis / "ADPC.csv")
+    for row, time, concentration in zip(rows, ("0", "2"), (0.2, 0.4)):
+        row.update(AVAL=str(concentration * scale), AVALU=unit, TIME_H=time)
+    write_csv(analysis / "ADPC.csv", rows, list(rows[0]))
+    result = run_downstream_smoke(analysis_dir=analysis, out_dir=tmp_path / "smoke")
+    summary = read_csv(result.files["nca_summary_csv"])[0]
+    assert summary["AUC_UNIT"] == f"{unit}*h"
+    assert float(summary["CMAX"]) / scale == pytest.approx(0.4)
+    assert float(summary["AUCLAST"]) / scale == pytest.approx(0.6)

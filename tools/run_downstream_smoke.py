@@ -68,8 +68,6 @@ def _to_float(value: Any) -> float | None:
 
 
 def _format_number(value: float, digits: int = 12) -> str:
-    if abs(value) < 1e-12:
-        value = 0.0
     return f"{value:.{digits}g}"
 
 
