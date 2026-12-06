@@ -77,9 +77,16 @@ _CONCENTRATION_LABEL = re.compile(
     r"\)?\s*(?:was|were|of|=|:)?\s*$", re.I
 )
 _COUNTED_UNIT_STRENGTH = re.compile(
-    r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
+    r"\b(?P<count>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
     r"(?:(?:oral|orally disintegrating|[a-z]+[- ](?:coated|release))\s+)*"
     r"(?:tablets?|capsules?)\s+(?:each\s+)?(?:containing(?:\s+approximately)?|of)\s*$", re.I
+)
+_COUNT_WORDS = {word: count for count, word in enumerate(
+    ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), 1
+)}
+_EXPLICIT_TOTAL_DOSE = re.compile(
+    rf"\s*\(\s*total\s+dose\s+of\s+(?P<amount>{_DOSE_LITERAL})\s*-?\s*"
+    rf"(?P<unit>{MASS_UNIT})\s*\)", re.I
 )
 _VOLUME_DENOMINATOR = re.compile(r"\s*(?:[/⁄]|per\s+)\s*(?:[dmu]?l|(?:deci|milli|micro)?lit(?:er|re)s?)", re.I)
 _COUNT_OR_AGE = re.compile(r"\b(?:n\s*[:=]|aged?|ages)\s*$", re.I)
@@ -174,7 +181,21 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
             continue
         leading = mass.start("leading")
         multiple = leading >= 0 and leading not in occasion_numbers and not _COUNT_OR_AGE.search(text, 0, leading)
-        if multiple or qualifier or _COUNTED_UNIT_STRENGTH.search(text, 0, mass.start()):
+        counted = _COUNTED_UNIT_STRENGTH.search(text, 0, mass.start())
+        if counted and not multiple and not qualifier:
+            count_text = counted["count"].casefold()
+            count = int(count_text) if count_text.isdigit() else _COUNT_WORDS[count_text]
+            if count == 1:
+                doses.add(source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}"))
+                continue
+            total = _EXPLICIT_TOTAL_DOSE.match(text, mass.end())
+            unit_dose = source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}")
+            total_dose = source_dose_mg("Dose", f"{total['amount']} {total['unit']}") if total else None
+            if count > 1 and unit_dose is not None and total_dose == count * unit_dose:
+                # The following separately parsed mass is the explicit total;
+                # the per-unit strength is not another administered dose.
+                continue
+        if multiple or qualifier or counted:
             doses.add(None)
         else:
             doses.add(source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}"))

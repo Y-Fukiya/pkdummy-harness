@@ -816,6 +816,15 @@ def test_extra_structured_f_group_preserves_the_complete_pair(tmp_path, monkeypa
     ("Absolute oral bioavailability was 50% after two tablets each containing 2.4 mg.", None),
     ("Absolute oral bioavailability was 50% after 2 capsules each containing 2.4 mg.", None),
     ("Absolute oral bioavailability was 50% after two 2.4 mg tablets.", None),
+    ("Absolute oral bioavailability was 50% after one tablet containing 2.4 mg.", 0.5),
+    ("Absolute oral bioavailability was 50% after 1 tablet containing 2.4 mg.", 0.5),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 1.2 mg (total dose of 2.4 mg).", 0.5),
+    ("Absolute oral bioavailability was 50% after 2 capsules each containing 1200 micrograms (total dose of 2.4 mg).", 0.5),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 1.3 mg (total dose of 2.4 mg).", None),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 1.2 mg (total dose of 4.8 mg).", None),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 1.2 mg and a 2.4 mg dose.", None),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 1.2 mg (total dose of 2.4 mg/kg).", None),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 1.2 mg (total dose of 2.4 mg), and 5 mg was also administered.", None),
 ])
 def test_f_requires_matching_total_dose_not_concentration_or_tablet_strength(tmp_path, monkeypatch, statement, expected):
     body = "Systemic clearance was 5 L/h. Systemic volume of distribution was 50 L. " + statement
