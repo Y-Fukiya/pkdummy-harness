@@ -72,7 +72,15 @@ _DOSE_SUFFIX = rf"\s*(?:\(\s*)?{_DOSE_DENOMINATOR}"
 _PLURAL_DOSE_FORM = (
     r"\s*(?:\)\s*)?(?:(?:oral|orally disintegrating|[a-z]+[- ](?:coated|release))\s+)*(?:tablets|capsules)\b"
 )
-_CONCENTRATION_LABEL = re.compile(r"\b(?:cmax|cmin|concentrations?)\)?\s*(?:was|were|of|=|:)?\s*$", re.I)
+_CONCENTRATION_LABEL = re.compile(
+    r"\b(?:cmax|cmin|concentrations?|(?:peak\s+)?(?:plasma|serum|blood)\s+levels?)"
+    r"\)?\s*(?:was|were|of|=|:)?\s*$", re.I
+)
+_COUNTED_UNIT_STRENGTH = re.compile(
+    r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
+    r"(?:(?:oral|orally disintegrating|[a-z]+[- ](?:coated|release))\s+)*"
+    r"(?:tablets?|capsules?)\s+(?:each\s+)?(?:containing(?:\s+approximately)?|of)\s*$", re.I
+)
 _VOLUME_DENOMINATOR = re.compile(r"\s*(?:[/⁄]|per\s+)\s*(?:[dmu]?l|(?:deci|milli|micro)?lit(?:er|re)s?)", re.I)
 _COUNT_OR_AGE = re.compile(r"\b(?:n\s*[:=]|aged?|ages)\s*$", re.I)
 _OCCASION_NUMBER = r"([+-]?\d+(?:\.\d+)?)\b(?!\.\d)"
@@ -166,7 +174,7 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
             continue
         leading = mass.start("leading")
         multiple = leading >= 0 and leading not in occasion_numbers and not _COUNT_OR_AGE.search(text, 0, leading)
-        if multiple or qualifier:
+        if multiple or qualifier or _COUNTED_UNIT_STRENGTH.search(text, 0, mass.start()):
             doses.add(None)
         else:
             doses.add(source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}"))
