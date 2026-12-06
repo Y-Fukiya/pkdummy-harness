@@ -318,3 +318,58 @@ def test_quarto_cli_reference_overrides_custom_yaml_reference(tmp_path, fake_qua
     assert Path(options["reference-doc"]) == Path(receipt["inputs"]["reference_doc"]) == reference.resolve()
     assert yaml.safe_load(qmd.split("---", 2)[1])["params"]["threshold"] == 0.12345678901234567
     assert options["toc"] is True
+
+
+@pytest.mark.skipif(not has_r_packages("ggplot2", "yaml"), reason="Rscript with ggplot2 and yaml is required")
+def test_quarto_keeps_word_reference_from_relative_metadata_files(tmp_path):
+    if shutil.which("quarto") is None:
+        pytest.skip("Quarto CLI is not available")
+
+    adpc = tmp_path / "ADPC.csv"
+    write_demo_adpc(adpc)
+    out = tmp_path / "PK reports [A]"
+    cmd = ["Rscript", str(ROOT / "tools/render_pk_fixture_quarto.R"), "--adpc", str(adpc), "--out-dir", str(out)]
+    generated = subprocess.run(cmd, text=True, capture_output=True)
+    if generated.returncode != 0 and "Quarto DOCX render failed" in generated.stderr:
+        probe = tmp_path / "probe.qmd"
+        probe.write_text("DOCX rendering check.\n", encoding="utf-8")
+        control = subprocess.run(["quarto", "render", str(probe), "--to", "docx"], text=True, capture_output=True)
+        if control.returncode != 0:
+            pytest.skip(f"Quarto could not render a minimal DOCX:\n{control.stderr}")
+    assert generated.returncode == 0, generated.stderr
+    word = out / "pk_fixture_report.docx"
+    previous_word = word.read_bytes()
+    template = tmp_path / "custom.qmd"
+    content = "---\nformat: docx\nmetadata-files: [defaults.yml, styles.yml]\n---\n\n{{REPORT_BODY}}\n"
+    template.write_text(content, encoding="utf-8")
+    (out / "defaults.yml").write_text("reference-doc: absent.docx\n", encoding="utf-8")
+    styles = out / "styles.yml"
+    styles.write_text(f"reference-doc: {word.name}\n", encoding="utf-8")
+
+    control = out / "control.qmd"
+    control.write_text(content.replace("{{REPORT_BODY}}", "Word reference control."), encoding="utf-8")
+    render = ["--to", "docx", "--output", "control.docx"]
+    valid = subprocess.run(["quarto", "render", control.name, *render], cwd=out, text=True, capture_output=True)
+    assert valid.returncode == 0, valid.stderr
+    styles.rename(out / "styles.disabled.yml")
+    invalid = subprocess.run(["quarto", "render", control.name, *render], cwd=out, text=True, capture_output=True)
+    assert invalid.returncode != 0 and "absent.docx" in invalid.stderr, invalid.stderr
+    (out / "styles.disabled.yml").rename(styles)
+
+    custom = [*cmd, "--template", str(template)]
+    prepared = subprocess.run([*custom, "--no-render"], text=True, capture_output=True)
+    assert prepared.returncode == 0, prepared.stderr
+    assert word.is_file(), "--no-render deleted the prior DOCX used by styles.yml"
+    assert word.read_bytes() == previous_word
+    assert not (out / "quarto_render.log").exists()
+    receipt = yaml.safe_load((out / "QUARTO_REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
+    assert Path(receipt["inputs"]["reference_doc"]) == word.resolve()
+    assert receipt["outputs"]["docx"] is None
+
+    rendered = subprocess.run(["quarto", "render", "pk_fixture_report.qmd", *render], cwd=out, text=True, capture_output=True)
+    assert rendered.returncode == 0, rendered.stderr
+    assert word.read_bytes() == previous_word
+
+    replaced = subprocess.run(custom, text=True, capture_output=True)
+    assert replaced.returncode != 0 and "overwrite an input" in replaced.stderr, replaced.stderr
+    assert word.read_bytes() == previous_word
