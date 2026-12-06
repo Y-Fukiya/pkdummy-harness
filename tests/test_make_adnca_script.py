@@ -578,3 +578,81 @@ def test_repeated_adnca_reports_quantifiable_points_and_preserves_previous_outpu
     rerun = run_adnca(args)
     assert rerun.returncode == 0, rerun.stdout
     assert manual_plot.read_bytes() == b"a manually placed figure"
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_replicate_peaks_keep_decimal_order(tmp_path: Path) -> None:
+    profiles = {
+        "identical": [("247.56719658084535", "ng/mL"), ("247.56719658084535", "ng/mL")],
+        "mean_below": [("247.56719658084535", "ng/mL"), ("247.56719658084539", "ng/mL")],
+        "mean_tied": [("247.56719658084537", "ng/mL"), ("247.56719658084539", "ng/mL")],
+    }
+    rows = [
+        dict(USUBJID=sid, TIME_H=t, AVAL=value, AVALU=unit)
+        for sid, replicates in profiles.items()
+        for t, (value, unit) in [(0, ("0", "ng/mL")), *((1, r) for r in replicates),
+                                 (2, ("247567.19658084538", "ng/L"))]
+    ]
+    adpc = tmp_path / "ADPC.csv"
+    write_csv(adpc, rows, list(rows[0]))
+    result = run_adnca(["--adpc", str(adpc), "--out-dir", str(tmp_path)])
+    assert result.returncode == 0, result.stdout
+    expected = {sid: (1 if sid == "mean_tied" else 2, 247.56719658084538) for sid in profiles}
+    wide = read_csv(tmp_path / "ADNCA_WIDE.csv")
+    assert {r["USUBJID"]: (float(r["TMAX"]), float(r["CMAX"])) for r in wide} == expected
+    long = {(r["USUBJID"], r["PARAMCD"]): r["AVAL"] for r in read_csv(tmp_path / "ADNCA.csv")}
+    assert {sid: (float(long[sid, "TMAX"]), float(long[sid, "CMAX"])) for sid in profiles} == expected
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_legacy_auc_split_on_linear_decline_to_zero(tmp_path: Path) -> None:
+    adpc = [dict(USUBJID="A", TIME_H=t, AVAL=v, AVALU="ng/mL") for t, v in [(0, 10), (4, 0)]]
+    ss = [dict(USUBJID="A", TAD_H=t, DV=v, CONC_UNIT="ng/mL") for t, v in [(0, 10), (4, 0)]]
+    summary = dict(USUBJID="A", AUC0_2_SS=15, AUC2_4_SS=5, AUCTAU_SS=20, CMAX_SS=10,
+                   TMAX_SS_H=0, CPREDOSE_SS=10, CTROUGH_SS=0, CMIN_SS=0, CAVG_SS=5,
+                   FLUCT_PCT_SS=200, N_POINTS=2, AUC_UNIT="ng*h/mL")
+    for filename, data in [("ADPC.csv", adpc), ("NCA_SS_INPUT.csv", ss), ("NCA_SS_SUMMARY.csv", [summary]),
+                           ("TROUGH_SUMMARY.csv", [dict(USUBJID="A", DV_TROUGH_0H=0)])]:
+        write_csv(tmp_path / filename, data, list(data[0]))
+    out = tmp_path / "out"
+    args = ["--analysis-dir", str(tmp_path), "--out-dir", str(out)]
+    result = run_adnca(args)
+    assert result.returncode == 0, result.stdout
+    metrics = read_csv(out / "ADNCA_WIDE.csv")[0]
+    assert [float(metrics[k]) for k in ["AUC0_2SS", "AUC2_4SS", "AUCTAUSS"]] == [15, 5, 20]
+    summary.update(AUC0_2_SS=14, AUC2_4_SS=6)
+    write_csv(tmp_path / "NCA_SS_SUMMARY.csv", [summary], list(summary))
+    result = run_adnca(args)
+    assert result.returncode != 0 and "AUC0_2_SS does not match" in result.stdout
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_fluctuation_after_legacy_measurement_rounding(tmp_path: Path) -> None:
+    # Recorded fields from the 4b22014 Python writer, which rounded DV to 12
+    # significant digits after calculating fluctuation from the source readings.
+    times = [0, 1, 2, 4]
+    source = ["1.000100000006", "1.000120000002", "1.000140000004", "1.000130000003"]
+    rounded = ["1.00010000001", "1.00012", "1.00014", "1.00013"]
+    adpc = [dict(USUBJID="A", TIME_H=t, AVAL=v, AVALU="ng/mL") for t, v in zip(times, source)]
+    ss = [dict(USUBJID="A", TAD_H=t, DV=v, CONC_UNIT="ng/mL") for t, v in zip(times, rounded)]
+    summary = dict(USUBJID="A", AUC0_2_SS="2.00024000001", AUC2_4_SS="2.00026999998",
+                   AUCTAU_SS="4.00050999999", CMAX_SS=rounded[2], TMAX_SS_H=2, CPREDOSE_SS=rounded[0],
+                   CTROUGH_SS=rounded[3], CMIN_SS=rounded[0], CAVG_SS="1.0001275",
+                   FLUCT_PCT_SS="0.00399948986504", N_POINTS=4, AUC_UNIT="ng*h/mL")
+    out = tmp_path / "out"
+    for filename, data in [("ADPC.csv", adpc), ("NCA_SS_INPUT.csv", ss), ("NCA_SS_SUMMARY.csv", [summary]),
+                           ("TROUGH_SUMMARY.csv", [dict(USUBJID="A", DV_TROUGH_0H=0)])]:
+        write_csv(tmp_path / filename, data, list(data[0]))
+    args = ["--analysis-dir", str(tmp_path), "--out-dir", str(out)]
+    result = run_adnca(args)
+    assert result.returncode == 0, result.stdout
+    assert float(read_csv(out / "ADNCA_WIDE.csv")[0]["FLUCTSS"]) == float(summary["FLUCT_PCT_SS"])
+
+    # At full precision even an error within the old writer's rounding envelope fails.
+    for row, value in zip(ss, source):
+        row["DV"] = value
+    write_csv(tmp_path / "NCA_SS_INPUT.csv", ss, list(ss[0]))
+    summary["FLUCT_PCT_SS"] = "0.00399948926504"
+    write_csv(tmp_path / "NCA_SS_SUMMARY.csv", [summary], list(summary))
+    result = run_adnca(args)
+    assert result.returncode != 0 and "FLUCT_PCT_SS does not match" in result.stdout
