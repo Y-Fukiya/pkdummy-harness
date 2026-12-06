@@ -254,3 +254,24 @@ def test_explicit_schedule_cannot_reverse_known_dose_phase(tmp_path, source_phas
     assert result.returncode != 0
     assert f"conflicts with DOSE_PHASE={source_phase}" in result.stderr
     assert not out.exists()
+
+
+@pytest.mark.parametrize("flags", [
+    {"PCMDV": "1", "MDV": "0"},
+    {"PCMDV": " ", "mdv": "1.0"},
+    {"pcstat": " not done ", "PCREASND": "collection missed"},
+])
+def test_sampling_respects_missing_flags_on_either_endpoint(tmp_path, flags):
+    path, out = tmp_path / "source.csv", tmp_path / "samples.csv"
+    rows = [{"ID": "1", "time": "0", "DV": "4"}, {"ID": "1", "time": "1", "DV": "999", **flags},
+            {"ID": "1", "time": "2", "DV": "8"}]
+    write_csv(path, rows, list(rows[1]))
+    for method, target in (("exact", 1), ("nearest", 1.1)):
+        sample_clinical_timepoints(path, out, times_h=[target, 2], method=method)
+        missing, valid = read_csv(out)
+        assert missing["DV"] == "" and (missing.get("MDV") or missing.get("mdv")) == "1"
+        assert valid["DV"] == "8"
+    for method in ("linear", "log-linear"):
+        for target in (0.25, 1.75):
+            with pytest.raises(ValueError, match="missing or censored"):
+                sample_clinical_timepoints(path, out, times_h=[target], method=method)

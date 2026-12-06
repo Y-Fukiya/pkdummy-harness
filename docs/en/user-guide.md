@@ -146,7 +146,7 @@ python3 tools/validate_simulation.py \
 ```
 
 The tool recalculates `AUC0-inf`, `Cmax`, `Tmax` and terminal half-life from the concentration CSV. AUC and half-life are the principal metrics used for status decisions.
-It reads units from columns such as `CP_UNIT`, `DV_UNIT`, `CONC_UNIT` and `PCSTRESU` for the report and clearance-derived AUC comparison. When the CSV omits concentration units, the validator uses `model.units.conc` from the spec. The default when both are absent is `ng/mL`.
+It reads units from columns such as `CP_UNIT`, `DV_UNIT`, `CONC_UNIT` and `PCSTRESU` for the report and clearance-derived AUC comparison. Each observation without a concentration unit uses `model.units.conc` from the spec, or `ng/mL` when the spec also omits it. All measurements must use the same concentration scale. Equivalent units such as `mg/L` and `µg/mL` can be combined.
 The single-dose calculation uses observations at or after 0 h. An observed time zero is required for AUC0-inf. If the CSV includes a dosing event, its time must be 0 h. A declared `targets.auc.type` must describe AUC0-inf. The validator checks the positive `scenario.dose` in mg against any recorded `DOSE_MG` and dosing-event `AMT`. If subjects received different doses, it reports their NCA estimates and skips pooled exposure comparisons. Run each single-dose group separately to compare AUC and Cmax. A repeated-dose or steady-state regimen requires the repeated-dose workflow. The report records the relative error thresholds used for comparisons. A zero target requires an exact match in every unit.
 
 The current check fits a terminal slope to a contiguous post-peak interval. It excludes negative and BLQ values, concentrations below a specified assay LLOQ, and values at or below the subject-specific numerical floor. Among candidate intervals of at least three points ending at the last eligible concentration, it selects a negative log slope by adjusted R². The report counts estimable subjects and subjects with more than 20% extrapolated AUC. [Compare follow-up and extrapolation for all 37 drugs]({{ '/en/dose-review/' | relative_url }}#sample-validation).
@@ -276,6 +276,8 @@ python3 tools/sample_clinical_timepoints.py \
 | `log-linear` | Interpolate positive concentrations on their log scale, for example in a terminal phase. Other numeric columns use linear interpolation. |
 | `exact` | Use when the requested time is present in the CSV. |
 | `nearest` | Use the nearest observation without interpolation. |
+
+Linear and log-linear sampling reject an interval when either endpoint carries `MDV=1`, `PCMDV=1`, `PCSTAT=NOT DONE` or a censoring flag. Exact and nearest sampling carry the selected row’s missing status into PC and the analysis tables.
 
 With `linear`, concentrations are interpolated on their original scale. With `log-linear`, positive values in concentration columns such as `CP`, `IPRED`, `DV`, `CONC`, `PCSTRESN`, `PCORRES` and `AVAL` use log-linear interpolation. Covariates such as weight retain linear interpolation. Specify interpolation, lambda-z selection and AUC methods separately in the downstream NCA tool.
 
@@ -458,6 +460,8 @@ This report supports fixture review. It does not provide a submission-ready ADaM
 
 For single doses, `tools/make_adnca.R` recalculates from `ADPC.csv`. For repeated doses it reads `NCA_SS_SUMMARY.csv` and `TROUGH_SUMMARY.csv`. In both modes it plots the individual profiles in ADPC on linear and log scales. Repeated-dose plots additionally show the steady-state interval in `NCA_SS_INPUT.csv`.
 
+When ADPC contains several concentration units (`AVALU`), the script converts values to ng/mL, matching `NCA_INPUT.csv`, before averaging observations at the same time, computing single-dose NCA, and plotting ADPC profiles. It preserves a single reported unit. Legacy ADPC files with no units on any quantified rows default to ng/mL. A missing unit on only some quantified rows is an error. Both single-dose NCA and the ADPC plots exclude rows with `MDV=1`, `BLQ=1`, or `PCSTAT=NOT DONE` and retain measured zero concentrations. Older PC exports can also declare exclusions through `PCMDV`, `CENS`, `PCSTAT=BLQ`, or a below-quantification qualifier in the reported PC result.
+
 ```bash
 # Single dose
 Rscript tools/make_adnca.R \
@@ -523,6 +527,8 @@ python3 tools/make_downstream_adapters.py \
 | `poppk_nonmem.csv` | NONMEM-style control-stream parser |
 | `poppk_nlmixr2.csv` | nlmixr2-style parser |
 | `MANIFEST.yml` | Adapter outputs, counts and notes |
+
+The R and Phoenix NCA CSVs and the downstream smoke check exclude censored and missing concentrations, including when they read legacy inputs. If the usable concentrations have different units, these outputs use ng/mL.
 
 The adapters map column names and minimum fields. Check each tool's model-specific analysis dataset and control-stream requirements separately.
 

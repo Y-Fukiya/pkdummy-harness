@@ -726,3 +726,49 @@ def test_single_dose_nca_requires_a_recorded_dosing_event_at_zero(dose_time):
     assert "fixture_nca_v3; interval=from_dose_time_zero" in observations_only.summary["nca_recalc_method"]
     with pytest.raises(ValueError, match="dosing event for '1' at time 0 h"):
         check([{**at_zero, "TIME": dose_time}, *rows])
+
+
+def test_unit_defaults_apply_to_individual_measurements_and_exclude_dosing_rows():
+    targets = {"scenario": {"dose": {"value": 1, "unit": "mg"}},
+               "targets": {"cmax": {"value": 16, "unit": "ng/mL"}}}
+    spec = {"model": {"units": {"conc": "ng/mL", "mult": 1000}}}
+    measured = [{"ID": 1, "TIME": t, "CP": 16 / 2**t} for t in range(7)]
+    micro = [{**r, "ID": 2, "CP": r["CP"] / 1000, "CONC_UNIT": "µg/mL"} for r in measured]
+    # Blank legacy units use the spec's ng/mL rather than the other subject's µg/mL.
+    for source in (measured + micro, micro + measured):
+        with pytest.raises(ValueError, match="Mixed concentration units"):
+            validate_simulation_rows(source, {}, targets, spec=spec, manifest={})
+
+    event = {"ID": 2, "TIME": 0, "EVID": 1, "AMT": 1, "UNIT": "mg"}
+    result = validate_simulation_rows([event, *micro], {}, targets, spec=spec, manifest={})
+    assert result.summary["concentration_unit"] == "µg/mL"
+    assert result.comparisons[0].observed == pytest.approx(16)
+    spec["model"]["units"] = {"conc": "mg/L", "mult": 1}
+    compatible = [{**r, "CP": r["CP"] / 1000} for r in measured]
+    result = validate_simulation_rows([event, *compatible, *micro], {}, targets, spec=spec, manifest={})
+    assert result.status == "OK"
+    assert result.comparisons[0].observed == pytest.approx(16)
+
+
+@pytest.mark.parametrize("flag", [{"PCSTAT": "NOT DONE"}, {"PCMDV": 1}, {"MDV": 1}])
+def test_missing_measurement_placeholders_do_not_set_nca_peak_or_auc(flag):
+    rows = [{"ID": 1, "TIME": t, "CP": 16 / 2**t} for t in range(9)]
+    rows[1] = {**rows[1], **flag, "CP": 999}
+    expected = compute_subject_metrics([{**r, "CP": ""} if r["TIME"] == 1 else r for r in rows])
+    result = validate_simulation_rows(rows, {}, {"targets": {"cmax": {"value": 16}}}, spec={}, manifest={})
+    assert result.status == "OK"
+    assert result.subject_metrics == expected
+    assert result.summary["cmax_geomean"] == pytest.approx(16)
+
+
+def test_solver_floor_requires_a_multiplier_matching_the_manifest_unit():
+    rows = [{"ID": 1, "TIME": t, "CP": 0.016 / 2**t, "CONC_UNIT": "µg/L", "V_I": 1} for t in range(9)]
+    targets = {"targets": {"t_half": {"value": 1, "unit": "h"}}}
+    manifest = {"engine": "mrgsolve", "settings": {"solver_atol_mg": 1e-6},
+                "units": {"concentration": "ng/mL", "concentration_multiplier": 1000}}
+    valid = validate_simulation_rows(rows, {}, targets, spec={}, manifest=manifest)
+    assert valid.subject_metrics["1"].numerical_floor == pytest.approx(0.01)
+    assert valid.comparisons[0].status == "NOT_ESTIMABLE"
+    manifest["units"]["concentration_multiplier"] = 1
+    with pytest.raises(ValueError, match="concentration_multiplier=1 is inconsistent with ng/mL"):
+        validate_simulation_rows(rows, {}, targets, spec={}, manifest=manifest)

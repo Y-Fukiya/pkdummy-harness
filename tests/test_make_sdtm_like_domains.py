@@ -1092,3 +1092,47 @@ def test_flag_only_existing_results_survive_fill_and_explicit_overwrite(tmp_path
             assert (pc["PCSTRESN"], pc["PCSTRESC"], pc["PCLLOQ"]) == ("", qualifier, limit)
             assert (nca["CONC"], nca["BLQ"], nca["MDV"], obs["DV"], obs["CENS"], obs["LIMIT"]) == (
                 "", cens, "1", "", cens, limit)
+
+
+@pytest.mark.parametrize(("flags", "status"), [
+    ({"PCSTAT": "NOT DONE", "PCREASND": "MISSED"}, "NOT DONE"),
+    ({"pcstat": "Not Done", "pcreasnd": "MISSED"}, "NOT DONE"),
+    ({"pcmdv": "1", "MDV": "0"}, ""),
+])
+@pytest.mark.parametrize("skeleton", [False, True])
+def test_source_missing_flags_are_carried_through_pc_and_analysis(tmp_path, flags, status, skeleton):
+    samples, spec = tmp_path / "clinical.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    valid, missing = read_csv(samples)[:2]
+    missing.update(DV="", CP="", **flags)
+    write_csv(samples, [valid, missing], list(missing))
+    pc_file = None
+    if skeleton:
+        pc_file = tmp_path / "skeleton.csv"
+        keys = [{"USUBJID": r["USUBJID"], "PCTPTNUM": r["TPTNUM"]} for r in (valid, missing)]
+        write_csv(pc_file, keys, list(keys[0]))
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=pc_file, out_dir=tmp_path / "domains")
+    row = read_csv(domains.files["PC"])[1]
+    assert (row["PCSTRESN"], row["PCMDV"], row["PCSTAT"], row["PCREASND"]) == ("", "1", status, "MISSED" if status else "")
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    adpc = read_csv(analysis.files["ADPC"])[1]
+    nca = read_csv(analysis.files["NCA_INPUT"])[1]
+    pop = next(r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["TIME"] == "1" and r["EVID"] == "0")
+    assert (adpc["AVAL"], adpc["MDV"], nca["CONC"], nca["MDV"], pop["DV"], pop["MDV"], pop["CENS"]) == ("", "1", "", "1", "", "1", "0")
+
+
+@pytest.mark.parametrize(("flags", "expected"), [({"PCMDV": "1", "DV": ""}, ""),
+                                                  ({"PCSTAT": "NOT DONE", "DV": "0"}, ""),
+                                                  ({"MDV": "1", "DV": "0"}, "0")])
+def test_excluded_predose_does_not_substitute_a_model_zero_for_missing_measurement(tmp_path, flags, expected):
+    samples, spec = tmp_path / "clinical.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    records = read_csv(samples)
+    records[0].update(CP="0", **flags)
+    write_csv(samples, records, list(records[0]))
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "domain")
+    predose = read_csv(domains.files["PC"])[0]
+    assert predose["PCSTRESN"] == expected
+    assert predose["PCMDV"] == "1"

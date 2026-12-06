@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,58 @@ def test_make_adnca_single_mode_creates_long_wide_and_plots(tmp_path: Path) -> N
     negative = run_adnca(["--analysis-dir", str(analysis), "--out-dir", str(tmp_path / "negative_adpc")])
     assert negative.returncode != 0
     assert "negative concentrations" in negative.stdout
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_mixed_adpc_and_flagged_rows_match_quantified_reference(tmp_path: Path) -> None:
+    fields = ["USUBJID", "TIME_H", "AVAL", "AVALU", "MDV", "BLQ", "PCSTAT", "PCMDV", "CENS", "PCORRES", "pcstresc"]
+    reference = [
+        dict(USUBJID="S1", TIME_H=t, AVAL=c, AVALU="ng/mL")
+        for t, c in [(0, 2), (1, 4), (2, 2)]
+    ]
+    # Two labs measure the same nominal time. Convert before averaging and NCA.
+    mixed = [reference[0], dict(reference[1], AVAL=0.003, AVALU="µg/mL"),
+             dict(reference[1], AVAL=5), dict(reference[2], AVAL=0.002, AVALU="mg/L")]
+    for time, flag in enumerate([{"MDV": "1"}, {"BLQ": "Y"}, {"PCSTAT": "NOT DONE"}], start=3):
+        mixed.append(dict(USUBJID="S1", TIME_H=time, AVAL="", AVALU="unavailable", **flag))
+
+    # Older exports can retain a number alongside the exclusion flag.
+    for flag in [{"PCMDV": "1"}, {"CENS": "Y"}, {"PCSTAT": "BLQ"}, {"PCORRES": "BQL"}, {"pcstresc": "<0.5"}]:
+        mixed.append(dict(USUBJID="S1", TIME_H=0.5, AVAL=999, AVALU="ng/mL", MDV=0, BLQ=0, **flag))
+
+    for name, records in (("reference", reference), ("mixed", mixed), ("legacy", [dict(r, AVALU="") for r in reference])):
+        adpc = tmp_path / name / "ADPC.csv"
+        write_csv(adpc, records, fields)
+        result = run_adnca(["--adpc", str(adpc), "--out-dir", str(tmp_path / name)])
+        assert result.returncode == 0, result.stdout
+    for name in ("ADNCA.csv", "ADNCA_WIDE.csv", "concentration_profile_linear.png", "concentration_profile_log.png"):
+        expected = (tmp_path / "reference" / name).read_bytes()
+        assert (tmp_path / "mixed" / name).read_bytes() == (tmp_path / "legacy" / name).read_bytes() == expected
+    metrics = {row["PARAMCD"]: row for row in read_csv(tmp_path / "mixed" / "ADNCA.csv")}
+    assert metrics["CMAX"]["AVAL"] == "4" and metrics["CMAX"]["AVALU"] == "ng/mL"
+    assert metrics["TMAX"]["AVAL"] == "1" and metrics["N_OBS"]["AVAL"] == "3"
+
+    mixed[1]["AVALU"] = ""
+    adpc = tmp_path / "ambiguous.csv"
+    write_csv(adpc, mixed, fields)
+    result = run_adnca(["--adpc", str(adpc), "--out-dir", str(tmp_path / "invalid")])
+    assert result.returncode != 0 and "require AVALU" in result.stdout
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_generated_predose_mdv_input_produces_adnca(tmp_path: Path) -> None:
+    demo = tmp_path / "demo"
+    subprocess.run([sys.executable, "-m", "tools.pk_fixture_cli", "simulate", "--drugs", "alprazolam",
+                    "--n-subjects", "1", "--times", "0,1,2,4,8,24", "--predose-mdv1",
+                    "--out-dir", str(demo)], cwd=ROOT, check=True, capture_output=True)
+    analysis = demo / "alprazolam/workflow/analysis_inputs"
+    predose, *observed = read_csv(analysis / "NCA_INPUT.csv")
+    assert predose["TIME_H"] == "0" and predose["CONC"] == "" and predose["MDV"] == "1"
+    result = run_adnca(["--analysis-dir", str(analysis), "--out-dir", str(tmp_path / "adnca")])
+    assert result.returncode == 0, result.stdout
+    metrics = {row["PARAMCD"]: row for row in read_csv(tmp_path / "adnca/ADNCA.csv")}
+    assert int(metrics["N_OBS"]["AVAL"]) == len(observed) == 5
+    assert float(metrics["CMAX"]["AVAL"]) == pytest.approx(max(float(row["CONC"]) for row in observed))
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")

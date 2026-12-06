@@ -21,11 +21,11 @@ from typing import Iterable, Literal
 
 
 if __package__:
-    from .assay import is_censored_result
+    from .assay import is_censored_result, is_missing_observation, is_not_done
     from .nca_units import simulation_time_hours, simulation_time_scale
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 else:
-    from assay import is_censored_result
+    from assay import is_censored_result, is_missing_observation, is_not_done
     from nca_units import simulation_time_hours, simulation_time_scale
     from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 
@@ -33,7 +33,7 @@ else:
 Method = Literal["exact", "nearest", "linear", "log-linear"]
 DISCRETE_FIELDS = {
     "STUDYID", "SUBJID", "USUBJID", "ID", "ARM", "SEX", "SEX_CHAR",
-    "CMT", "ROW_ORDER", "EVID", "MDV", "CENS", "BLQ", "DOSE_PHASE", "TPTNUM",
+    "CMT", "ROW_ORDER", "EVID", "MDV", "PCMDV", "PCSTAT", "PCREASND", "CENS", "BLQ", "DOSE_PHASE", "TPTNUM",
 }
 
 
@@ -254,7 +254,7 @@ def _merge_row(
         ratio = 0.0
     else:
         for endpoint in (lower, upper):
-            if _to_float(endpoint.get("MDV", endpoint.get("mdv"))) == 1 or is_censored_result(endpoint):
+            if is_missing_observation(endpoint) or is_censored_result(endpoint):
                 raise ValueError(
                     f"Cannot interpolate at {target_time:g} h across a missing or censored observation "
                     f"at {float(endpoint[time_col]):g} h."
@@ -427,7 +427,9 @@ def sample_clinical_timepoints(
 
     rng = random.Random(seed)
     extra_fields = ["NOMTIME_H", "TIME_H", "TPT", "TPTNUM", "SAMPLE_METHOD"]
-    if predose_mdv1 and "MDV" not in fieldnames and "mdv" not in fieldnames:
+    mdv_fields = [key for key in fieldnames if key.upper() == "MDV"]
+    if not mdv_fields and (predose_mdv1 or any(key.upper() in {"PCMDV", "PCSTAT"} for key in fieldnames)):
+        mdv_fields = ["MDV"]
         extra_fields.append("MDV")
     out_fields = list(fieldnames) + [field for field in extra_fields if field not in fieldnames]
 
@@ -468,8 +470,18 @@ def sample_clinical_timepoints(
             sampled["TPT"] = label
             sampled["TPTNUM"] = str(point.tptnum)
             sampled["SAMPLE_METHOD"] = method
-            if predose_mdv1 and point.nominal_time_h == 0 and phase != "POSTDOSE":
-                sampled["MDV" if "mdv" not in sampled else "mdv"] = "1"
+            missing = is_missing_observation(sampled)
+            if missing:
+                not_done = is_not_done(sampled)
+                predose = "PREDOSE" in (phase or label).upper().replace("-", "").replace(" ", "")
+                for field, value in sampled.items():
+                    if field.upper() in {"DV", "CONC", "AVAL", "PCSTRESN", "PCSTRESC", "PCORRES"}:
+                        number = _to_float(value)
+                        if not_done or (number is not None and not (predose and number == 0)):
+                            sampled[field] = ""
+            if missing or (predose_mdv1 and point.nominal_time_h == 0 and phase != "POSTDOSE"):
+                for field in mdv_fields:
+                    sampled[field] = "1"
             out_rows.append(sampled)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

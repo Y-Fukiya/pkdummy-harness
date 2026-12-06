@@ -17,11 +17,13 @@ from typing import Any
 import yaml
 
 try:
-    from assay import is_missing_observation, nca_concentration
+    from assay import converted_concentration, is_missing_observation, measurement_text, nca_concentration
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
+    from nca_units import concentration_multiplier
 except ModuleNotFoundError:
-    from tools.assay import is_missing_observation, nca_concentration
+    from tools.assay import converted_concentration, is_missing_observation, measurement_text, nca_concentration
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
+    from tools.nca_units import concentration_multiplier
 
 
 DEFAULT_TARGETS = ["r_nca", "phoenix_nca", "nonmem", "nlmixr2"]
@@ -68,13 +70,38 @@ def _require(path: Path) -> None:
         raise ValueError(f"Required analysis input not found: {path}")
 
 
+def standardize_nca_concentrations(
+    rows: list[dict[str, str]], *, value_field: str, unit_field: str,
+) -> list[dict[str, str]]:
+    """Match the generated NCA inputs when reading legacy ADPC or NCA CSVs."""
+    observations = []
+    for row in rows:
+        value = _norm(nca_concentration(row, value_field))
+        if value.upper() in {"NA", "NAN", "NULL", "."}:
+            value = ""
+        observations.append((row, value, _norm(row.get(unit_field))))
+    units = {unit for _, value, unit in observations if value}
+    if "" in units and len(units) > 1:
+        raise ValueError(f"Quantified NCA rows mix declared and missing {unit_field} units.")
+    units.discard("")  # Older fixtures with no declared units use ng/mL.
+    for unit in units:
+        concentration_multiplier(unit)
+    target = next(iter(units)) if len(units) == 1 else "ng/mL"
+    result = []
+    for row, value, source in observations:
+        if value and source and source != target:
+            value = measurement_text(converted_concentration(float(value), source, target))
+        result.append({**row, value_field: value, unit_field: target})
+    return result
+
+
 def _r_nca_rows(adpc_rows: list[dict[str, str]]) -> list[dict[str, Any]]:
     return [
         {
             "ID": row.get("USUBJID", ""),
             "TIME": row.get("TIME_H", ""),
-            "CONC": nca_concentration(row, "AVAL"),
-            "CONC_UNIT": row.get("AVALU", ""),
+            "CONC": row["AVAL"],
+            "CONC_UNIT": row["AVALU"],
             "DOSE": row.get("DOSE_MG", ""),
             "DOSE_UNIT": row.get("DOSE_UNIT", ""),
             "ROUTE": row.get("ROUTE", ""),
@@ -94,8 +121,8 @@ def _phoenix_rows(adpc_rows: list[dict[str, str]]) -> list[dict[str, Any]]:
         {
             "Subject": row.get("USUBJID", ""),
             "Time": row.get("TIME_H", ""),
-            "Concentration": nca_concentration(row, "AVAL"),
-            "ConcentrationUnit": row.get("AVALU", ""),
+            "Concentration": row["AVAL"],
+            "ConcentrationUnit": row["AVALU"],
             "Dose": row.get("DOSE_MG", ""),
             "DoseUnit": row.get("DOSE_UNIT", ""),
             "Route": row.get("ROUTE", ""),
@@ -200,15 +227,17 @@ def make_downstream_adapters(
     attach_context(poppk_rows, context, require_existing=has_context)
     files: dict[str, Path] = {}
     warnings: list[str] = []
+    if {"r_nca", "phoenix_nca"}.intersection(target_list):
+        nca_rows = standardize_nca_concentrations(adpc_rows, value_field="AVAL", unit_field="AVALU")
     if "r_nca" in target_list:
         path = out_path / "nca_r.csv"
-        adapter_rows = _r_nca_rows(adpc_rows)
+        adapter_rows = _r_nca_rows(nca_rows)
         attach_context(adapter_rows, context)
         _write_csv(path, adapter_rows, ["ID", "TIME", "CONC", "CONC_UNIT", "DOSE", "DOSE_UNIT", "ROUTE", "ARM", "AGE", "SEX", "WT", "BSA", "CREAT_MG_DL"] + CONTEXT_FIELDS)
         files["r_nca"] = path
     if "phoenix_nca" in target_list:
         path = out_path / "nca_phoenix.csv"
-        adapter_rows = _phoenix_rows(adpc_rows)
+        adapter_rows = _phoenix_rows(nca_rows)
         attach_context(adapter_rows, context)
         _write_csv(path, adapter_rows, ["Subject", "Time", "Concentration", "ConcentrationUnit", "Dose", "DoseUnit", "Route", "Treatment", "NominalTime", "TimePoint", "TimePointNumber"] + CONTEXT_FIELDS)
         files["phoenix_nca"] = path

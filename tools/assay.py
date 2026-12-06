@@ -59,12 +59,13 @@ def is_censored_result(row: dict[str, Any]) -> bool:
     return False
 
 
+def is_not_done(row: dict[str, Any]) -> bool:
+    return any(str(row.get(key) or "").strip().upper() == "NOT DONE" for key in ("PCSTAT", "pcstat"))
+
+
 def is_missing_observation(row: dict[str, Any]) -> bool:
-    """Read the PC or analysis missing-value flag, including older PC exports."""
-    if str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE":
-        return True
-    value = row.get("PCMDV") or row.get("MDV") or row.get("mdv")
-    return _flag_is_set(value)
+    """Honor each declared missing flag, including those in an existing PC export."""
+    return is_not_done(row) or any(_flag_is_set(row.get(key)) for key in ("PCMDV", "pcmdv", "MDV", "mdv"))
 
 
 def nca_concentration(row: dict[str, Any], field: str) -> str:

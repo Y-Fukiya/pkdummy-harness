@@ -138,7 +138,7 @@ python3 tools/validate_simulation.py \
 ```
 
 この検証は `sim_full.csv` から `AUC0-inf`, `Cmax`, `Tmax`, terminal `t1/2` を再計算します。現時点で主に判定に使うのは AUC と t1/2 です。
-入力CSVに `CP_UNIT`, `DV_UNIT`, `CONC_UNIT`, `PCSTRESU` などの単位列がある場合は、レポート表示とCL由来AUC比較の単位換算に使います。単位列がない場合はspecの `model.units.conc` を使い、specにも指定がなければ `ng/mL` を使います。
+入力CSVに `CP_UNIT`, `DV_UNIT`, `CONC_UNIT`, `PCSTRESU` などの単位列がある場合は、レポート表示とCL由来AUC比較の単位換算に使います。単位が空欄の観測行にはspecの `model.units.conc` を使い、specにも指定がなければ `ng/mL` を使います。全観測の濃度スケールを統一してください。`mg/L` と `µg/mL` のように換算係数が等しい単位は併記できます。
 単回投与の計算には0時間以降の観測を用い、AUC0-infには0時間の観測が必要です。CSVに投与イベントを記録した場合は、その時刻も0時間であることを確認します。`targets.auc.type` を指定する場合は `AUC0-inf` とします。シナリオの用量は正のmg値とし、CSVの `DOSE_MG` および投与イベントの `AMT` と照合します。複数用量が混在するときも個人のNCA値を算出します。AUC・Cmaxを目標と照合するには単回投与の用量群ごとに実行してください。反復投与や定常状態の解析には反復投与ワークフローを使います。レポートには相対誤差の警告・失敗閾値を記録します。目標値がゼロの場合は、どの単位でも実測値がゼロのときに一致と判定します。
 
 現行の検査では、ピーク後の連続した濃度から終末相を求めます。個人の最大濃度に対する数値下限以下、負値、BLQ、設定された測定法のLLOQ未満を除き、最後の有効な時点で終わる3点以上の候補を比較します。対数濃度の傾きが負の候補から調整済みR²で区間を選びます。レポートには推定できた人数と、AUCの外挿率が20%を超えた人数も記録します。薬剤別の設定・期間と外挿率は[37剤の検証結果]({{ '/dose-review/' | relative_url }}#sample-validation)で確認できます。
@@ -268,6 +268,8 @@ python3 tools/sample_clinical_timepoints.py \
 | `log-linear` | 終末相などで陽性濃度列をlog-linear補間したい場合。濃度以外の数値列は線形補間する |
 | `exact` | `sim_full.csv` にその時刻が必ず存在する場合 |
 | `nearest` | 補間せず、近い時刻の行を使いたい場合 |
+
+線形・対数線形補間では、区間の片側でも `MDV=1`、`PCMDV=1`、`PCSTAT=NOT DONE`、または定量下限未満のフラグがあれば補間を停止します。完全一致・最近傍の採血では選択した行の欠測状態をPCと解析表に引き継ぎます。
 
 `linear` は濃度も線形補間します。`log-linear` は `CP`, `IPRED`, `DV`, `CONC`, `PCSTRESN`, `PCORRES`, `AVAL` のような陽性濃度列だけをlog-linear補間し、体重などの共変量は線形補間します。正式NCA用の補間・lambda-z判断・AUC methodは下流ツール側で明示してください。
 
@@ -450,6 +452,8 @@ Rscript tools/report_pk_fixture.R \
 
 `tools/make_adnca.R` は、単回投与と反復投与で入力経路を分けた軽量のADNCA-like出力を作ります。単回投与は `ADPC.csv` を再計算し、反復投与は既存の `NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を取り込みます。いずれも同じ `ADPC.csv` から被験者別濃度プロット（linear/log）を作り、反復投与では `NCA_SS_INPUT.csv` の定常状態区間プロットも作ります。
 
+ADPCの濃度単位（`AVALU`）が混在する場合は、`NCA_INPUT.csv` と同じ ng/mL に換算してから、同時点の平均、単回投与のNCA、濃度プロットを計算します。単位が1種類ならその単位を使います。定量対象の全行で単位が未記載の旧ADPCは ng/mL として読み、一部の定量行だけが単位未記載の場合はエラーにします。`MDV=1`、`BLQ=1`、`PCSTAT=NOT DONE` の行はADPCから作るNCAとプロットの両方で除外し、実測された濃度0は残します。旧形式の `PCMDV`、`CENS`、`PCSTAT=BLQ`、元のPC結果の定量下限未満表記も認識します。
+
 ```bash
 # 単回投与
 Rscript tools/make_adnca.R \
@@ -515,6 +519,8 @@ python3 tools/make_downstream_adapters.py \
 | `poppk_nonmem.csv` | NONMEM風control-stream parser確認 |
 | `poppk_nlmixr2.csv` | nlmixr2風parser確認 |
 | `MANIFEST.yml` | adapter出力、件数、注意事項 |
+
+R/Phoenix向けのNCA CSVと下流の簡易NCAでは、旧形式を直接読む場合もBLQ・欠測の濃度を解析から除外します。解析対象の濃度に複数の単位がある場合はng/mLにそろえます。
 
 これは列名や最小列セットを合わせるadapterです。各ツール固有の正式な解析datasetやcontrol streamを保証するものではありません。
 

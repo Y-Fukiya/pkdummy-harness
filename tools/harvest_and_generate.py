@@ -88,7 +88,8 @@ def resolve_job_regimen(repo: Path, name: str, job: dict, default_dose_mg: float
     return route, positive_number(amount, f"{name} dose_mg"), reference
 
 
-def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", setid: Optional[str] = None) -> Dict[str, Any]:
+def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", setid: Optional[str] = None,
+                          dose_mg: Optional[float] = None) -> Dict[str, Any]:
     if not setid:
         hits = search_spls(drug_name, pagesize=25, page=1)
         best = pick_best_setid(drug_name, hits)
@@ -101,12 +102,12 @@ def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: 
 
     xml_bytes = fetch_spl_xml(setid)
     # Pass 1: PK sections only
-    text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True, drug_name=drug_name)
+    text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True, drug_name=drug_name, dose_mg=dose_mg)
     pk_pk = rescue_extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
 
     # Pass 2: if still missing CL/V, broaden to all sections (sometimes CL/V is elsewhere)
     if not pk_pk.get("clearance") or not pk_pk.get("volume"):
-        text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False, drug_name=drug_name)
+        text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False, drug_name=drug_name, dose_mg=dose_mg)
         pk_all = rescue_extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
         # Merge, preferring pass-1 values and using pass-2 to fill gaps
         pk = {
@@ -308,6 +309,9 @@ def derive_reason_codes(
         missing.append("volume")
         codes.append("MISSING_VOLUME")
 
+    if any(item.get("reason") == "unresolved_study_conditions" for item in pk.get("evidence", [])):
+        codes.append("UNRESOLVED_STUDY_CONDITIONS")
+
     # Route-based hint
     if _route_category(route) == "inhalation":
         codes.append("ROUTE_INHALATION")
@@ -437,7 +441,7 @@ def main() -> int:
             if isinstance(job.get("dailymed"), dict):
                 dm_setid = job["dailymed"].get("setid")
             try:
-                dm = harvest_from_dailymed(name, route=route, prefer_basis=prefer_basis, setid=dm_setid)
+                dm = harvest_from_dailymed(name, route=route, prefer_basis=prefer_basis, setid=dm_setid, dose_mg=dose_mg)
                 if not dm.get("ok"):
                     sources_meta.append({"type": "dailymed", "error": dm.get("error") or "unknown_error"})
                 else:

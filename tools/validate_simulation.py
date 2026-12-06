@@ -19,14 +19,14 @@ from typing import Any
 import yaml
 
 try:
-    from .assay import is_censored_result, spec_lloq
+    from .assay import is_censored_result, is_missing_observation, spec_lloq
     from .dose_regimen import positive_number
     from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from .simulation_assessment import uses_held_clearance_assumption
 except ImportError:  # direct script invocation
-    from assay import is_censored_result, spec_lloq
+    from assay import is_censored_result, is_missing_observation, spec_lloq
     from dose_regimen import positive_number
     from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
@@ -198,12 +198,20 @@ def _row_value_case_insensitive(row: dict[str, Any], keys: list[str]) -> str:
 
 
 def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL") -> str:
-    keys = {key.lower() for key in UNIT_COLUMNS}
-    fields = [key for key in rows[0] if key.lower() in keys] if rows else []
-    declared = dict.fromkeys(unit for row in rows for key in fields if (unit := str(row.get(key) or "").strip()))
+    unit_fields = {key.lower() for key in UNIT_COLUMNS}
+    declared = {}
+    for row in rows:
+        if simulation_event_id(row) != 0:
+            continue
+        row_units = [str(value).strip() for field, value in row.items()
+                     if field.lower() in unit_fields and value is not None and str(value).strip()]
+        if row_units:
+            declared.update(dict.fromkeys(row_units))
+        elif not is_missing_observation(row) and not is_censored_result(row):
+            if _concentration(row) is not None or _to_float(row.get("IPRED_0PLUS")) is not None:
+                declared[default] = None
     if not declared:
-        concentration_multiplier(default)
-        return default
+        declared[default] = None
     if len({concentration_multiplier(unit) for unit in declared}) > 1:
         raise ValueError(f"Mixed concentration units in simulation CSV: {list(declared)}")
     return next(iter(declared))
@@ -291,7 +299,7 @@ def compute_subject_metrics(
         if time_h < 0:
             continue  # These single-dose metrics start at the dose time (0 h).
         observations = grouped[sid]
-        if _to_float(row.get("MDV", row.get("mdv"))) == 1:
+        if is_missing_observation(row):
             observations[time_h] = (None, 0.0)
             continue
         if solver_amount_floor_scaled is not None:
@@ -694,8 +702,13 @@ def validate_simulation_rows(
         solver_atol = _to_float(solver_atol)
         units = manifest.get("units") or {}
         multiplier = _to_float(units.get("concentration_multiplier"))
-        if not solver_atol or solver_atol <= 0 or not multiplier or multiplier <= 0 or concentration_multiplier(str(units.get("concentration"))) != concentration_multiplier(concentration_unit):
+        manifest_unit = str(units.get("concentration"))
+        expected_multiplier = concentration_multiplier(manifest_unit)
+        if not solver_atol or solver_atol <= 0 or expected_multiplier != concentration_multiplier(concentration_unit):
             raise ValueError("Invalid mrgsolve solver tolerance or concentration units in the simulation manifest")
+        if multiplier is None or not math.isclose(multiplier, expected_multiplier, rel_tol=1e-9, abs_tol=1e-12):
+            raise ValueError(f"mrgsolve manifest concentration_multiplier={units.get('concentration_multiplier')!r} "
+                             f"is inconsistent with {manifest_unit} (expected {expected_multiplier:g})")
         # The current R runner treats 10*atol as its absolute amount noise band.
         scaled_floor = 10.0 * solver_atol * multiplier
     subject_metrics = compute_subject_metrics(rows, tolerances=tolerances, assay_lloq=assay_lloq,

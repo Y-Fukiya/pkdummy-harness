@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import datetime as _dt
+from decimal import Decimal
 import re
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
-from .pk_extract import CL_UNIT, V_UNIT, NUM, PM, RANGE, is_reference_population
+from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, is_reference_population
 
 import requests
 from lxml import etree
@@ -66,8 +67,47 @@ def fetch_spl_xml(setid: str) -> bytes:
     r.raise_for_status()
     return r.content
 
+@dataclass(frozen=True)
+class _StudyRow:
+    text: str
+    conditions: tuple[tuple[str, str | Decimal], ...]
+    parameter: str
+    estimate: tuple[str, str | Decimal, str]
+
+
+def _dose_mg_from_column(header: str, cell: str) -> Optional[Decimal]:
+    """Match an absolute dose. A bare number needs an explicit mass unit in the heading."""
+    number = re.fullmatch(rf"({NUM})\s*(mg|mcg|[µμu]g|g)?", cell.strip(), re.I)
+    heading = re.fullmatch(
+        r"(?:(?:single|oral|administered|study|nominal) )?(?:dose|dosage|strength)"
+        r"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*(mg|mcg|[µμu]g|g)\s*[)\]]?)?", header.strip(), re.I
+    )
+    if not number or not heading:
+        return None
+    factors = {"g": Decimal(1000), "mg": Decimal(1), "mcg": Decimal("0.001"),
+               "ug": Decimal("0.001"), "µg": Decimal("0.001"), "μg": Decimal("0.001")}
+    scales = {factors[u.lower()] for u in (number[2], heading[1]) if u}
+    return Decimal(number[1]) * scales.pop() if len(scales) == 1 else None
+
+
+def _heading_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Decimal]]]:
+    """Study qualifiers printed once for a whole table or estimate column."""
+    terms = []
+    for match in re.finditer(r"\b(day|visit|period)\s*[:#]?\s*(\d+)\b", text, re.I):
+        terms.append((match[1].casefold(), match[2]))
+    for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
+                             r"\s*[:=]\s*([^(),;]+)", text, re.I):
+        terms.append((match[1].casefold(), match[2].strip().casefold()))
+    if re.search(r"\b(?:monotherapy|alone|plus|co[- ]?administ\w*|concomitant|steady[- ]state)\b", text, re.I) and not terms:
+        terms.append(("study_context", text.strip().casefold()))
+    # An unlabeled mass (e.g. 10 mg), unlike a bare 10, carries its own units.
+    doses = {_dose_mg_from_column("Dose", match[0]) for match in re.finditer(
+        rf"(?<![\w.]){NUM}\s*(?:mg|mcg|[µμu]g|g)\b(?:\s*/\s*[a-z0-9]+)?", text, re.I)}
+    return terms, doses
+
+
 def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool = True, *,
-                                       drug_name: Optional[str] = None) -> str:
+                                       drug_name: Optional[str] = None, dose_mg: Optional[float] = None) -> str:
     """Extract likely PK-related sections as plain text.
 
     Improvements in v0.5:
@@ -101,7 +141,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         key = re.sub(r"\bkilograms?\b", "kg", key)
         return re.sub(r"\s+", "", key).replace("percent", "%").replace("²", "2").replace("^2", "2")
 
-    def _table_to_lines(table_el) -> List[str]:
+    def _table_to_lines(table_el) -> list[str | _StudyRow]:
         """Render SPL tables to text, with extra synthesized 'PKROW' lines.
 
         Why:
@@ -171,7 +211,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         estimate_header = re.compile(r"\b(?:values?|mean|median|estimate|typical)\b", re.I)
         estimates = [j for j, h in enumerate(headers) if j not in {unit_col, param_col}
                      and estimate_header.search(h) and not statistical_header.search(mean_sd_header.sub("mean", h))]
-        audit = ["[[SPL_RAW_TABLE]]", *raw_lines[:200], "[[END_SPL_RAW_TABLE]]"]
+        audit = ["[[SPL_RAW_TABLE]]", *raw_lines, "[[END_SPL_RAW_TABLE]]"]
         multiple_header_rows = len(table_el.xpath("./*[local-name()='thead']/*[local-name()='tr']")) > 1
         spanned_cells = table_el.xpath(".//*[@rowspan and @rowspan != '1' or @colspan and @colspan != '1']")
         if spanned_cells or multiple_header_rows or (headers and len(estimates) != 1):
@@ -189,9 +229,22 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
                               if j not in {param_col, val_col, unit_col}
                               and re.search(r"\b(?:population|cohort|age|(?:patient|subject|participant) (?:sub)?group)\b", h, re.I)]
         analyte_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
-                           and re.fullmatch(r"(?:(?:study|measured) )?(?:analyte|drug|compound)", h, re.I)]
-        context_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
-                           and re.search(r"population|cohort|group|analyte|drug|compound|route|formulation|treatment|intervention|weight", h, re.I)]
+                           and re.fullmatch(r"(?:(?:study|measured|active) )?(?:analyte|drug|compound|ingredient)"
+                                            r"(?: name)?|name of (?:the )?(?:analyte|drug|compound|ingredient)", h, re.I)]
+        dose_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
+                        and re.search(r"\b(?:dose|dosage|strength)\b", h, re.I)]
+        condition_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
+                             and j not in population_columns + analyte_columns + dose_columns
+                             and re.search(r"\b(?:day|period|occasion|visit|arm|group|regimen|condition|treatment|"
+                                           r"intervention|formulation|co[- ]?administration|co[- ]?medication|food|meal|route)\b", h, re.I)]
+        context_columns = sorted(set(population_columns + analyte_columns + dose_columns + condition_columns
+                                     + [j for j, h in enumerate(headers) if "weight" in h.lower()]))
+        heading_terms = []
+        heading_doses = set()
+        for heading in (caption, column):
+            terms, amounts = _heading_conditions(heading)
+            heading_terms.extend(terms)
+            heading_doses.update(amounts)
         mean_with_sd = bool(mean_sd_header.search(column))
 
         # Header units on value column
@@ -201,7 +254,8 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             header_unit_for_val = _extract_unit_from_text(header)
         # 3) Synthesize canonical "PKROW" lines
         start_i = (header_idx + 1) if header_idx is not None else 0
-        kv_lines: List[str] = []
+        kv_lines: list[str | _StudyRow] = []
+        skipped_dose = False
         for row, _ in rows[start_i:]:
             if not row:
                 continue
@@ -210,6 +264,20 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
                 continue
             if any(j >= len(row) or not drug_name or drug_name.casefold() != row[j].casefold() for j in analyte_columns):
                 continue
+            if any(j >= len(row) or not row[j] for j in dose_columns + condition_columns):
+                continue
+            conditions = [*heading_terms, *((headers[j].casefold(), row[j].casefold()) for j in condition_columns)]
+            doses = {_dose_mg_from_column(headers[j], row[j]) for j in dose_columns}
+            doses.update(heading_doses)
+            if doses:
+                if None in doses or len(doses) != 1:
+                    skipped_dose = True
+                    continue
+                reported_dose = doses.pop()
+                if dose_mg is not None and reported_dose != Decimal(str(dose_mg)):
+                    skipped_dose = True
+                    continue
+                conditions.append(("dose_mg", reported_dose))
             row_context = [f"{headers[j]}: {row[j]}" for j in context_columns if j < len(row) and row[j]]
             table_context = ", ".join(part for part in [caption, column, *row_context] if part)
             # Try (param, value, unit)
@@ -245,21 +313,18 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             if not p_clean or not v:
                 continue
 
+            kind = "cl" if re.search(CL_KW, p_clean, re.I) else "v" if re.search(V_KW, p_clean, re.I) else ""
+            estimate = (p_clean.casefold(), Decimal(v) if re.fullmatch(NUM, v, re.I) else v, unit_key(u))
             if table_context:
                 p_clean = f"[{table_context}] {p_clean}"
-            if u:
-                kv_lines.append(f"{p_clean} {v} {u}")
-            else:
-                kv_lines.append(f"{p_clean} {v}")
+            line = f"PKROW: {p_clean} {v} {u}".strip()
+            kv_lines.append(_StudyRow(line, tuple(sorted(set(conditions))), kind, estimate) if conditions else line)
 
-        # Emit PKROW lines first to aid extraction, then the raw lines for audit.
-        out_lines: List[str] = []
-        for kv_line in kv_lines[:120]:
-            out_lines.append("PKROW: " + kv_line)
-        out_lines.extend(audit)
-        return out_lines
+        if not kv_lines and skipped_dose:
+            kv_lines.append("[[SPL_STUDY_CONDITIONS_FOR_REVIEW]]")
+        return [*kv_lines, *audit]
 
-    sections: List[Tuple[str, str]] = []
+    sections = []
     for sec in root.xpath(".//h:section", namespaces=NS):
         title_el = sec.find("h:title", namespaces=NS)
         title = (title_el.text or "").strip() if title_el is not None else ""
@@ -277,24 +342,13 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         narr = _clean(" ".join([t for t in narr_nodes if t and t.strip()]))
 
         # Structured tables
-        table_lines: List[str] = []
+        table_lines = []
         for tbl in text_el.xpath(".//*[local-name()='table']"):
-            tl = _table_to_lines(tbl)
-            if tl:
-                table_lines.extend(tl)  # safety cap per table
+            table_lines.extend(_table_to_lines(tbl))
+        if narr or table_lines:
+            sections.append((title, narr, table_lines))
 
-        txt_parts: List[str] = []
-        if narr:
-            txt_parts.append(narr)
-        if table_lines:
-            txt_parts.append("TABLE: " + " ; ".join(table_lines))
-        txt = _clean(" ".join(txt_parts))
-        if not txt:
-            continue
-        sections.append((title, txt))
-
-    # prioritize likely PK / clinical pharmacology sections
-    keep: List[Tuple[str, str]] = []
+    # Prioritize likely PK / clinical pharmacology sections.
     keys = [
         "CLINICAL PHARMACOLOGY",
         "PHARMACOKINETICS",
@@ -305,11 +359,6 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         "ELIMINATION",
         "EXCRETION",
     ]
-    for title, txt in sections:
-        t = (title or "").upper()
-        if any(k in t for k in keys):
-            keep.append((title, txt))
-
     def _order_key(title: str) -> int:
         t = (title or "").upper()
         if "CLINICAL PHARMACOLOGY" in t:
@@ -326,9 +375,28 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             return 60
         return 99
 
-    if keep and only_pk_sections:
-        keep_sorted = sorted(keep, key=lambda x: _order_key(x[0]))
-        return "\n\n".join([f"## {t}\n{txt}" for t, txt in keep_sorted])
+    if only_pk_sections:
+        relevant = [entry for entry in sections if any(k in entry[0].upper() for k in keys)]
+        if relevant:
+            sections = sorted(relevant, key=lambda entry: _order_key(entry[0]))
 
-    # fallback: return full text (may be huge)
-    return "\n\n".join([f"## {t}\n{txt}" for t, txt in sections])
+    # Compare qualifiers before flattening the table. Neither row order nor proximity
+    # can establish which visit/arm belongs to the requested fixture.
+    study_rows = [row for _, _, lines in sections for row in lines if isinstance(row, _StudyRow)]
+    unique_group = len({row.conditions for row in study_rows}) == 1
+    complete_pair = all(len({row.estimate for row in study_rows if row.parameter == parameter}) == 1
+                        for parameter in ("cl", "v"))
+    rendered = []
+    for title, narrative, lines in sections:
+        output = []
+        for row in lines:
+            if isinstance(row, _StudyRow):
+                if unique_group and (not row.parameter or complete_pair):
+                    output.append(row.text)
+                else:
+                    output.append("[[SPL_STUDY_CONDITIONS_FOR_REVIEW]]")
+            else:
+                output.append(row)
+        body = narrative + (" TABLE: " + " ; ".join(output) if output else "")
+        rendered.append(f"## {title}\n{_clean(body)}")
+    return "\n\n".join(rendered)

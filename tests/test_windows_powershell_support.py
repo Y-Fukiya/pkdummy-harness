@@ -61,6 +61,14 @@ def test_readme_and_acceptance_docs_link_windows_powershell_guide() -> None:
     assert "WINDOWS_POWERSHELL.md" in acceptance
 
 
+def test_windows_guides_run_the_demo_once_after_optional_editable_install() -> None:
+    demo = "python -m tools.pk_fixture_cli run harness_examples/demo_set.yml"
+    for guide in ["docs/WINDOWS_POWERSHELL.md", "docs/en/windows-powershell.md"]:
+        text = (ROOT / guide).read_text(encoding="utf-8")
+        assert text.count(demo) == 1
+        assert text.index("python -m pip install -e .") < text.index(demo)
+
+
 def test_ci_has_windows_powershell_smoke_job() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 

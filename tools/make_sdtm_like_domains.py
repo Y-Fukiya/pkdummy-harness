@@ -26,12 +26,12 @@ from typing import Any
 import yaml
 
 try:
-    from assay import is_censored_result, is_missing_observation, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
+    from assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
     from pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import is_censored_result, is_missing_observation, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
+    from tools.assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
     from tools.pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
@@ -219,7 +219,8 @@ def _pc_result(
 ) -> dict[str, str]:
     row = sample or {}
     limit = lloq_for_unit(lloq, unit)
-    censored = is_censored_result(row)
+    not_done = is_not_done(row)
+    censored = not not_done and is_censored_result(row)
     row_limit = _row_value_case_insensitive(row, ["PCLLOQ", "LLOQ"] + (["LIMIT"] if censored else []))
     if row_limit and _to_float(row_limit) != 0:
         limit = max(limit or 0, positive_number(row_limit, "sample LLOQ"))
@@ -228,8 +229,12 @@ def _pc_result(
     # The fixture can deliberately exclude a measured predose zero with MDV=1.
     # In other MDV rows a numeric placeholder does not represent a measurement.
     excluded = is_missing_observation(row)
-    if excluded and not (_is_predose(row) and conc == 0):
+    if not_done or (excluded and not (_is_predose(row) and conc == 0)):
         conc = None
+    elif excluded and any(field.upper() == "DV" for field in row):
+        # A model prediction of zero cannot restore an absent measured DV.
+        if _to_float(_row_value_case_insensitive(row, ["DV"])) != 0:
+            conc = None
     threshold = measurement_text(limit) if limit is not None else ""
     blq = censored or (conc is not None and limit is not None and conc < limit)
     value = "" if conc is None else measurement_text(conc)
@@ -241,8 +246,9 @@ def _pc_result(
         "PCSTRESC": result,
         "PCSTRESN": "" if blq else value,
         "PCLLOQ": threshold,
-        "PCSTAT": "",
-        "PCREASND": "",
+        "PCSTAT": "NOT DONE" if not_done else "",
+        "PCREASND": _row_value_case_insensitive(row, ["PCREASND"]) if not_done else "",
+        "PCMDV": "1" if excluded else _row_value_case_insensitive(row, ["PCMDV", "MDV"]),
     }
 
 
@@ -669,7 +675,6 @@ def _make_pc(
             **_pc_result(conc, unit, lloq, sample=row),
             "PCORRESU": unit,
             "PCSTRESU": unit,
-            "PCMDV": row.get("MDV") or row.get("mdv") or "",
             "PCDTC": _iso_from_hours(study_start, time_h) if time_h is not None else "",
             "PCTPT": row.get("TPT") or "",
             "PCTPTNUM": row.get("TPTNUM") or "",
@@ -697,7 +702,7 @@ def _clinical_pc_match_map(
     match_map: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     for seq, row in enumerate(clinical_rows, start=1):
         conc = _pc_conc_from_row(row, conc_col=conc_col)
-        if conc is None and not is_censored_result(row) and _to_float(row.get("MDV") or row.get("mdv")) != 1:
+        if conc is None and not is_censored_result(row) and not is_missing_observation(row):
             continue
         usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
         tptnum = _norm_num(row.get("TPTNUM"))
@@ -792,7 +797,7 @@ def _fill_existing_pc_skeleton(
     for row in pc_rows:
         doses = doses_by_subject[row.get("USUBJID")]
         censored = is_censored_result(row)
-        not_done = str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE"
+        not_done = is_not_done(row)
         has_existing = censored or is_missing_observation(row) or any(
             not _is_blank(row.get(key)) for key in ("PCSTRESN", "PCORRES", "PCSTRESC")
         )
@@ -845,7 +850,6 @@ def _fill_existing_pc_skeleton(
                     raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
             result = _pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample)
             row.update(result)
-            row["PCMDV"] = sample.get("MDV") or sample.get("mdv") or ""
             if overwrite_existing_pc_conc:
                 for field in row:
                     if field.upper() in {"CENS", "BLQ"}:
@@ -894,7 +898,7 @@ def _pc_concentration_warnings(clinical_rows: list[dict[str, str]], *, conc_col:
     missing = 0
     for row in clinical_rows:
         conc = _pc_conc_from_row(row, conc_col=conc_col)
-        if conc is None and not is_censored_result(row) and _to_float(row.get("MDV") or row.get("mdv")) != 1:
+        if conc is None and not is_censored_result(row) and not is_missing_observation(row):
             missing += 1
     if missing == 0:
         return []

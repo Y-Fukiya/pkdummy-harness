@@ -102,3 +102,39 @@ def test_nca_summary_preserves_small_positive_values_in_the_reported_unit(tmp_pa
     assert summary["AUC_UNIT"] == f"{unit}*h"
     assert float(summary["CMAX"]) / scale == pytest.approx(0.4)
     assert float(summary["AUCLAST"]) / scale == pytest.approx(0.6)
+
+
+@pytest.mark.parametrize("standalone_nca", [True, False])
+def test_legacy_mixed_concentration_units_are_harmonized_before_nca(tmp_path, standalone_nca):
+    analysis = write_analysis_inputs(tmp_path)
+    first, second = read_csv(analysis / "ADPC.csv")
+    first.update(AVAL="2", AVALU="ng/mL", TIME_H="0")
+    second.update(AVAL="0.004", AVALU="ug/mL", TIME_H="1")
+    final = {**second, "AVAL": "0.002", "TIME_H": "2"}
+    write_csv(analysis / "ADPC.csv", [first, second, final], list(first))
+    if standalone_nca:
+        rows = [{**row, "CONC": row["AVAL"], "CONC_UNIT": row["AVALU"]} for row in [first, second, final]]
+        write_csv(analysis / "NCA_INPUT.csv", rows, list(rows[0]))
+
+    result = run_downstream_smoke(analysis_dir=analysis, out_dir=tmp_path / "downstream")
+    summary = read_csv(result.files["nca_summary_csv"])[0]
+    assert (summary["CMAX"], summary["TMAX_H"], summary["AUCLAST"], summary["AUC_UNIT"]) == ("4", "1", "6", "ng/mL*h")
+    for filename, concentration, unit in (
+        ("nca_r.csv", "CONC", "CONC_UNIT"), ("nca_phoenix.csv", "Concentration", "ConcentrationUnit"),
+    ):
+        values = read_csv(result.out_dir / "adapters" / filename)
+        assert [(row[concentration], row[unit]) for row in values] == [("2", "ng/mL"), ("4", "ng/mL"), ("2", "ng/mL")]
+
+
+@pytest.mark.parametrize(("standalone_nca", "unit_field"), [(True, "CONC_UNIT"), (False, "AVALU")])
+def test_partially_missing_quantified_units_do_not_produce_an_nca_summary(tmp_path, standalone_nca, unit_field):
+    analysis = write_analysis_inputs(tmp_path)
+    rows = read_csv(analysis / "ADPC.csv")
+    if standalone_nca:
+        rows = [{**row, "CONC": row["AVAL"], "CONC_UNIT": row["AVALU"]} for row in rows]
+    rows[1][unit_field] = ""
+    write_csv(analysis / ("NCA_INPUT.csv" if standalone_nca else "ADPC.csv"), rows, list(rows[0]))
+
+    with pytest.raises(ValueError, match=f"mix declared and missing {unit_field} units"):
+        run_downstream_smoke(analysis_dir=analysis, out_dir=tmp_path / "downstream")
+    assert not (tmp_path / "downstream/nca_smoke/NCA_SUMMARY.csv").exists()

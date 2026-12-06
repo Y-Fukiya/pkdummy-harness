@@ -19,16 +19,18 @@ prepare_download_payload <- function(path, source_dir) {
   jsonlite::write_json(app, staged, auto_unbox = TRUE)
   checked <- jsonlite::fromJSON(staged)
   stopifnot(identical(app$name, checked$name), all(checked$type[downloads] == "binary"))
+  # Browser atob() permits only these ASCII whitespace characters in Base64.
+  compact_base64 <- function(value) gsub("[ \t\n\f\r]", "", value)
   for (i in seq_len(nrow(checked))) {
     source <- file.path(source_dir, checked$name[[i]])
     expected <- readBin(source, "raw", n = file.size(source))
     content <- checked$content[[i]]
-    bytes <- switch(checked$type[[i]],
-      text = charToRaw(enc2utf8(content)),
-      binary = jsonlite::base64_dec(content),
+    matches_source <- switch(checked$type[[i]],
+      text = identical(charToRaw(enc2utf8(content)), expected),
+      binary = identical(compact_base64(content), compact_base64(jsonlite::base64_enc(expected))),
       stop("Unknown Shinylive file type: ", checked$type[[i]])
     )
-    if (!identical(bytes, expected)) stop("Export differs from the source file: ", checked$name[[i]])
+    if (!matches_source) stop("Export differs from the source file: ", checked$name[[i]])
   }
   if (!file.rename(staged, path)) stop("Could not replace the verified app payload: ", path)
 }

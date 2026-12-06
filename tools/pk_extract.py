@@ -125,11 +125,16 @@ _ADULT_POPULATION = re.compile(r"\b(?:healthy (?:adult[s]?|volunteers?|subjects?
 
 def is_reference_population(context: str) -> bool:
     """A table row explicitly describing the modeled adult population."""
-    return bool(re.fullmatch(
-        r"(?:(?:healthy |normal |human )*adults?(?: (?:humans?|volunteers?|subjects?|patients?))?|"
-        r"healthy (?:human )?(?:volunteers?|subjects?))(?:\s*\(\s*n\s*=\s*\d+\s*\))?",
-        context.strip(), re.I
-    ))
+    population = re.fullmatch(
+        r"(?:(?:healthy |normal |human )*(?:(?:male|female) )?adults?(?: (?:males?|females?))?"
+        r"(?: (?:humans?|volunteers?|subjects?|patients?|men|women))?|"
+        r"healthy (?:human )?(?:(?:male|female) )?(?:volunteers?|subjects?))"
+        r"(?:\s*[,;(]?\s*(?:(?:aged?|ages?)\s+)?(?P<low>\d{1,3})\s*(?:to|[-–])\s*"
+        r"(?P<high>\d{1,3})\s*(?:years?(?: of age)?|yrs?)\s*\)?)?"
+        r"(?:\s*\(\s*n\s*=\s*\d+\s*\))?", context.strip(), re.I,
+    )
+    return bool(population and (population["low"] is None
+                                or 18 <= int(population["low"]) <= int(population["high"])))
 
 
 def _population_unconfirmed(context: str, multiple_populations: bool) -> bool:
@@ -164,9 +169,9 @@ _OTHER_F_ROUTE = re.compile(
     r"inhal(?:ed|ation)|buccal(?:ly)?|transdermal(?:ly)?|SC|IM)\b", re.I
 )
 _F_CHANGE = re.compile(
-    r"\b(?:low(?:er|est)|high(?:er|est)|less|more|decreas(?:e|ed)|increas(?:e|ed)|"
+    r"\b(?:low(?:er|est)|high(?:er|est)|greater|smaller|less|more|decreas(?:e|ed)|increas(?:e|ed)|"
     r"reduc(?:ed|tion)|change|difference|of that (?:with|of|for|observed|obtained|after)|"
-    r"relative to|of (?:the )?(?:reference|comparator))\b", re.I
+    r"relative to|of (?:the )?(?:reference|comparator|value|exposure))\b", re.I
 )
 
 
@@ -585,6 +590,10 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         "notes": [],
         "diagnostics": {},
     }
+
+    if "[[SPL_STUDY_CONDITIONS_FOR_REVIEW]]" in text:
+        res["evidence"].append({"param": "study_conditions", "reason": "unresolved_study_conditions",
+                                "context": "The SPL rows do not establish a unique matched study group for these estimates."})
 
     # Diagnostics helpers
     pkrow_segs = _extract_pkrow_segments(text)

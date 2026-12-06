@@ -48,11 +48,27 @@ def test_shinylive_export_keeps_download_bytes_and_other_file_types(tmp_path):
         else:
             assert after == before
 
-    bad = next(entry for entry in entries if entry["name"].endswith("samples.csv"))
-    bad["content"] += "\n"
-    path.write_text(json.dumps(entries), encoding="utf-8")
-    previous = path.read_bytes()
-    rejected = subprocess.run(cmd, text=True, capture_output=True)
-    assert rejected.returncode != 0
-    assert "Export differs from the source file: data/test-drug/samples.csv" in rejected.stderr
-    assert path.read_bytes() == previous
+    sample_name = "data/test-drug/samples.csv"
+    sample = next(entry for entry in prepared if entry["name"] == sample_name)
+    canonical = base64.b64encode(files[sample_name][1]).decode()
+    sample["content"] = canonical[:4] + " \t\n\f\r" + canonical[4:]
+    path.write_text(json.dumps(prepared), encoding="utf-8")
+    subprocess.run(cmd, check=True, capture_output=True)
+
+    # Some malformed strings decode to the expected bytes with a lenient R decoder.
+    invalid_entries = [
+        ("text", files[sample_name][1].decode() + "\n"),
+        ("binary", canonical[:4] + "!" + canonical[4:]),
+        ("binary", canonical + "\v"),
+        ("binary", canonical + "\u00a0"),
+        ("binary", canonical + "="),
+        ("binary", canonical.rstrip("=")),
+    ]
+    for kind, bad in invalid_entries:
+        sample.update(type=kind, content=bad)
+        path.write_text(json.dumps(prepared), encoding="utf-8")
+        previous = path.read_bytes()
+        rejected = subprocess.run(cmd, text=True, capture_output=True)
+        assert rejected.returncode != 0
+        assert f"Export differs from the source file: {sample_name}" in rejected.stderr
+        assert path.read_bytes() == previous
