@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tools.run_repeated_oral_demo import _mrgsolve_output_to_repeated_fixture, run_repeated_oral_demo
+from tools.run_repeated_oral_demo import _integrate_profile, _mrgsolve_output_to_repeated_fixture, run_repeated_oral_demo
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +37,10 @@ def has_mrgsolve() -> bool:
         check=False,
     )
     return completed.returncode == 0
+
+
+def test_model_qc_nearly_constant_auc() -> None:
+    assert _integrate_profile([(0, 100.00000000000001), (12, 100.0)]) == pytest.approx(1200, rel=1e-12)
 
 
 def test_mrgsolve_event_conversion_uses_each_events_start_and_rate(tmp_path):

@@ -54,7 +54,7 @@ def clinical_rows() -> list[dict[str, str]]:
     return rows
 
 
-def run_nca(tmp_path: Path, rows: list[dict[str, str]]) -> RepeatedNcaResult:
+def run_nca(tmp_path: Path, rows: list[dict[str, str]], *, trough_times: list[float] | None = None) -> RepeatedNcaResult:
     clinical = tmp_path / "clinical_samples.csv"
     write_csv(clinical, rows, list(rows[0]))
     return make_repeated_nca(
@@ -62,7 +62,7 @@ def run_nca(tmp_path: Path, rows: list[dict[str, str]]) -> RepeatedNcaResult:
         out_dir=tmp_path / "nca",
         analysis_dose_time_h=12.0,
         interval_h=4.0,
-        trough_times_h=[0.0, 120.0, 144.0],
+        trough_times_h=trough_times or [0.0, 120.0, 144.0],
         ss_times_after_dose_h=[0.0, 1.0, 2.0, 4.0],
         partial_intervals_h=[(0.0, 2.0), (2.0, 4.0)],
     )
@@ -176,3 +176,71 @@ def test_make_repeated_nca_requires_stability_qc_trough_points(tmp_path: Path) -
             ss_times_after_dose_h=[0, 12],
             partial_intervals_h=[(0, 12)],
         )
+
+
+@pytest.mark.parametrize(("high", "low", "mean"), [
+    (math.nextafter(100.0, math.inf), 100.0, 100.0),
+    (1e200, 1e-200, 1e200 / (400 * math.log(10))),
+])
+def test_repeated_nca_log_area_for_nearby_and_extreme_concentrations(tmp_path: Path, high: float, low: float, mean: float) -> None:
+    rows = clinical_rows()
+    for row in rows:
+        if row["SSNCAFL"] == "Y":
+            row["DV"] = str(high if row["TAD_H"] == "0.0" else low)
+    result = run_nca(tmp_path, rows)
+    summary = read_csv(result.files["NCA_SS_SUMMARY"])[0]
+    assert float(summary["AUCTAU_SS"]) == pytest.approx(mean + 3 * low, rel=1e-11)
+    assert float(summary["CMAX_SS"]) == high
+    assert float(read_csv(result.files["NCA_SS_INPUT"])[0]["DV"]) == high
+
+
+def test_repeated_nca_keeps_small_positive_concentrations_in_reported_units(tmp_path: Path) -> None:
+    rows = clinical_rows()
+    for row in rows:
+        row.update(DV="1e-14", IPRED="2e-14", DV_UNIT="g/mL")
+    result = run_nca(tmp_path, rows)
+    summary = read_csv(result.files["NCA_SS_SUMMARY"])[0]
+    assert summary["AUC_UNIT"] == "g*h/mL"
+    assert float(summary["AUCTAU_SS"]) == 4e-14
+    assert float(summary["CMAX_SS"]) == 1e-14
+    assert float(read_csv(result.files["TROUGH_SUMMARY"])[0]["IPRED_TROUGH_120H"]) == 2e-14
+
+
+@pytest.mark.parametrize(("field", "invalid"), [
+    ("TAD_H", "2.0"),
+    ("TAD_H", "not a time"),
+    ("TIME_H", "11.0"),
+])
+def test_repeated_nca_rejects_conflicting_sample_times(tmp_path: Path, field: str, invalid: str) -> None:
+    rows = clinical_rows()
+    row = next(row for row in rows if row["TAD_H"] == "1.0")
+    row[field] = invalid
+    with pytest.raises(ValueError, match="TAD_H differs from the sample time"):
+        run_nca(tmp_path, rows)
+    assert not (tmp_path / "nca").exists()
+
+
+@pytest.mark.parametrize("flagged", [True, False])
+def test_troughs_match_within_tolerance_once(tmp_path: Path, flagged: bool) -> None:
+    rows = clinical_rows()
+    trough = next(row for row in rows if row["TIME_H"] == "120.0")
+    trough["TIME_H"] = "120.0000000008"
+    if not flagged:
+        for row in rows:
+            row["TROUGHFL"] = ""
+    result = run_nca(tmp_path, rows)
+    assert read_csv(result.files["TROUGH_SUMMARY"])[0]["DV_TROUGH_120H"] == "9.6"
+
+    duplicate = next(row for row in rows if row["TIME_H"] == "144.0")
+    duplicate["TIME_H"] = "119.9999999992"
+    with pytest.raises(ValueError, match="ambiguous or duplicate trough"):
+        run_nca(tmp_path / "duplicate", rows)
+
+
+def test_trough_between_two_scheduled_targets_is_ambiguous(tmp_path: Path) -> None:
+    rows = clinical_rows()
+    trough = next(row for row in rows if row["TIME_H"] == "120.0")
+    trough["TIME_H"] = "120.0000000008"
+    rows.append(dict(trough, TIME_H="120.0000000015"))
+    with pytest.raises(ValueError, match="ambiguous or duplicate trough"):
+        run_nca(tmp_path, rows, trough_times=[0, 120, 120.0000000015, 144])

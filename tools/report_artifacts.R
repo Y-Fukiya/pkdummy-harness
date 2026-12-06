@@ -9,13 +9,14 @@ yaml_quote <- function(value) {
 }
 
 report_stage <- function(out_dir) {
-  stage <- tempfile(".pk-report-", tmpdir = normalizePath(out_dir, mustWork = TRUE))
+  stage <- tempfile(".pk-report-", tmpdir = normalizePath(out_dir, winslash = "/", mustWork = TRUE))
   if (!dir.create(stage)) stop("Cannot create the report staging directory.", call. = FALSE)
   stage
 }
 
 report_paths <- function(paths, out_dir) {
-  lapply(paths, function(path) if (!is.null(path)) file.path(out_dir, basename(path)))
+  canonical <- normalizePath(out_dir, winslash = "/", mustWork = TRUE)
+  lapply(paths, function(path) if (!is.null(path)) file.path(canonical, basename(path)))
 }
 
 # The writers use quoted scalars in unindented sections. Accept exactly the
@@ -38,15 +39,34 @@ manifest_scalar <- function(lines, section, key) {
   value
 }
 
+# Earlier checksummed manifests recorded --out-dir verbatim. Match the concrete
+# relative directory components against the manifest's current local directory.
+matches_report_directory <- function(parent, canonical) {
+  if (dir.exists(parent) && identical(normalizePath(parent, winslash = "/", mustWork = TRUE), canonical)) return(TRUE)
+  if (.Platform$OS.type == "windows") parent <- chartr("\\", "/", parent)
+  if (grepl("^(/|[A-Za-z]:|~)", parent)) return(FALSE)
+  parts <- strsplit(parent, "/", fixed = TRUE)[[1L]]
+  parts <- parts[nzchar(parts) & parts != "."]
+  if (!length(parts)) return(TRUE)
+  # Only leading parent references can be discarded without guessing how an
+  # intermediate directory or symlink was resolved in the original run.
+  while (length(parts) && parts[[1L]] == "..") parts <- parts[-1L]
+  if (!length(parts)) return(TRUE)
+  if (any(parts == "..")) return(FALSE)
+  endsWith(canonical, paste0("/", paste(parts, collapse = "/")))
+}
+
 # Fixed output names come from the caller. Manifest contents can confirm
 # ownership, never supply an arbitrary path for removal.
 retirable_outputs <- function(out_dir, manifest, purpose, optional) {
   path <- file.path(out_dir, manifest)
-  if (!length(optional) || !file.exists(path) || dir.exists(path)) return(character())
+  if (!length(optional) || !file_test("-f", path)) return(character())
+  link <- Sys.readlink(path)
+  if (!is.na(link) && nzchar(link)) return(character())
   lines <- tryCatch(readLines(path, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
   if (!identical(lines[startsWith(lines, "purpose:")], paste0("purpose: ", purpose)) ||
       !identical(lines[startsWith(lines, "status:")], "status: OK")) return(character())
-  canonical <- normalizePath(out_dir, mustWork = TRUE)
+  canonical <- normalizePath(out_dir, winslash = "/", mustWork = TRUE)
   owned <- vapply(names(optional), function(key) {
     name <- unname(optional[[key]])
     actual <- file.path(out_dir, name)
@@ -54,11 +74,9 @@ retirable_outputs <- function(out_dir, manifest, purpose, optional) {
     if (is.null(declared) || basename(declared) != name || !file_test("-f", actual)) return(FALSE)
     link <- Sys.readlink(actual)
     if (!is.na(link) && nzchar(link)) return(FALSE)
-    parent <- normalizePath(dirname(declared), mustWork = FALSE)
-    if (!identical(parent, canonical)) return(FALSE)
-    if (!any(startsWith(lines, "output_md5:"))) return(TRUE)  # Legacy path-only manifest.
     expected <- manifest_scalar(lines, "output_md5", key)
-    identical(expected, unname(tools::md5sum(actual)))
+    !is.null(expected) && matches_report_directory(dirname(declared), canonical) &&
+      identical(expected, unname(tools::md5sum(actual)))
   }, logical(1))
   unname(optional[owned])
 }

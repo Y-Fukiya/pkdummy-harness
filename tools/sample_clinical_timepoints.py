@@ -34,6 +34,7 @@ else:
 
 
 Method = Literal["exact", "nearest", "linear", "log-linear"]
+ResetOrders = dict[float, list[float | None]]
 DISCRETE_FIELDS = {
     "STUDYID", "SUBJID", "USUBJID", "ID", "ARM", "SEX", "SEX_CHAR",
     "CMT", "ROW_ORDER", "EVID", "MDV", "PCMDV", "PCSTAT", "PCREASND", "CENS", "BLQ", "DOSE_PHASE", "TPTNUM",
@@ -72,7 +73,7 @@ def _format_float(value: float) -> str:
 
 
 def _is_concentration_field(field: str) -> bool:
-    return field.upper() in {"CP", "IPRED", "IPRED_0PLUS", "DV", "CONC", "PCSTRESN", "PCORRES", "AVAL"}
+    return field.upper() in {"CP", "IPRED", "IPRED_0PLUS", "DV", "CONC", "PCSTRESN", "PCSTRESC", "PCORRES", "AVAL"}
 
 
 def _time_col(fieldnames: Iterable[str]) -> str:
@@ -343,9 +344,14 @@ def _merge_row(
         ratio = (target_time - lower_time) / (upper_time - lower_time)
     right_limit = _to_float(lower.get("IPRED_0PLUS"))
     if lower_time == 0 < target_time < upper_time and right_limit is not None:
-        # Start a post-bolus interpolation at the modelled right limit. The
-        # actual predose DV stays on its own observed row.
-        lower = {**lower, **{f: str(right_limit) for f in ("CP", "IPRED", "DV") if f in lower}}
+        # The model has a right limit even when the measured baseline is absent.
+        lower = lower.copy()
+        for field in ("CP", "IPRED"):
+            if field in lower:
+                lower[field] = str(right_limit)
+        measured = _to_float(lower.get("DV"))
+        if measured is not None and math.isfinite(measured):
+            lower["DV"] = str(right_limit)
     nearest = lower if abs(target_time - lower_time) <= abs(upper_time - target_time) else upper
 
     row: dict[str, str] = {}
@@ -362,7 +368,10 @@ def _merge_row(
             continue
         lower_value = _to_float(lower.get(field))
         upper_value = _to_float(upper.get(field))
-        if lower_value is not None and upper_value is not None:
+        if is_concentration and any(value is None or not math.isfinite(value) for value in (lower_value, upper_value)):
+            # A companion model column can still have two usable endpoints.
+            row[field] = ""
+        elif lower_value is not None and upper_value is not None:
             if method == "log-linear" and is_concentration and lower_value > 0 and upper_value > 0:
                 interpolated = math.exp(math.log(lower_value) + ratio * (math.log(upper_value) - math.log(lower_value)))
             else:
@@ -388,6 +397,35 @@ def _merge_row(
         if amount_col in row:
             row[amount_col] = "0"
     return row
+
+
+def _reset_interval_rows(
+    rows: list[dict[str, str]], time_col: str, target_time: float, resets: ResetOrders, method: Method,
+) -> list[dict[str, str]]:
+    """Keep observations in the same state interval after an EVID=3 reset."""
+    lower = max((time for time in resets if time <= target_time), default=-math.inf)
+    upper = min((time for time in resets if time >= target_time), default=math.inf)
+    eligible = []
+    for row in rows:
+        time = float(row[time_col])
+        if time == target_time or lower < time < upper:
+            eligible.append(row)
+        elif time in (lower, upper):
+            # Pre/post-dose labels do not order a collection against a pure reset.
+            order = _to_float(row.get("ROW_ORDER"))
+            if order is None or not math.isfinite(order):
+                continue
+            orders = resets[time]
+            if time < target_time and all(reset is not None and order > reset for reset in orders):
+                eligible.append(row)
+            elif time > target_time and all(reset is not None and order < reset for reset in orders):
+                eligible.append(row)
+    if not eligible:
+        raise ValueError(f"No observation available in the same reset interval at {target_time:g} h.")
+    if method in {"linear", "log-linear"} and float(rows[0][time_col]) <= target_time <= float(rows[-1][time_col]):
+        if not float(eligible[0][time_col]) <= target_time <= float(eligible[-1][time_col]):
+            raise ValueError(f"No observations bracket {target_time:g} h in the same reset interval.")
+    return eligible
 
 
 def _sample_one(
@@ -495,8 +533,9 @@ def _continuous_at_dose(
 def _prepare_dose_phases(
     rows: list[dict[str, str]], fieldnames: list[str], time_col: str, legacy_bolus_arms: set[str] | None,
     infusion_arms: set[str], regimen_route: str,
-) -> tuple[dict[str, list[float]], dict[str, set[float]], dict[str, set[float]]]:
+) -> tuple[dict[str, list[float]], dict[str, set[float]], dict[str, set[float]], dict[str, ResetOrders]]:
     doses: dict[str, set[float]] = defaultdict(set)
+    state_resets: dict[str, ResetOrders] = defaultdict(dict)
     tied_orders: dict[tuple[str, float], list[float]] = defaultdict(list)
     events: dict[tuple[str, float], list[tuple[str, float | None]]] = defaultdict(list)
     continuous_times: dict[str, set[float]] = defaultdict(set)
@@ -504,16 +543,21 @@ def _prepare_dose_phases(
     unordered_resets: dict[str, set[float]] = defaultdict(set)
     for row in rows:
         event = simulation_event_id(row)
-        if event in {1, 4}:
+        if event in {1, 3, 4}:
             subject = simulation_subject_id(row)
             time = _to_float(row[time_col])
             if subject and time is not None and math.isfinite(time):
-                if event == 4:
+                if event in {3, 4}:
                     resets.add((subject, time))
+                order = _to_float(row.get("ROW_ORDER"))
+                if order is not None and not math.isfinite(order):
+                    order = None
+                if event == 3:
+                    state_resets[subject].setdefault(time, []).append(order)
+                    continue
                 doses[subject].add(time)
                 events[subject, time].append((_observed_route(row), _to_float(row.get("RATE") or row.get("rate"))))
-                order = _to_float(row.get("ROW_ORDER"))
-                if order is not None and math.isfinite(order):
+                if order is not None:
                     tied_orders[subject, time].append(order)
 
     # Earlier analytical IV bolus exports contain post-bolus C(0+) at zero.
@@ -542,7 +586,8 @@ def _prepare_dose_phases(
             raise ValueError(f"Conflicting pre/post-dose source labels or event order for subject {subject!r} at {time:g} h.")
         phase = next(iter(explicit), "")
         if not phase and (subject, time) in resets:
-            unordered_resets[subject].add(time)
+            if time in doses.get(subject, ()):
+                unordered_resets[subject].add(time)
         elif not phase and old_analytic and legacy_bolus_arms and row["ARM"] in legacy_bolus_arms:
             phase = "POSTDOSE"
         if phase:
@@ -550,7 +595,7 @@ def _prepare_dose_phases(
             has_phase = True
     if has_phase and "DOSE_PHASE" not in fieldnames:
         fieldnames.append("DOSE_PHASE")
-    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times, unordered_resets
+    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times, unordered_resets, state_resets
 
 
 def sample_clinical_timepoints(
@@ -592,7 +637,7 @@ def sample_clinical_timepoints(
                 row[key] = "" if hours is None else str(hours)
             for key in unit_columns:
                 row[key] = "h"
-    doses_by_subject, continuous_by_subject, unordered_by_subject = _prepare_dose_phases(
+    doses_by_subject, continuous_by_subject, unordered_by_subject, state_resets = _prepare_dose_phases(
         rows, fieldnames, time_col, legacy_bolus_arms, infusion_arms or set(), regimen_route.strip().upper().replace("_", " "),
     )
     grouped = _group_observations(rows, time_col=time_col)
@@ -613,7 +658,9 @@ def sample_clinical_timepoints(
         doses = recorded_doses
         # With no event rows, a declared collection at the single-dose origin
         # still identifies the zero-hour boundary for nearest sampling.
-        if not doses and any(float(row[time_col]) == 0 and dose_phase(row.get("DOSE_PHASE")) for row in subject_rows):
+        if not doses and 0 not in state_resets.get(subject_id, {}) and any(
+            float(row[time_col]) == 0 and dose_phase(row.get("DOSE_PHASE")) for row in subject_rows
+        ):
             doses = [0.0]
         actual_times: set[str] = set()
         for point in sampling_schedule:
@@ -627,8 +674,11 @@ def sample_clinical_timepoints(
             actual_times.add(actual_time)
             label_phase = dose_phase(point.tpt)
             reference = next((time for time in (point.nominal_time_h, target_time) if time in recorded_doses), None)
+            candidates = subject_rows
+            if subject_id in state_resets:
+                candidates = _reset_interval_rows(subject_rows, time_col, target_time, state_resets[subject_id], method)
             sampled = _sample_one(
-                subject_rows,
+                candidates,
                 time_col=time_col,
                 fieldnames=fieldnames,
                 target_time=target_time,

@@ -340,7 +340,7 @@ With `--subjects-csv`, a difference between subject IDs and PC IDs produces a wa
 
 By default the tool reads `DV` or a recorded PC result. An empty measurement stays missing. Legacy files without measurement columns can supply `CP` or `IPRED`. Use `--pc-conc-col` to select a particular column explicitly. Missing concentrations in every row cause an error. Partly missing concentrations produce a warning.
 
-The tool inherits units from columns such as `DV_UNIT`, `DVU`, `CONC_UNIT`, `PCSTRESU` and `PCORRESU`. Use `--pc-conc-unit` to set the unit explicitly.
+The tool reads the unit of the selected column, such as `DV_UNIT` or `PCORRESU`. When both `PCORRES` and `PCSTRESN` are supplied, quantified results retain their respective original and standard units. The sample limit `PCLLOQ` uses `PCSTRESU`. The legacy `LLOQ` and, for censored rows, `LIMIT` use the selected measurement’s unit. An explicit `--pc-conc-unit` accepts equivalent units such as `µg/mL` and `mg/L`.
 
 ```bash
 python3 tools/run_workflow.py \
@@ -467,6 +467,8 @@ When ADPC contains several concentration units (`AVALU`), the script converts va
 Single-dose `AUC0TL` spans the included concentration at dosing (0 h) through the last positive concentration (`TLAST`). Subsequent zero measurements add no area. When the 0 h concentration is unavailable, `AUC0TL`, `AUC0INF`, and `AUCEXTRAP` are empty. Cmax, Tmax, and terminal half-life use the available postdose measurements. Negative-time measurements appear in the plots and are excluded from the single-dose estimates.
 
 The single-dose long and wide tables and subject count include everyone with a concentration record. Subjects with all measurements missing or censored have `N_OBS=0` and blank PK estimates. Plots use only included measurements. If no subject has a usable concentration, the script reports an error.
+
+A rerun removes obsolete steady-state plots or Word outputs only when their checksums match the previous manifest. Files from older manifests without checksums and files replaced after generation are kept.
 
 ```bash
 # Single dose

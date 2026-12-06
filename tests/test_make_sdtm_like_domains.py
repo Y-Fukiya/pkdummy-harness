@@ -1171,3 +1171,67 @@ def test_excluded_predose_does_not_substitute_a_model_zero_for_missing_measureme
     predose = read_csv(domains.files["PC"])[0]
     assert predose["PCSTRESN"] == expected
     assert predose["PCMDV"] == "1"
+
+
+@pytest.mark.parametrize(("selected", "override", "shell"), [
+    ("DV", "ug/mL", False), ("DV", "mg/L", False),
+    ("PCORRES", "ng/mL", False), ("DV", None, True),
+])
+def test_original_and_standard_results_keep_their_units_and_sample_limit(tmp_path, selected, override, shell):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)
+    for row, original, standardized in zip(rows, ("0", "12.0", "", "9"), ("0", ".012", "", ".009")):
+        row.update(DV="", DV_UNIT="ng/mL", PCORRES=original, PCORRESU="ng/mL",
+                   PCSTRESN=standardized, PCSTRESU="µg/mL",
+                   PCLLOQ=".010" if row["TIME_H"] == "1" else "")
+    write_csv(samples, rows, list(rows[0]))
+    skeleton = None
+    if shell:
+        skeleton = tmp_path / "skeleton.csv"
+        visits = [dict(USUBJID=row["USUBJID"], PCTPTNUM=row["TPTNUM"], PCORRESU="ng/mL", PCSTRESU="ug/mL")
+                  for row in rows]
+        write_csv(skeleton, visits, list(visits[0]))
+
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm",
+                                    pc_conc_col=selected, pc_conc_unit=override, pc_csv=skeleton)
+    output = read_csv(result.files["PC"])
+    standard_unit = "ug/mL" if shell else ("µg/mL" if selected == "PCORRES" else override)
+    assert (output[1]["PCORRES"], output[1]["PCORRESU"], output[1]["PCSTRESN"], output[1]["PCSTRESU"]) == (
+        "12.0", "ng/mL", "0.012", standard_unit)
+    assert (output[3]["PCORRES"], output[3]["PCSTRESC"], output[3]["PCLLOQ"], output[3]["PCSTRESN"]) == (
+        "<10", "<0.01", "0.01", "")
+
+
+def test_skeleton_keeps_the_time_of_a_missing_measurement_and_distinguishes_unmatched_visits(tmp_path):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "skeleton.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)[:2]
+    missing = {**rows[1], "TPTNUM": "5", "TPT": "4 h", "TIME_H": "4", "NOMTIME_H": "4", "DV": "", "IPRED": "777"}
+    write_csv(samples, [*rows, missing], list(missing))
+    visits = [{"USUBJID": missing["USUBJID"], "PCTPTNUM": number} for number in ("1", "2", "5", "6")]
+    write_csv(skeleton, visits, list(visits[0]))
+    kwargs = dict(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton, out_dir=tmp_path / "sdtm")
+
+    domains = make_sdtm_like_domains(**kwargs)
+    missing_pc, unmatched = read_csv(domains.files["PC"])[2:]
+    assert (missing_pc["TIME_H"], missing_pc["PCELTM"], missing_pc["PCMDV"], missing_pc["PCSTRESN"]) == ("4.0", "PT4H", "1", "")
+    assert unmatched["TIME_H"] == unmatched["PCSTRESN"] == ""
+    assert any("1/4 blank concentration rows without a matching clinical sample" in w for w in domains.warnings)
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    adpc = next(row for row in read_csv(analysis.files["ADPC"]) if row["TPTNUM"] == "5")
+    nca = next(row for row in read_csv(analysis.files["NCA_INPUT"]) if row["TIME_H"] == "4")
+    pop = next(row for row in read_csv(analysis.files["POPPK_INPUT"]) if row["TIME"] == "4")
+    assert (adpc["TIME_H"], adpc["MDV"], adpc["AVAL"]) == ("4", "1", "")
+    assert (nca["MDV"], nca["CONC"], pop["MDV"], pop["DV"]) == ("1", "", "1", "")
+
+    write_csv(samples, [*rows, missing, missing], list(missing))
+    with pytest.raises(ValueError, match="multiple samples"):
+        make_sdtm_like_domains(**kwargs)
+    write_csv(samples, [*rows, missing], list(missing))
+    visits[2]["TIME_H"] = "7"
+    write_csv(skeleton, visits, list(visits[2]))
+    with pytest.raises(ValueError, match="Existing PC keys conflict"):
+        make_sdtm_like_domains(**kwargs)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 from typing import Any
 
 
@@ -63,18 +64,30 @@ def _finite_time(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _recorded_hours(value: Any, factor: float) -> float | None:
+    number = _finite_time(value)
+    if number is None or factor == 1:
+        return number
+    # Convert the recorded decimal before rounding to hours. A rounded binary
+    # minutes-to-hours multiplier, for example, puts 111 min just before 1.85 h.
+    decimal_time = Decimal(value.strip()) if isinstance(value, str) else Decimal(str(number))
+    if factor in (1 / 60, 1 / 3600):
+        return float(decimal_time / (60 if factor == 1 / 60 else 3600))
+    return float(decimal_time * Decimal(str(factor)))
+
+
 def simulation_time_hours(row: dict[str, Any], factor: float) -> float | None:
     times = [value for key in ("time", "TIME") if (value := row.get(key)) is not None
              and str(value).strip().upper() not in {"", "NA", "NAN", "NULL", "."}]
-    recorded = _finite_time(times[0]) if times else None
+    recorded = _recorded_hours(times[0], factor) if times else None
     if len(times) == 2:
-        alternate = _finite_time(times[1])
+        alternate = _recorded_hours(times[1], factor)
         if recorded is None or alternate is None or not math.isclose(
-            recorded * factor, alternate * factor, rel_tol=1e-9, abs_tol=1e-10,
+            recorded, alternate, rel_tol=1e-9, abs_tol=1e-10,
         ):
             raise ValueError(f"Conflicting simulation time/TIME values: {times[0]!r} and {times[1]!r}")
     hours = _finite_time(row.get("TIME_H"))
-    converted = recorded * factor if recorded is not None else hours
+    converted = recorded if recorded is not None else hours
     if hours is not None and converted is not None and not math.isclose(hours, converted, rel_tol=1e-9, abs_tol=1e-10):
         raise ValueError("TIME_H conflicts with the recorded time and TIME_UNIT")
     return converted

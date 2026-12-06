@@ -219,3 +219,33 @@ def test_baseline_compares_timezone_aware_datetimes_with_a_naive_study_origin():
     ]
     _flag_pc_baseline(pc, [{"USUBJID": "S", "EXSTDTC": "2026-01-01T08:00:00Z"}], datetime(2026, 1, 1))
     assert [r["PCBLFL"] for r in pc] == ["Y", ""]
+
+
+@pytest.mark.parametrize(("dv", "limits", "expected", "blq"), [
+    ("20", {"PCLLOQ": ".010"}, "0.02", "0"),
+    ("20", {"LLOQ": "10"}, "0.02", "0"),
+    ("20", {"LLOQ": "10", "PCLLOQ": ".010"}, "0.02", "0"),
+    ("10", {"LLOQ": "10", "PCLLOQ": ".010"}, "0.01", "0"),
+    ("9", {"LLOQ": "10", "PCLLOQ": ".010"}, "", "1"),
+    ("", {"CENS": "1", "LIMIT": "10", "PCLLOQ": ".010"}, "", "1"),
+    ("", {"PCMDV": "1", "LLOQ": "10", "PCLLOQ": ".010"}, "", "0"),
+    ("", {"LLOQ": "10", "PCLLOQ": ".010"}, "", "0"),
+])
+def test_legacy_limit_follows_the_selected_measurement_in_clinical_and_external_pc(dv, limits, expected, blq):
+    from tools.make_analysis_inputs import _pc_observation
+
+    row = {"DV": dv, "DV_UNIT": "ng/mL", "PCSTRESN": "", "PCSTRESU": "µg/mL", "IPRED": "777", **limits}
+    pc = _pc_result(float(dv) if dv else None, "ng/mL", None, sample=row, field="DV")
+    assert (pc["PCSTRESN"], pc["PCSTRESU"], pc["PCLLOQ"]) == (expected, "µg/mL", "0.01")
+    assert _pc_observation(row) == _pc_observation(pc) == (expected, "µg/mL", blq, .01)
+
+
+@pytest.mark.parametrize("mismatch", [{"LLOQ": "11"}, {"CENS": "1", "LIMIT": "11"}])
+def test_legacy_and_standard_limits_disagree_after_converting_their_units(mismatch):
+    from tools.make_analysis_inputs import _pc_observation
+
+    row = {"DV": "20", "DV_UNIT": "ng/mL", "PCSTRESN": "", "PCSTRESU": "µg/mL", "PCLLOQ": ".010", **mismatch}
+    with pytest.raises(ValueError, match="Conflicting PC censoring limits"):
+        _pc_result(20, "ng/mL", None, sample=row, field="DV")
+    with pytest.raises(ValueError, match="Conflicting PC censoring limits"):
+        _pc_observation(row)

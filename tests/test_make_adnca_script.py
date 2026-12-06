@@ -186,6 +186,8 @@ def test_generated_predose_mdv_input_produces_adnca(tmp_path: Path) -> None:
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
 def test_auc_starts_at_dose_and_ends_at_last_positive_concentration(tmp_path: Path) -> None:
     profiles = {
+        "nearly_constant": [(0, "100.000000000001"), (12, "100")],
+        "large_ratio": [(0, "1e200"), (12, "1e-200")],
         "standard": [(0, 0), (1, 4), (2, 2), (3, 1)],
         "extended": [(-1, 900), (0, 0), (1, 4), (2, 2), (3, 1), (4, 0)],
         "unanchored": [(-1, 900), (1, 4), (2, 2), (3, 1)],
@@ -198,6 +200,8 @@ def test_auc_starts_at_dose_and_ends_at_last_positive_concentration(tmp_path: Pa
     result = run_adnca(["--adpc", str(adpc), "--out-dir", str(tmp_path / "adnca")])
     assert result.returncode == 0, result.stdout
     table = {(r["USUBJID"], r["PARAMCD"]): r["AVAL"] for r in read_csv(tmp_path / "adnca/ADNCA.csv")}
+    assert float(table["nearly_constant", "AUC0TL"]) == pytest.approx(1200, rel=1e-12)
+    assert float(table["large_ratio", "AUC0TL"]) == pytest.approx(12e200 / (400 * math.log(10)), rel=1e-12)
     for key in ("AUC0TL", "AUC0INF", "AUCEXTRAP", "CLAST", "TLAST", "CMAX", "TMAX", "HL_LAMZ"):
         assert table["standard", key] == table["extended", key]
     assert float(table["extended", "AUC0TL"]) == pytest.approx(2 + 3 / math.log(2))
@@ -341,6 +345,21 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
     assert unit_completed.returncode == 0, unit_completed.stdout
     unit_adnca = read_csv(unit_out / "ADNCA.csv")
     assert {row["AVALU"] for row in unit_adnca if row["PARAMCD"] in {"CMAXSS", "TRG24H"}} == {"mg/L"}
+
+    small_analysis = tmp_path / "small_auc"
+    shutil.copytree(analysis, small_analysis)
+    small_ss = read_csv(small_analysis / "NCA_SS_SUMMARY.csv")
+    for row in small_ss:
+        row["AUC_UNIT"] = "g*h/mL"
+        for field in ("AUC0_4_SS", "AUC4_12_SS", "AUCTAU_SS", "CMAX_SS", "CMIN_SS", "CPREDOSE_SS", "CTROUGH_SS", "CAVG_SS"):
+            row[field] = str(float(row[field]) * 1e-9)
+    write_csv(small_analysis / "NCA_SS_SUMMARY.csv", small_ss, ss_fields)
+    small_completed = run_adnca(["--analysis-dir", str(small_analysis), "--out-dir", str(tmp_path / "small_adnca")])
+    assert small_completed.returncode == 0, small_completed.stdout
+    small_ss[0]["AUCTAU_SS"] = str(2 * float(small_ss[0]["AUCTAU_SS"]))
+    write_csv(small_analysis / "NCA_SS_SUMMARY.csv", small_ss, ss_fields)
+    wrong_total = run_adnca(["--analysis-dir", str(small_analysis), "--out-dir", str(tmp_path / "wrong_auc")])
+    assert wrong_total.returncode != 0 and "does not equal the sum of its partial-AUC columns" in wrong_total.stdout
 
     # Re-express one steady-state value in µg/mL without changing the physical profile.
     mixed_input = [row.copy() for row in ss_input_rows]

@@ -25,6 +25,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.cli_output import print_cli_message
 from tools.nca_units import concentration_multiplier
 from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_demo_assays
 from tools.run_directory import reserve_run_directory
@@ -643,15 +644,15 @@ def main(argv: list[str] | None = None) -> int:
             n_subjects_override=args.n_subjects,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Demo set: {result.status}")
-    print(f"Output directory: {result.out_dir}")
-    print(f"summary_csv: {result.files['summary_csv']}")
-    print(f"summary_md: {result.files['summary_md']}")
+    print_cli_message(f"Demo set: {result.status}")
+    print_cli_message(f"Output directory: {result.out_dir}")
+    print_cli_message(f"summary_csv: {result.files['summary_csv']}")
+    print_cli_message(f"summary_md: {result.files['summary_md']}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     return 1 if result.status == "FAILED" else 0
 
 

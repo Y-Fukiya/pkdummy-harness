@@ -668,6 +668,16 @@ def test_grouped_dose_cannot_supply_a_different_cl(tmp_path, monkeypatch, dose_t
     ("Dose (mg)", "10", 10, "After a 10 mg kg⁻¹ dose", "After a 10-mg dose"),
     ("Dose (mg)", "10", 10, "After a 10 mg kg-1 dose", "After a 10-mg dose"),
     ("Day of study", "1", 10, "On Days 2 and 7", "On Day 1"),
+    ("Dose (mg)", "10", 10, "Pooling the groups given 2, 5, 10 mg", "On Day 1, 10 mg was administered"),
+    ("Day of study", "1", 10, "Pooling samples on Day 1 and 7", "On Day 1, 8 healthy adults were studied"),
+    ("Day of study", "1", 10, "On Day 7", "On Day 1, 8 of 10 evaluable healthy adults had complete profiles"),
+    ("Day of study", "1", 10, "On Day 7", "On Day 1, 8 out of the 10 enrolled subjects completed follow-up"),
+    ("Day of study", "1", 10, "On Day 1.5", "On Day 1.0"),
+    ("Dose (mg)", "10", 10, "After a 10 mg (per kg body weight) dose", "After a 10-mg dose (2 tablets)"),
+    ("Dose (mg)", "10", 10, "Dose (mg): 2, 5, 10", "Dose (mg): 10"),
+    ("Dose (mg)", "2", 2, "After a 1/2-mg dose", "After a 2-mg dose"),
+    ("Dose (mg)", "2", 2, "After a 1⁄2-mg dose", "After a 2-mg dose"),
+    ("Dose (mg)", "2", 2, "After a ½-mg dose", "After a 2-mg dose"),
 ])
 def test_qualified_f_selects_the_applicable_source(tmp_path, monkeypatch, header, cell, job_dose, wrong, right):
     table = stratified_spl(header, [("Systemic clearance", cell, "4", "L/h"), ("Systemic volume of distribution", cell, "18", "L")])
@@ -676,7 +686,9 @@ def test_qualified_f_selects_the_applicable_source(tmp_path, monkeypatch, header
     monkeypatch.setattr(harvest, "efetch_pubmed_abstract", lambda pmid: f"{right}, absolute oral bioavailability was 50%.")
     code, job = run_spl_job(tmp_path, monkeypatch, body, pubmed={"pmid": "1234"}, dose_mg=job_dose)
     assert code == 0 and job["pk"]["bioavailability_frac"] == 0.5
-    pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+    folder = tmp_path / "drugs/candidate"
+    pk = yaml.safe_load((folder / "pk.yml").read_text(encoding="utf-8"))
+    assert yaml.safe_load((folder / "spec_pk1_oral.yml").read_text(encoding="utf-8"))["model"]["theta"]["F1"] == 0.5
     assert pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == "pubmed"
     assert wrong in pk["pk_raw"]["text"]
 

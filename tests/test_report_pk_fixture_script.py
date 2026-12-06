@@ -388,3 +388,81 @@ scope$publish_report(args[2], args[3], c("first.csv", "second.csv"))
     assert (out / "first.csv").read_text() == "previous"
     assert (other / "first.csv").read_text() == "neighbor"
     assert not (out / ".pk-report-publish").exists() and not (out / "second.csv").exists()
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_relative_report_receipts_are_local_to_the_old_output_directory(tmp_path: Path) -> None:
+    import hashlib
+
+    create = tmp_path / "original job"
+    rerun = tmp_path / "other job"
+    rerun.mkdir()
+    out = create / "plots [A]"
+    out.mkdir(parents=True)
+    adpc = tmp_path / "ADPC.csv"
+    rows = [{"USUBJID": "S1", "TIME_H": time, "AVAL": value, "AVALU": "ng/mL"}
+            for time, value in [(0, 0), (1, 4)]]
+    write_csv(adpc, rows, list(rows[0]))
+    cmd = ["Rscript", str(ROOT / "tools/make_adnca.R"), "--adpc", str(adpc), "--out-dir"]
+    subprocess.run(cmd + [out.name], cwd=create, capture_output=True, check=True)
+    manifest = out / "ADNCA_MANIFEST.yml"
+    current = yaml.safe_load(manifest.read_text())
+    assert all(Path(path).is_absolute() and Path(path).parent == out.resolve()
+               for path in current["outputs"].values() if path)
+
+    linear = out / "steady_state_profile_linear.png"
+    log = out / "steady_state_profile_log.png"
+    old = ('purpose: adam_nca_fixture_with_concentration_plots\nstatus: OK\noutputs:\n'
+           f'  steady_state_profile_linear_png: "{out.name}/{linear.name}"\n'
+           f'  steady_state_profile_log_png: "{out.name}/{log.name}"\n')
+    linear.write_bytes(b"earlier linear")
+    log.write_bytes(b"earlier log")
+    manifest.write_text(old)
+    subprocess.run(cmd + [str(out)], cwd=rerun, capture_output=True, check=True)
+    assert linear.read_bytes() == b"earlier linear" and log.read_bytes() == b"earlier log"
+
+    # A checksum-bearing relative receipt still identifies the local figure even
+    # if the same relative output name exists under the new working directory.
+    other = rerun / out.name
+    other.mkdir()
+    (other / linear.name).write_bytes(b"other job's figure")
+    linear.write_bytes(b"earlier linear")
+    log.write_bytes(b"manually replaced log plot")
+    manifest.write_text(old + "output_md5:\n" +
+                        f'  steady_state_profile_linear_png: "{hashlib.md5(linear.read_bytes()).hexdigest()}"\n' +
+                        f'  steady_state_profile_log_png: "{hashlib.md5(b"earlier log").hexdigest()}"\n')
+    subprocess.run(cmd + [str(out)], cwd=rerun, capture_output=True, check=True)
+    assert not linear.exists() and log.read_bytes() == b"manually replaced log plot"
+    assert (other / linear.name).read_bytes() == b"other job's figure"
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_external_manifest_symlink_cannot_retire_a_local_figure(tmp_path: Path) -> None:
+    import hashlib
+
+    out = tmp_path / "results"
+    previous = tmp_path / "archive" / out.name
+    out.mkdir()
+    previous.mkdir(parents=True)
+    figure = out / "steady_state_profile_linear.png"
+    figure.write_bytes(b"user's own figure")
+    manifest = previous / "ADNCA_MANIFEST.yml"
+    digest = hashlib.md5(figure.read_bytes()).hexdigest()
+    original = ('purpose: adam_nca_fixture_with_concentration_plots\nstatus: OK\n'
+                f'outputs:\n  steady_state_profile_linear_png: "{out.name}/{figure.name}"\n'
+                f'output_md5:\n  steady_state_profile_linear_png: "{digest}"\n')
+    manifest.write_text(original)
+    try:
+        (out / manifest.name).symlink_to(manifest)
+    except OSError as exc:
+        pytest.skip(f"Symlinks are unavailable: {exc}")
+    adpc = tmp_path / "ADPC.csv"
+    rows = [{"USUBJID": "S1", "TIME_H": time, "AVAL": value, "AVALU": "ng/mL"}
+            for time, value in [(0, 0), (1, 4)]]
+    write_csv(adpc, rows, list(rows[0]))
+    subprocess.run(["Rscript", str(ROOT / "tools/make_adnca.R"), "--adpc", str(adpc), "--out-dir", out.name],
+                   cwd=tmp_path, capture_output=True, check=True)
+    assert figure.read_bytes() == b"user's own figure"
+    assert manifest.read_text() == original
+    assert not (out / manifest.name).is_symlink()
+    assert yaml.safe_load((out / manifest.name).read_text())["outputs"]["steady_state_profile_linear_png"] is None

@@ -212,6 +212,28 @@ def test_bolus_off_grid_samples_remain_on_postdose_curve(tmp_path):
         assert float(after["DV"]) == pytest.approx(expected)
 
 
+@pytest.mark.parametrize(("method", "midpoint"), [("linear", 36), ("log-linear", 512 ** 0.5)])
+@pytest.mark.parametrize("baseline", ["", "NA", "0", None])
+def test_bolus_right_limit_preserves_absent_measurements(tmp_path, method, midpoint, baseline):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    rows = [
+        {"ID": "1", "time": "0", "IPRED": "0", "IPRED_0PLUS": "64", "DOSE_PHASE": "PREDOSE"},
+        {"ID": "1", "time": "1", "IPRED": "8", "IPRED_0PLUS": "", "DOSE_PHASE": "POSTDOSE"},
+    ]
+    if baseline is not None:
+        rows[0]["DV"], rows[1]["DV"] = baseline, "8"
+    write_csv(raw, rows, list(rows[0]))
+    sample_clinical_timepoints(raw, out, times_h=[0, 0.5, 1], method=method)
+    zero, middle, end = read_csv(out)
+    assert (zero["IPRED"], end["IPRED"]) == ("0", "8")
+    assert float(middle["IPRED"]) == pytest.approx(midpoint)
+    if baseline is None:
+        assert "DV" not in middle
+    else:
+        assert (zero["DV"], end["DV"]) == (baseline, "8")
+        assert middle["DV"] == (middle["IPRED"] if baseline == "0" else "")
+
+
 def test_older_analytical_bolus_is_not_relabelled_predose(tmp_path):
     raw = tmp_path / "old.csv"
     raw.write_text(
@@ -481,3 +503,64 @@ def test_explicit_right_limit_can_anchor_after_a_reset_with_unordered_observatio
     raw.write_text("ID,time,EVID,DV,IPRED_0PLUS\n1,0,0,100,6\n1,0,4,,\n1,0.5,0,2,\n")
     sample_clinical_timepoints(raw, out, times_h=[0, 0.25], method="linear")
     assert [row["DV"] for row in read_csv(out)] == ["100", "4"]
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear", "nearest"])
+def test_state_reset_starts_a_new_sampling_interval_without_a_dose(tmp_path, method):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,EVID,DV\n1,0.75,0,15\n1,0.95,0,16\n1,1,3,\n1,1.25,0,0\n1,1.75,0,0\n")
+    if method == "nearest":
+        sample_clinical_timepoints(raw, out, times_h=[1.05], method=method)
+        assert read_csv(out)[0]["DV"] == "0"
+    else:
+        with pytest.raises(ValueError, match="same reset interval"):
+            sample_clinical_timepoints(raw, out, times_h=[1.05], method=method)
+    sample_clinical_timepoints(raw, out, times_h=[0.85, 1.5], method=method)
+    assert [row.get("DOSE_PHASE", "") for row in read_csv(out)] == ["", ""]
+    assert 15 <= float(read_csv(out)[0]["DV"]) <= 16 and read_csv(out)[1]["DV"] == "0"
+
+
+@pytest.mark.parametrize(("reset_order", "obs_order", "after"),
+                         [("", "", "3"), ("5", "4", "3"), ("5", "6", "21")])
+def test_at_reset_only_event_an_observation_needs_order_for_off_grid_use(tmp_path, reset_order, obs_order, after):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text(f"ID,time,EVID,ROW_ORDER,DV,DOSE_PHASE\n1,0.5,0,,22,POSTDOSE\n1,1,3,{reset_order},,\n"
+                   f"1,1,0,{obs_order},21,POSTDOSE\n1,1.5,0,,3,POSTDOSE\n")
+    sample_clinical_timepoints(raw, out, times_h=[1, 1.1], method="nearest")
+    assert [row["DV"] for row in read_csv(out)] == ["21", after]
+    with pytest.raises(ValueError, match="No exact"):
+        sample_clinical_timepoints(raw, out, times_h=[1.1], method="exact")
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear"])
+def test_blank_measurement_cannot_be_replaced_by_an_interpolation_endpoint(tmp_path, method):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,DV,PCSTRESC,IPRED\n001,1,12,12,12\n001,2,,,3\n")
+    sample_clinical_timepoints(raw, out, times_h=[1, 1.25, 1.75, 2], method=method)
+    rows = read_csv(out)
+    assert [row["DV"] for row in rows] == [row["PCSTRESC"] for row in rows] == ["12", "", "", ""]
+    assert all(float(row["IPRED"]) > 0 for row in rows)
+
+
+@pytest.mark.parametrize("method", ["exact", "nearest", "linear", "log-linear"])
+@pytest.mark.parametrize(("unit", "time"), [("min", "111"), ("sec", "6660")])
+def test_converted_event_time_agrees_with_the_fractional_hour_schedule(tmp_path, method, unit, time):
+    raw, out, plan = tmp_path / "raw.csv", tmp_path / "sample.csv", tmp_path / "plan.csv"
+    raw.write_text(f"ID,TIME,TIME_UNIT,EVID,DV,ROW_ORDER\n001,{time},{unit},0,14,1\n001,{time},{unit},1,,2\n")
+    plan.write_text("NOMTIME_H,TPT,TPTNUM\n1.85,Pre-dose,2.125\n")
+    sample_clinical_timepoints(raw, out, schedule=load_schedule_csv(plan), method=method)
+    row, = read_csv(out)
+    assert [row[key] for key in ("TIME_H", "NOMTIME_H", "TIME", "DV", "DOSE_PHASE", "ID", "TPTNUM")] == [
+        "1.85", "1.85", "1.85", "14", "PREDOSE", "001", "2.125"]
+
+
+def test_minute_conversion_preserves_distinct_observations_on_either_side_of_an_event(tmp_path):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,TIME,TIME_UNIT,EVID,DV\n001,110.999999999994,min,0,7\n001,111,min,1,\n"
+                   "001,111.000000000006,min,0,21\n")
+    times = [1.8499999999999, 1.8500000000001]
+    sample_clinical_timepoints(raw, out, times_h=times, method="exact")
+    assert [(float(r["TIME_H"]), r["DV"]) for r in read_csv(out)] == list(zip(times, ["7", "21"]))
+    raw.write_text("ID,TIME,TIME_UNIT,EVID,DV\n001,110.999999999994,min,0,7\n001,111,min,1,\n")
+    with pytest.raises(ValueError, match="No exact"):
+        sample_clinical_timepoints(raw, out, times_h=times[1:], method="exact")

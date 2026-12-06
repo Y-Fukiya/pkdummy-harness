@@ -181,9 +181,12 @@ log_down_trap <- function(t1, c1, t2, c2) {
   dt <- t2 - t1
   if (dt <= 0) stop("NCA profile times must be strictly increasing.", call. = FALSE)
   if (c1 > 0 && c2 > 0 && c2 < c1) {
-    return((c1 - c2) / log(c1 / c2) * dt)
+    change <- c1 - c2
+    relative_change <- change / c2
+    log_ratio <- if (is.finite(relative_change)) log1p(relative_change) else log(c1) - log(c2)
+    return((change / log_ratio) * dt)
   }
-  (c1 + c2) / 2 * dt
+  (c1 + (c2 - c1) / 2) * dt
 }
 
 auc_profile <- function(time, conc) {
@@ -392,8 +395,10 @@ repeated_nca <- function(analysis_dir, scheduled, covs) {
       stop(paste("NCA_SS_SUMMARY.csv has missing/non-finite values in", field, "or reports an unquantifiable result."), call. = FALSE)
     }
   }
-  auc_sum <- rowSums(ss[auc_sources])
-  if (any(abs(ss$AUCTAU_SS - auc_sum) > 1e-8 * pmax(1, abs(ss$AUCTAU_SS)), na.rm = TRUE)) {
+  auc_sum <- rowSums(ss[auc_sources])[full_auc]
+  auc_total <- ss$AUCTAU_SS[full_auc]
+  auc_scale <- pmax(abs(auc_total), abs(auc_sum))
+  if (any(!is.finite(auc_sum) | abs(auc_total - auc_sum) > 1e-8 * auc_scale)) {
     stop("NCA_SS_SUMMARY.csv AUCTAU_SS does not equal the sum of its partial-AUC columns.", call. = FALSE)
   }
   rows <- list()

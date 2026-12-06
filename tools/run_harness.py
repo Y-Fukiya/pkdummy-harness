@@ -25,6 +25,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.cli_output import print_cli_message
 from tools.run_demo_set import run_demo_set
 from tools.run_repeated_oral_demo import run_repeated_oral_demo
 from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_harness_config
@@ -415,16 +416,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = run_harness(args.config_yml)
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Harness: {result.status}")
-    print(f"Mode: {result.mode}")
-    print(f"Output directory: {result.out_dir}")
+    print_cli_message(f"Harness: {result.status}")
+    print_cli_message(f"Mode: {result.mode}")
+    print_cli_message(f"Output directory: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for key in sorted(result.files):
-        print(f"{key}: {result.files[key]}")
+        print_cli_message(f"{key}: {result.files[key]}")
     return 1 if result.status == "FAILED" else 0
 
 

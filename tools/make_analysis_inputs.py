@@ -21,13 +21,13 @@ import yaml
 
 try:
     from pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_limit, measurement_text
+    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
     from dose_regimen import MG_PER_UNIT
     from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
     from tools.pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_limit, measurement_text
+    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
     from tools.dose_regimen import MG_PER_UNIT
     from tools.nca_units import concentration_multiplier, normalize_unit
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
@@ -274,22 +274,24 @@ def _poppk_rate(ex: dict[str, str], dose_mg: str) -> str:
     return _format_number(rate)
 
 
-def _pc_unit(row: dict[str, str]) -> str:
-    return _norm(row.get("PCSTRESU") or row.get("PCORRESU"))
+def _pc_observation(row: dict[str, str]) -> tuple[str, str, str, float | None]:
+    missing = is_missing_observation(row)
+    censored = not is_not_done(row) and is_censored_result(row)
+    field, conc = pc_concentration(row)
+    if missing or censored:
+        conc = None
+    source = pc_result_unit(row, field)
+    unit = _norm(row.get("PCSTRESU")) or source or _norm(row.get("PCORRESU"))
+    if conc is not None and source != unit:
+        conc = converted_concentration(conc, source, unit)
+    limit = pc_limit(row, unit, result_field=field or "DV")
+    blq = censored or (conc is not None and limit is not None and conc < limit)
+    aval = "" if conc is None or blq else measurement_text(conc)
+    return aval, unit, "1" if blq else "0", limit
 
 
 def _pc_blq(row: dict[str, str]) -> str:
-    if is_not_done(row):
-        return "0"
-    if is_censored_result(row):
-        return "1"
-    if is_missing_observation(row):
-        return "0"
-    _, conc = pc_concentration(row)
-    lloq = pc_limit(row, _pc_unit(row))
-    if conc is not None and lloq is not None and conc < lloq:
-        return "1"
-    return "0"
+    return _pc_observation(row)[2]
 
 
 def _base_subject(
@@ -363,13 +365,9 @@ def _make_adpc(
             ex=exposure,
         )
         time_h = measurement_text(elapsed) if elapsed is not None else ""
-        blq = _pc_blq(pc)
-        excluded = blq == "1" or is_missing_observation(pc)
-        aval = "" if excluded else _conc(pc)
+        aval, unit, blq, limit = _pc_observation(pc)
         pcstat = "NOT DONE" if is_not_done(pc) else next(
             (_norm(value) for field, value in pc.items() if field.upper() == "PCSTAT" and _norm(value)), "")
-        unit = _pc_unit(pc)
-        limit = pc_limit(pc, unit)
         rows.append(
             {
                 **base,

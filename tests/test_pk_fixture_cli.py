@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+import yaml
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -15,11 +19,13 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+def run_cli(*args: str, stream_encoding: str | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "tools.pk_fixture_cli", *args],
         cwd=ROOT,
+        env={**os.environ, "PYTHONIOENCODING": stream_encoding} if stream_encoding else None,
         text=True,
+        encoding=stream_encoding,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
@@ -55,6 +61,38 @@ def test_optional_command_remains_callable_and_unknown_command_fails() -> None:
     unknown = run_cli("unknown-command")
     assert unknown.returncode == 2
     assert "--help-all" in unknown.stdout
+
+
+@pytest.mark.parametrize("command", ["simulate", "run"])
+@pytest.mark.parametrize(("encoding", "display_name"), [
+    ("cp932", r"\xc9tude 試験"),
+    ("cp1252", r"Étude \u8a66\u9a13"),
+    ("utf-8", "Étude 試験"),
+])
+def test_run_paths_in_redirected_output(
+    command: str, encoding: str, display_name: str, tmp_path: Path,
+) -> None:
+    out = tmp_path / "Étude 試験"
+    if command == "simulate":
+        args = ["simulate", "--drugs", "alprazolam", "--n-subjects", "1", "--out-dir", str(out)]
+    else:
+        config = yaml.safe_load((ROOT / "harness_examples/demo_alprazolam_50.yml").read_bytes())
+        config["simulation"]["n_subjects"] = 1
+        config["out_dir"] = str(out)
+        path = tmp_path / "run.yml"
+        path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+        args = ["run", str(path)]
+
+    success = run_cli(*args, stream_encoding=encoding)
+    assert success.returncode == 0, success.stdout
+    assert display_name in success.stdout
+    assert (out / "summary.csv").is_file()
+
+    retry = run_cli(*args, stream_encoding=encoding)
+    assert retry.returncode == 1, retry.stdout
+    assert "ERROR: Output directory is already in use" in retry.stdout
+    assert display_name in retry.stdout
+    assert "Traceback" not in retry.stdout
 
 
 def test_pk_fixture_cli_dispatches_doctor_json() -> None:

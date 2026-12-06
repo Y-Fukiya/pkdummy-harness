@@ -37,7 +37,7 @@ from tools.run_directory import reserve_run_directory
 from tools.run_workflow import _sha256_file
 from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_trough_window
 from tools.make_analysis_inputs import make_analysis_inputs
-from tools.make_repeated_nca import make_repeated_nca
+from tools.make_repeated_nca import linear_up_log_down_area, make_repeated_nca
 from tools.make_sdtm_like_domains import _arm_dose, _spec_drug_name, _spec_route, make_sdtm_like_domains
 from tools.run_demo_set import (
     _concentration_ng_ml,
@@ -567,10 +567,7 @@ def _integrate_profile(points: list[tuple[float, float]]) -> float:
         delta = time2 - time1
         if delta <= 0:
             raise ValueError("Model QC points must be strictly increasing.")
-        if conc1 > 0 and conc2 > 0 and conc2 < conc1:
-            total += (conc1 - conc2) / math.log(conc1 / conc2) * delta
-        else:
-            total += (conc1 + conc2) * delta / 2.0
+        total += linear_up_log_down_area(delta, conc1, conc2)
     return total
 
 

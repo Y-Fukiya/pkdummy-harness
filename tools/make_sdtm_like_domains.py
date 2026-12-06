@@ -26,12 +26,12 @@ from typing import Any
 import yaml
 
 try:
-    from assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
+    from assay import converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
+    from tools.assay import converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from tools.pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
@@ -216,9 +216,10 @@ def _is_predose(row: dict[str, Any]) -> bool:
 
 def _pc_result(
     conc: float | None, unit: str, lloq: tuple[float, str] | None, *, sample: dict[str, str] | None = None,
+    field: str | None = None,
 ) -> dict[str, str]:
     row = sample or {}
-    limit = pc_limit(row, unit, assay_limit=lloq_for_unit(lloq, unit))
+    clinical_result = field in {None, "PCORRES", "PCSTRESN", "PCSTRESC", "DV"}
     not_done = is_not_done(row)
     censored = not not_done and is_censored_result(row)
     # The fixture can deliberately exclude a measured predose zero with MDV=1.
@@ -230,24 +231,43 @@ def _pc_result(
         # A model prediction of zero cannot restore an absent measured DV.
         if _to_float(_row_value_case_insensitive(row, ["DV"])) != 0:
             conc = None
+    standard = _row_value_case_insensitive(row, ["PCSTRESU"]) if clinical_result else ""
+    if standard and not same_concentration_scale(unit, standard):
+        if conc is not None:
+            conc = converted_concentration(conc, unit, standard)
+        unit = standard
+    limit = pc_limit(row, unit, assay_limit=lloq_for_unit(lloq, unit), result_field=field or "DV")
     threshold = measurement_text(limit) if limit is not None else ""
     blq = censored or (conc is not None and limit is not None and conc < limit)
     value = "" if conc is None else measurement_text(conc)
     result = value
     if blq:
         result = f"<{threshold}" if threshold else "BLQ"
-    original = original_qualifier(row) if censored else None
-    original_result, original_unit = original or (result, "")
+    original_unit = _row_value_case_insensitive(row, ["PCORRESU"]) if clinical_result or censored else ""
+    original_unit = original_unit or unit
+    original_text = _row_value_case_insensitive(row, ["PCORRES"])
+    qualifier = original_qualifier(row) if censored else None
+    if qualifier and qualifier[1]:
+        original_result, original_unit = qualifier
+    elif blq and limit is not None:
+        original_limit = converted_concentration(limit, unit, original_unit)
+        original_result = f"<{measurement_text(original_limit)}"
+    elif conc is not None and not blq and clinical_result and _to_float(original_text) is not None:
+        original_result = original_text
+    elif conc is not None and not blq and original_unit != unit:
+        original_result = measurement_text(converted_concentration(conc, unit, original_unit))
+    else:
+        original_result = result
     return {
-        "PCORRES": original_result if original_unit else result,
-        "PCORRESU": original_unit or unit,
+        "PCORRES": original_result,
+        "PCORRESU": original_unit,
         "PCSTRESC": result,
         "PCSTRESU": unit,
         "PCSTRESN": "" if blq else value,
         "PCLLOQ": threshold,
         "PCSTAT": "NOT DONE" if not_done else "",
         "PCREASND": _row_value_case_insensitive(row, ["PCREASND"]) if not_done else "",
-        "PCMDV": "1" if excluded else _row_value_case_insensitive(row, ["PCMDV", "MDV"]),
+        "PCMDV": "1" if excluded or (conc is None and not blq) else _row_value_case_insensitive(row, ["PCMDV", "MDV"]),
     }
 
 
@@ -545,17 +565,11 @@ def _row_value_case_insensitive(row: dict[str, str], keys: list[str]) -> str:
     return ""
 
 
-def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str | None, default_unit: str) -> str:
-    fields = [f"{conc_col}_UNIT", f"{conc_col}U", "CONC_UNIT", "CONCU", "DV_UNIT", "DVU",
-              "CP_UNIT", "CPU", "IPRED_UNIT", "IPREDU", "PCSTRESU"]
-    if conc_col in {"PCSTRESN", "PCSTRESC"}:
-        fields.insert(0, "PCSTRESU")
-    if not original_qualifier(row):
-        fields.append("PCORRESU")
-    unit = _row_value_case_insensitive(row, [*fields, "UNIT"])
+def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str | None, conc_unit: str | None, default_unit: str) -> str:
+    unit = pc_result_unit(row, conc_col)
     if not _is_blank(conc_unit):
         requested = str(conc_unit).strip()
-        if unit and unit.casefold() != requested.casefold():
+        if unit and not same_concentration_scale(unit, requested):
             raise ValueError(f"Declared sample unit {unit!r} differs from requested PC concentration unit {requested!r}")
         return requested
     return unit or default_unit
@@ -651,7 +665,8 @@ def _make_pc(
         subject_pc_seq[usubjid] = subject_pc_seq.get(usubjid, 0) + 1
         time_h = _to_float(row.get("TIME_H") or row.get("time") or row.get("TIME"))
         field, conc = pc_concentration(row, preferred=conc_col)
-        unit = _pc_conc_unit_from_row(row, conc_col=field or conc_col, conc_unit=conc_unit, default_unit=default_unit)
+        field = field or (conc_col if conc_col != "DV" else None)
+        unit = _pc_conc_unit_from_row(row, conc_col=field, conc_unit=conc_unit, default_unit=default_unit)
         dose_time = first_dose_hours.get(usubjid)
         pc_row = {
             "STUDYID": str(row.get("STUDYID") or study_id),
@@ -660,7 +675,7 @@ def _make_pc(
             "PCSEQ": subject_pc_seq[usubjid] if repeated_pc else seq,
             "PCTESTCD": "DRUGCONC",
             "PCTEST": "Drug Concentration",
-            **_pc_result(conc, unit, lloq, sample=row),
+            **_pc_result(conc, unit, lloq, sample=row, field=field),
             "PCDTC": _iso_from_hours(study_start, time_h) if time_h is not None else "",
             "PCTPT": row.get("TPT") or "",
             "PCTPTNUM": row.get("TPTNUM") or "",
@@ -676,13 +691,10 @@ def _clinical_pc_match_map(
     clinical_rows: list[dict[str, str]],
     *,
     study_id: str,
-    conc_col: str,
 ) -> dict[tuple[str, str, str], set[int]]:
+    """Match visits by their subject and timing even if the measurement is missing."""
     match_map: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     for seq, row in enumerate(clinical_rows, start=1):
-        _, conc = pc_concentration(row, preferred=conc_col)
-        if conc is None and not is_censored_result(row) and not is_missing_observation(row):
-            continue
         usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
         tptnum = _norm_num(row.get("TPTNUM"))
         if tptnum:
@@ -765,7 +777,7 @@ def _fill_existing_pc_skeleton(
     fieldnames, pc_rows = _read_csv(pc_csv)
     _validate_existing_domain_csv(domain="PC", fieldnames=fieldnames)
     out_fields = _ensure_fields(fieldnames, ["PCORRES", "PCORRESU", "PCSTRESC", "PCSTRESN", "PCSTRESU", "PCLLOQ", "PCSTAT", "PCREASND", "PCBLFL", "PCMDV"])
-    match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id, conc_col=conc_col)
+    match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id)
     phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in r for r in clinical_rows)]
     out_fields = _ensure_fields(out_fields, phase_fields)
     matched = 0
@@ -801,10 +813,15 @@ def _fill_existing_pc_skeleton(
             continue
         if has_existing and not overwrite_existing_pc_conc:
             # Keep original and standardized results in their own concentration units.
-            same_unit = str(row.get("PCORRESU") or "").strip().casefold() == str(row.get("PCSTRESU") or "").strip().casefold()
+            original_unit = str(row.get("PCORRESU") or "").strip()
+            standard_unit = str(row.get("PCSTRESU") or "").strip()
+            same_unit = original_unit == standard_unit or bool(
+                original_unit and standard_unit and same_concentration_scale(original_unit, standard_unit)
+            )
             if censored:
                 result_unit = str(row.get("PCSTRESU") or row.get("PCORRESU") or "").strip()
-                limit = pc_limit(row, result_unit)
+                measured_field, _ = pc_concentration(row)
+                limit = pc_limit(row, result_unit, result_field=measured_field or "DV")
                 if limit is not None:
                     row["PCLLOQ"] = measurement_text(limit)
                 original = str(row.get("PCORRES") or "").strip()
@@ -824,16 +841,19 @@ def _fill_existing_pc_skeleton(
             continue
         matched += 1
         field, conc = pc_concentration(sample, preferred=conc_col)
-        unit = _pc_conc_unit_from_row(sample, conc_col=field or conc_col, conc_unit=conc_unit, default_unit=default_unit)
+        field = field or (conc_col if conc_col != "DV" else None)
+        unit = _pc_conc_unit_from_row(sample, conc_col=field, conc_unit=conc_unit, default_unit=default_unit)
         if overwrite_existing_pc_conc or not has_existing:
             effective_lloq = lloq
             if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
                 effective_lloq = (positive_number(row["PCLLOQ"], "PCLLOQ"), row.get("PCSTRESU") or unit)
-            result = _pc_result(conc, unit, effective_lloq, sample=sample)
+            result = _pc_result(conc, unit, effective_lloq, sample=sample, field=field)
             for unit_field in ("PCORRESU", "PCSTRESU"):
                 existing_unit = str(row.get(unit_field) or "").strip()
-                if existing_unit and existing_unit.casefold() != result[unit_field].casefold():
-                    raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {result[unit_field]!r}.")
+                if existing_unit:
+                    if not same_concentration_scale(existing_unit, result[unit_field]):
+                        raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {result[unit_field]!r}.")
+                    result[unit_field] = existing_unit
             row.update(result)
             if overwrite_existing_pc_conc:
                 for field in row:

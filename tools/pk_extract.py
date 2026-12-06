@@ -44,6 +44,25 @@ MASS_UNIT = r"(?:mg|mcg|[µμu]g|g)"
 # of a malformed dose must never be interpreted as a smaller valid dose.
 _DOSE_LITERAL = r"(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?"
 _GROUPED_DOSE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:e[-+]?\d+)?", re.I)
+_DOSE_AMOUNT = rf"(?:{_DOSE_LITERAL})?[\u00bc-\u00be\u2150-\u215e]|{_DOSE_LITERAL}"
+_DOSE_SEPARATOR = r"(?:[/⁄-]|,\s+(?:(?:and|or)\b)?|(?:-\s*)?(?:to|or|and)\b)"
+_DOSE_DENOMINATOR = (r"(?:(?:/|per\s+)\s*[a-z0-9]+|[·*]?\s*(?:kg|kilograms?|g|m)"
+                     r"\s*(?:\^|\*\*)?\s*[-⁻]\s*[12¹²])")
+_DOSE_SUFFIX = rf"\s*(?:{_DOSE_DENOMINATOR}|\(\s*{_DOSE_DENOMINATOR}\b[^()]*\))"
+_COUNT_OR_AGE = re.compile(r"\b(?:n\s*[:=]|aged?|ages)\s*$", re.I)
+_OCCASION_NUMBER = r"([+-]?\d+(?:\.\d+)?)\b(?!\.\d)"
+_STUDY_OCCASION = re.compile(rf"\b(day|visit|period)s?\s*[:#]?\s*{_OCCASION_NUMBER}", re.I)
+_COUNTED_SUBJECTS = (
+    r"(?:(?:out\s+)?of\s+(?:the\s+)?\d[\d,]*\s+)?"
+    r"(?:(?:healthy|adult|male|female|evaluable|enrolled|treated)\s+)*"
+    r"(?:adults?|children|subjects?|patients?|participants?|volunteers?|men|women|males?|females?)"
+)
+_NEXT_OCCASION = re.compile(
+    rf"\s*(?:,\s*(?:(?:and|or)\b)?|(?:and|or|to)\b|-)\s*{_OCCASION_NUMBER}"
+    rf"(?!\s*(?:[/⁄%]|-?\s*(?:{MASS_UNIT}|kg|h(?:rs?|ours?)?|min(?:utes?)?|seconds?"
+    rf"|{_COUNTED_SUBJECTS}|tablets?|capsules?)\b))",
+    re.I,
+)
 PM = rf"(?P<mean>{NUM})\s*(?:\u00b1|\+/-)\s*(?P<sd>{NUM})"
 
 
@@ -69,16 +88,18 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
     """Read explicit dose, study day and treatment qualifiers from a local source statement."""
     text = _DASH.sub("-", text)
     terms = []
-    for match in re.finditer(r"\b(days?|visits?|periods?)\s*[:#]?\s*([+-]?\d+)\b", text, re.I):
-        label = match[1].casefold()
-        key = label.rstrip("s")
-        terms.append((key, str(int(match[2]))))
-        if label.endswith("s"):
-            # Days 2, 4 and 7 identify several visits, not one unqualified observation.
-            tail = text[match.end():]
-            while following := re.match(r"\s*(?:,\s*(?:(?:and|or)\b)?|(?:and|or|to)\b|-)\s*([+-]?\d+)\b", tail, re.I):
-                terms.append((key, str(int(following[1]))))
-                tail = tail[following.end():]
+    occasion_numbers = set()
+    for match in _STUDY_OCCASION.finditer(text):
+        key = match[1].casefold()
+        terms.append((key, format(Decimal(match[2]).normalize(), "f")))
+        occasion_numbers.add(match.start(2))
+        # "Day 2 and 7" labels two occasions. With an explicit unit, the
+        # next number has its own meaning, as in "Day 2, 7 mg".
+        end = match.end()
+        while following := _NEXT_OCCASION.match(text, end):
+            terms.append((key, format(Decimal(following[1]).normalize(), "f")))
+            occasion_numbers.add(following.start(1))
+            end = following.end()
     for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
                              r"\s*[:=]\s*([^(),;]+)", text, re.I):
         terms.append((match[1].casefold(), match[2].strip().casefold()))
@@ -105,13 +126,22 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
     # doses still cannot supply a single absolute dose.
     doses = set()
     for mass in re.finditer(
-        rf"(?<![\w.])(?:(?P<lower>{_DOSE_LITERAL})\s*(?:-|(?:-\s*)?(?:to|or|and)\b)\s*)?{_DOSE_LITERAL}\s*-?\s*{MASS_UNIT}\b"
-        r"(?P<denominator>\s*(?:(?:/|per\s+)\s*[a-z0-9]+|[·*]?\s*(?:kg|kilograms?|g|m)"
-        r"\s*(?:\^|\*\*)?\s*[-⁻]\s*[12¹²]))?", text, re.I
+        rf"(?<![\w.])(?:(?P<leading>{_DOSE_AMOUNT})\s*{_DOSE_SEPARATOR}\s*)?"
+        rf"(?P<amount>{_DOSE_AMOUNT})\s*-?\s*(?P<unit>{MASS_UNIT})\b"
+        rf"(?P<denominator>{_DOSE_SUFFIX})?", text, re.I
     ):
-        doses.add(None if mass["lower"] or mass["denominator"] else source_dose_mg("Dose", mass[0]))
-    for match in re.finditer(rf"\b((?:dose|strength)\s*\({MASS_UNIT}\))\s*:\s*({_DOSE_LITERAL})\b", text, re.I):
-        doses.add(source_dose_mg(match[1], match[2]))
+        leading = mass.start("leading")
+        multiple = leading >= 0 and leading not in occasion_numbers and not _COUNT_OR_AGE.search(text, 0, leading)
+        if multiple or mass["denominator"]:
+            doses.add(None)
+        else:
+            doses.add(source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}"))
+    for match in re.finditer(
+        rf"\b((?:dose|strength)\s*\({MASS_UNIT}\))\s*:\s*({_DOSE_AMOUNT})(?<![,.])(?![\w.])", text, re.I
+    ):
+        tail = text[match.end():]
+        qualified = re.match(rf"{_DOSE_SUFFIX}|\s*{_DOSE_SEPARATOR}\s*(?:{_DOSE_AMOUNT})", tail, re.I)
+        doses.add(None if qualified else source_dose_mg(match[1], match[2]))
     return terms, doses
 
 

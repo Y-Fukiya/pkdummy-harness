@@ -116,7 +116,7 @@ def pc_concentration(row: dict[str, Any], *, preferred: str | None = None) -> tu
             original = str(row.get("PCORRESU") or "").strip()
             standard = str(row.get("PCSTRESU") or "").strip()
             if original and standard and original.casefold() != standard.casefold():
-                if is_censored_result(row) or is_not_done(row):
+                if is_censored_result(row) or is_missing_observation(row):
                     return None, None
                 if concentration_multiplier(original) != concentration_multiplier(standard):
                     raise ValueError(
@@ -125,6 +125,33 @@ def pc_concentration(row: dict[str, Any], *, preferred: str | None = None) -> tu
                     )
         return field, value
     return None, None
+
+
+def same_concentration_scale(left: str, right: str) -> bool:
+    return concentration_multiplier(left) == concentration_multiplier(right)
+
+
+def pc_result_unit(row: dict[str, Any], field: str | None) -> str:
+    """Read the unit of the selected result, independent of other numeric columns."""
+    if field is None:
+        # A missing PC row can still carry its standard unit or the measured DV unit.
+        columns = ["PCSTRESU", "DV_UNIT", "DVU"]
+    elif field in {"PCSTRESC", "PCSTRESN"}:
+        columns = ["PCSTRESU"]
+    elif field == "PCORRES":
+        columns = ["PCORRESU"]
+    else:
+        columns = [f"{field.upper()}_UNIT", f"{field.upper()}U"]
+    columns.extend(["CONC_UNIT", "CONCU", "UNIT", "PCSTRESU"])
+    if not original_qualifier(row):
+        columns.append("PCORRESU")
+    for column in columns:
+        units = _column_texts(row, column)
+        if units:
+            if any(not same_concentration_scale(label, units[0]) for label in units[1:]):
+                raise ValueError(f"Conflicting {column} units: {units}")
+            return units[0]
+    return ""
 
 
 def measurement_text(value: float) -> str:
@@ -147,7 +174,9 @@ def converted_concentration(value: float, source: str, target: str) -> float:
     return result
 
 
-def pc_limit(row: dict[str, Any], unit: str, *, assay_limit: float | None = None) -> float | None:
+def pc_limit(
+    row: dict[str, Any], unit: str, *, assay_limit: float | None = None, result_field: str | None = None,
+) -> float | None:
     """Reconcile sample limits and qualifiers in the reported concentration unit."""
     limits = []
     for key in ("PCLLOQ", "LLOQ", "LIMIT"):
@@ -156,7 +185,17 @@ def pc_limit(row: dict[str, Any], unit: str, *, assay_limit: float | None = None
         for value in _column_texts(row, key):
             if key != "PCLLOQ" and re.fullmatch(r"\+?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?", value, re.I):
                 continue  # Unused legacy LIMIT/LLOQ on an analysis record.
-            limits.append(positive_number(value, key))
+            limit = positive_number(value, key)
+            # PCLLOQ follows the standardized PC result. Legacy LLOQ/LIMIT
+            # accompanies the selected measurement, including a missing DV.
+            source = unit
+            if key == "PCLLOQ" and _column_texts(row, "PCSTRESU"):
+                source = pc_result_unit(row, "PCSTRESN")
+            elif key != "PCLLOQ" and result_field:
+                source = pc_result_unit(row, result_field) or unit
+            if source != unit:
+                limit = converted_concentration(limit, source, unit)
+            limits.append(limit)
     if limits and any(not math.isclose(value, limits[0], rel_tol=1e-12, abs_tol=0) for value in limits[1:]):
         raise ValueError(f"Conflicting PC censoring limits: {limits} {unit}")
     sample_limit = measured_limit(row, unit, limits[0] if limits else None)

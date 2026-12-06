@@ -216,10 +216,13 @@ def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs
     assert (out / "pk_fixture_report.docx").read_bytes() == b"user replacement"
     assert (out / "quarto_render.log").exists() and other_log.read_text() == "external log"
 
-    # Released manifests before the digest field identify generated files by their exact outputs.
+    # A path-only receipt cannot establish whether the old file was replaced.
     subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
     before = previous.read_text()
     legacy = before.split("output_md5:")[0] + "render:" + before.split("\nrender:", 1)[1]
     previous.write_text(legacy)
+    (out / "pk_fixture_report.docx").write_bytes(b"replacement after older render")
+    old_log = (out / "quarto_render.log").read_bytes()
     subprocess.run(cmd + ["--no-render"], cwd=tmp_path, check=True, capture_output=True)
-    assert not (out / "pk_fixture_report.docx").exists() and not (out / "quarto_render.log").exists()
+    assert (out / "pk_fixture_report.docx").read_bytes() == b"replacement after older render"
+    assert (out / "quarto_render.log").read_bytes() == old_log

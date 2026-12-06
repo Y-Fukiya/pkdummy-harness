@@ -441,3 +441,24 @@ def test_single_subject_tie_depends_on_its_label_and_not_other_subjects(tmp_path
             write_csv(sdtm / "EX.csv", [ex, other_dose, {**other_dose, "EXSEQ": "2", "EXSTDTC": "2026-01-01T09:00:00"}], list(ex))
         result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / str(other))
         assert [r["EVID"] for r in read_csv(result.files["POPPK_INPUT"]) if r["USUBJID"] == pc["USUBJID"]] == expected
+
+
+@pytest.mark.parametrize(("dv", "aval", "mdv", "blq"), [
+    ("9", "", "1", "1"), ("10", "0.01", "0", "0"), ("12", "0.012", "0", "0"),
+    ("", "", "1", "0"),
+])
+def test_external_dv_and_standard_lloq_use_their_respective_units(tmp_path, dv, aval, mdv, blq):
+    sdtm = write_sdtm_like(tmp_path)
+    path = sdtm / "PC.csv"
+    pc = read_csv(path)
+    pc[0]["PCSTRESU"] = "µg/mL"
+    pc[1].update(PCSTRESN="", PCSTRESU="µg/mL", PCORRES="", PCORRESU="ng/mL",
+                 DV=dv, DV_UNIT="ng/mL", PCLLOQ="0.010", IPRED="999")
+    write_csv(path, pc, list(pc[1]))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    adpc = read_csv(result.files["ADPC"])[1]
+    assert (adpc["AVAL"], adpc["AVALU"], adpc["MDV"], adpc["BLQ"], adpc["LLOQ"]) == (aval, "µg/mL", mdv, blq, "0.01")
+    nca = read_csv(result.files["NCA_INPUT"])[1]
+    assert (nca["CONC"], nca["CONC_UNIT"], nca["BLQ"]) == (aval, "µg/mL", blq)
+    pop = next(row for row in read_csv(result.files["POPPK_INPUT"]) if row["EVID"] == "0" and row["TIME"] == "1")
+    assert (pop["DV"], pop["CONC_UNIT"], pop["MDV"], pop["CENS"], pop["LIMIT"]) == (aval, "µg/mL", mdv, blq, "0.01")
