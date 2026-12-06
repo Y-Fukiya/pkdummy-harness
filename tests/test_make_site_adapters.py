@@ -10,7 +10,7 @@ import yaml
 
 from tools.make_site_adapters import make_site_adapters
 
-from tests.test_make_downstream_adapters import write_analysis_inputs
+from tests.test_make_downstream_adapters import write_analysis_inputs, write_csv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,3 +161,16 @@ def test_make_site_adapters_cli(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stdout
     assert "Site adapters written: OK" in completed.stdout
     assert (out_dir / "site_nca.csv").exists()
+
+
+@pytest.mark.parametrize(("source", "field"), [("ADPC", "AVAL"), ("NCA_INPUT", "CONC")])
+def test_site_mapping_excludes_residual_numeric_values_in_legacy_analysis_inputs(tmp_path, source, field):
+    analysis = write_analysis_inputs(tmp_path)
+    first = read_csv(analysis / "ADPC.csv")[0]
+    rows = [{**first, field: "2", "MDV": "0"}, {**first, field: "999", "MDV": "1"}]
+    write_csv(analysis / f"{source}.csv", rows, list(rows[0]))
+    spec = tmp_path / "mapping.yml"
+    write_yaml(spec, {"adapters": {"site_nca": {"source": source, "output": "nca.csv",
+               "columns": [{"name": "CONCENTRATION", "source": field}, {"name": "EXCLUDED", "source": "MDV"}]}}})
+    result = make_site_adapters(analysis_dir=analysis, spec_yml=spec, out_dir=tmp_path / "site")
+    assert [(r["CONCENTRATION"], r["EXCLUDED"]) for r in read_csv(result.out_dir / "nca.csv")] == [("2", "0"), ("", "1")]

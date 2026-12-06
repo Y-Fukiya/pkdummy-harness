@@ -13,21 +13,29 @@ else:
 
 
 def simulation_subject_id(row: dict[str, Any]) -> str:
-    value = row.get("ID", row.get("id", row.get("USUBJID")))
-    return "" if value is None else str(value).strip()
+    for key in ("ID", "id", "USUBJID"):
+        value = row.get(key)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return ""
 
 
 def simulation_event_id(row: dict[str, Any]) -> float:
-    raw = row.get("evid", row.get("EVID"))
-    if raw is None or str(raw).strip().upper() in {"", "NA", "NULL"}:
-        return 0.0
-    try:
-        event = float(raw)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(f"Invalid simulation EVID: {raw!r}. Expected a finite numeric event ID.") from exc
-    if not math.isfinite(event):
-        raise ValueError(f"Invalid simulation EVID: {raw!r}. Expected a finite numeric event ID.")
-    return event
+    event = None
+    for key in ("evid", "EVID"):
+        raw = row.get(key)
+        if raw is None or str(raw).strip().upper() in {"", "NA", "NULL"}:
+            continue
+        try:
+            value = float(raw)
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"Invalid simulation EVID: {raw!r}. Expected a finite numeric event ID.") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"Invalid simulation EVID: {raw!r}. Expected a finite numeric event ID.")
+        if event is not None and value != event:
+            raise ValueError(f"Conflicting simulation evid/EVID values: {event:g} and {value:g}")
+        event = value
+    return 0.0 if event is None else event
 
 
 def simulation_observations(

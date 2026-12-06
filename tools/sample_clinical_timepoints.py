@@ -394,7 +394,7 @@ def sample_clinical_timepoints(
         raise ValueError("Input CSV must contain an `ID`, `id`, or `USUBJID` column.")
     unit_columns = [key for key in fieldnames if key.upper() in {"TIME_UNIT", "TIMEU"}]
     scale = simulation_time_scale(rows)
-    if unit_columns or "TIME_H" in fieldnames:
+    if unit_columns or "TIME_H" in fieldnames or {"time", "TIME"}.issubset(fieldnames):
         time_columns = [key for key in ("time", "TIME", "TIME_H") if key in fieldnames]
         for row in rows:
             hours = simulation_time_hours(row, scale)

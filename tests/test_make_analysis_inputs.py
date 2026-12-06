@@ -134,9 +134,9 @@ def test_make_analysis_inputs_creates_adpc_nca_and_poppk_smoke_inputs(tmp_path: 
     assert nca[1]["DOSE_MG"] == "100"
 
     poppk = read_csv(out_dir / "POPPK_INPUT.csv")
-    assert poppk[0]["EVID"] == "1"
-    assert poppk[0]["AMT"] == "100"
-    assert poppk[1]["EVID"] == "0"
+    assert poppk[0]["EVID"] == "0"
+    assert poppk[1]["AMT"] == "100"
+    assert poppk[1]["EVID"] == "1"
     assert poppk[2]["DV"] == "50"
 
     manifest = yaml.safe_load((out_dir / "MANIFEST.yml").read_text(encoding="utf-8"))
@@ -157,8 +157,8 @@ def test_make_analysis_inputs_allows_poppk_cmt_convention_override(tmp_path: Pat
     )
 
     poppk = read_csv(out_dir / "POPPK_INPUT.csv")
-    assert poppk[0]["CMT"] == "10"
-    assert {row["CMT"] for row in poppk[1:]} == {"20"}
+    assert {row["CMT"] for row in poppk if row["EVID"] == "1"} == {"10"}
+    assert {row["CMT"] for row in poppk if row["EVID"] == "0"} == {"20"}
 
 
 def test_make_analysis_inputs_sets_poppk_rate_for_iv_infusion(tmp_path: Path) -> None:
@@ -178,9 +178,8 @@ def test_make_analysis_inputs_sets_poppk_rate_for_iv_infusion(tmp_path: Path) ->
     make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=out_dir)
 
     poppk = read_csv(out_dir / "POPPK_INPUT.csv")
-    assert poppk[0]["EVID"] == "1"
-    assert poppk[0]["RATE"] == "50"
-    assert {row["RATE"] for row in poppk[1:]} == {"0"}
+    assert {row["RATE"] for row in poppk if row["EVID"] == "1"} == {"50"}
+    assert {row["RATE"] for row in poppk if row["EVID"] == "0"} == {"0"}
 
 
 def test_make_analysis_inputs_carries_blq_flags_to_poppk(tmp_path: Path) -> None:
@@ -204,7 +203,7 @@ def test_make_analysis_inputs_carries_blq_flags_to_poppk(tmp_path: Path) -> None
     assert adpc[0]["LLOQ"] == "10"
 
     poppk = read_csv(out_dir / "POPPK_INPUT.csv")
-    predose = poppk[1]
+    predose = poppk[0]
     assert predose["EVID"] == "0"
     assert predose["BLQ"] == "1"
     assert predose["CENS"] == "1"
@@ -340,3 +339,22 @@ def test_fractional_hour_predose_uses_the_previous_amount_at_the_recorded_time(t
     events = read_csv(result.files["POPPK_INPUT"])
     assert [(r["DOSE_PHASE"], r["TIME"], r["DOSE_MG"]) for r in events[1:]] == [
         (pre_phase, hours, "1"), ("DOSE", hours, "2"), (post_phase, hours, "2")]
+
+
+@pytest.mark.parametrize(("label", "expected"), [("Pre-dose", ["0", "1"]), ("Post-dose", ["1", "0"]), ("0 h", ["1", "0"])])
+def test_single_subject_tie_depends_on_its_label_and_not_other_subjects(tmp_path, label, expected):
+    sdtm = write_sdtm_like(tmp_path)
+    pc = read_csv(sdtm / "PC.csv")[0]
+    pc.update(TIME_H="0", PCTPT=label, PCDTC="2026-01-01T08:00:00")
+    write_csv(sdtm / "PC.csv", [pc], list(pc))
+    ex = read_csv(sdtm / "EX.csv")[0]
+    ex.update(EXROUTE="INTRAVENOUS")
+    write_csv(sdtm / "EX.csv", [ex], list(ex))
+    for other in (False, True):
+        if other:
+            other_pc = {**pc, "USUBJID": "B"}
+            write_csv(sdtm / "PC.csv", [pc, other_pc], list(pc))
+            other_dose = {**ex, "USUBJID": "B"}
+            write_csv(sdtm / "EX.csv", [ex, other_dose, {**other_dose, "EXSEQ": "2", "EXSTDTC": "2026-01-01T09:00:00"}], list(ex))
+        result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / str(other))
+        assert [r["EVID"] for r in read_csv(result.files["POPPK_INPUT"]) if r["USUBJID"] == pc["USUBJID"]] == expected

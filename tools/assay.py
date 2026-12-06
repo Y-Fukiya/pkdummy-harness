@@ -40,19 +40,38 @@ def lloq_for_unit(lloq: tuple[float, str] | None, unit: str) -> float | None:
     return limit
 
 
+def _flag_is_set(value: Any) -> bool:
+    text = str(value or "").strip().upper()
+    return text in {"Y", "TRUE"} or bool(re.fullmatch(r"0*1(?:\.0*)?", text))
+
+
 def is_censored_result(row: dict[str, Any]) -> bool:
     """Recognize result qualifiers, including PCSTAT from older fixture exports."""
     if str(row.get("PCSTAT") or row.get("pcstat") or "").strip().upper() == "BLQ":
         return True
     for key in ("BLQ", "CENS"):
-        flag = str(row.get(key) or row.get(key.lower()) or "").strip().upper()
-        if flag in {"Y", "TRUE"} or re.fullmatch(r"0*1(?:\.0*)?", flag):
+        if _flag_is_set(row.get(key) or row.get(key.lower())):
             return True
     for key in ("PCORRES", "PCSTRESC"):
         result = str(row.get(key) or row.get(key.lower()) or "").strip().upper()
         if result in {"BLQ", "BQL"} or re.fullmatch(r"<\s*(?:L?LOQ|[+]?(?:[0-9]*\.[0-9]+|[0-9]+)(?:E[+-]?[0-9]+)?)", result):
             return True
     return False
+
+
+def is_missing_observation(row: dict[str, Any]) -> bool:
+    """Read the PC or analysis missing-value flag, including older PC exports."""
+    if str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE":
+        return True
+    value = row.get("PCMDV") or row.get("MDV") or row.get("mdv")
+    return _flag_is_set(value)
+
+
+def nca_concentration(row: dict[str, Any], field: str) -> str:
+    """Return only a quantifiable, included observation for an NCA input."""
+    if is_missing_observation(row) or is_censored_result(row):
+        return ""
+    return row.get(field, "")
 
 
 def measurement_text(value: float) -> str:
@@ -68,6 +87,21 @@ def converted_concentration(value: float, source: str, target: str) -> float:
     if not math.isfinite(result) or (value != 0 and result == 0):
         raise ValueError(f"Concentration {value} cannot be represented in {target}")
     return result
+
+
+def pc_limit(row: dict[str, Any], unit: str) -> float | None:
+    """Read a retained PC limit from the standard or analysis censoring columns."""
+    limits = []
+    for key in ("PCLLOQ", "LLOQ", "LIMIT"):
+        value = row.get(key) or row.get(key.lower())
+        if value is None or not str(value).strip() or (key == "LIMIT" and not is_censored_result(row)):
+            continue
+        if key != "PCLLOQ" and re.fullmatch(r"[+]?0+(?:\.0*)?", str(value).strip()):
+            continue  # Unused legacy LIMIT/LLOQ on an analysis record.
+        limits.append(positive_number(value, key))
+    if limits and any(not math.isclose(value, limits[0], rel_tol=1e-12, abs_tol=0) for value in limits[1:]):
+        raise ValueError(f"Conflicting PC censoring limits: {limits} {unit}")
+    return measured_limit(row, unit, limits[0] if limits else None)
 
 
 def measured_limit(row: dict[str, Any], unit: str, declared: float | None = None) -> float | None:

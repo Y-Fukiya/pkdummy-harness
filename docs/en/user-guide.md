@@ -146,7 +146,7 @@ python3 tools/validate_simulation.py \
 ```
 
 The tool recalculates `AUC0-inf`, `Cmax`, `Tmax` and terminal half-life from the concentration CSV. AUC and half-life are the principal metrics used for status decisions.
-It reads units from columns such as `CP_UNIT`, `DV_UNIT`, `CONC_UNIT` and `PCSTRESU` for the report and clearance-derived AUC comparison. The fixture default for a missing unit is `ng/mL`.
+It reads units from columns such as `CP_UNIT`, `DV_UNIT`, `CONC_UNIT` and `PCSTRESU` for the report and clearance-derived AUC comparison. When the CSV omits concentration units, the validator uses `model.units.conc` from the spec. The default when both are absent is `ng/mL`.
 The single-dose calculation uses observations at or after 0 h. An observed time zero is required for AUC0-inf. If the CSV includes a dosing event, its time must be 0 h. A declared `targets.auc.type` must describe AUC0-inf. The validator checks the positive `scenario.dose` in mg against any recorded `DOSE_MG` and dosing-event `AMT`. If subjects received different doses, it reports their NCA estimates and skips pooled exposure comparisons. Run each single-dose group separately to compare AUC and Cmax. A repeated-dose or steady-state regimen requires the repeated-dose workflow. The report records the relative error thresholds used for comparisons. A zero target requires an exact match in every unit.
 
 The current check fits a terminal slope to a contiguous post-peak interval. It excludes negative and BLQ values, concentrations below a specified assay LLOQ, and values at or below the subject-specific numerical floor. Among candidate intervals of at least three points ending at the last eligible concentration, it selects a negative log slope by adjusted R². The report counts estimable subjects and subjects with more than 20% extrapolated AUC. [Compare follow-up and extrapolation for all 37 drugs]({{ '/en/dose-review/' | relative_url }}#sample-validation).
@@ -387,6 +387,8 @@ These checks cover the inputs needed to fill concentrations and produce analysis
 Analysis input generation requires `EXDOSU` on external dose records (g, mg, µg or ng). Analysis doses are in mg and IV infusion rates in mg/h. Infusion duration comes from `EXINFH` or the difference between the start and end timestamps. When both are present, they must agree. Doses and collections share a study clock. Standalone domains mixing dose timestamps with numeric collection hours need a paired timestamp and hour in EX or PC, or a timestamp for study start.
 
 ADPC retains reported concentration units. NCA and PopPK retain a single declared unit and convert mixed concentrations, quantitation limits and predictions to ng/mL. Both record the analysis unit in `CONC_UNIT`. Numeric qualifiers on existing PC results such as `<5` supply the censoring limit.
+
+Existing `PCSTAT=BLQ`, `BLQ`, `CENS` and `MDV`/`PCMDV` flags are honored even when the result field is empty. NCA excludes censored and missing observations. When a collection and dose share a timestamp, an explicit pre-dose label places it before administration and a post-dose label places it after administration.
 
 After generating the domains, `run_workflow.py` writes the following files.
 

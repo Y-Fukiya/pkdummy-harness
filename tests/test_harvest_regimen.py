@@ -318,3 +318,88 @@ def test_inconsistent_units_on_one_estimate_require_review(tmp_path, monkeypatch
                             table + " Systemic volume of distribution was 20 L. Absolute oral bioavailability was 40%.")
     assert code == 2 and job["pk"]["clearance"] is None
     assert not (tmp_path / "drugs/candidate").exists()
+
+
+def test_population_and_named_analyte_stay_with_their_spl_row(tmp_path, monkeypatch):
+    header = "<tr><th>Parameter</th><th>Population</th><th>Analyte</th><th>Mean</th><th>Unit</th></tr>"
+    table = ["<table>", header]
+    for label, unit, adult, child in [("CL/F", "L/h", 5, 1.7), ("V/F", "L", 20, 5)]:
+        for population, analyte, value in [("Children", "candidate", child), ("Adults", "midazolam", 13),
+                                          ("adult macaques", "candidate", 8), ("Adults", "candidate", adult)]:
+            table.append(f"<tr><td>{label}</td><td>{population}</td><td>{analyte}</td>"
+                         f"<td>{value}</td><td>{unit}</td></tr>")
+    code, job = run_spl_job(tmp_path, monkeypatch, "".join([*table, "</table>"]))
+    assert code == 0 and job["pk"]["clearance"]["value"] == 5 and job["pk"]["volume"]["value"] == 20
+    pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+    assert "Children" in pk["pk_raw"]["text"]
+    selected = next(item for item in pk["pk_parsed"]["evidence"] if item["param"] == "clearance")
+    assert "Population: Adults" in selected["context"] and "Analyte: candidate" in selected["context"]
+
+
+@pytest.mark.parametrize("header,group", [("Population", "Infants"), ("Subject group", "Group B"),
+                                         ("Age cohort", "4–11 years")])
+def test_f_restricted_to_another_or_unidentified_population_is_held(tmp_path, monkeypatch, header, group):
+    body = ("Systemic clearance was 5 L/h. Systemic volume of distribution was 20 L. "
+            f"<table><tr><th>Parameter</th><th>{header}</th><th>Mean</th><th>Unit</th></tr>"
+            f"<tr><td>Absolute oral bioavailability</td><td>{group}</td><td>60</td><td>%</td></tr></table>")
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and job["pk"]["bioavailability_frac"] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("header,cl,v,expected", [
+    ("Mean difference (treatment minus placebo)", "2", "7", None),
+    ("Mean (SD)", "5 (0.5)", "20 (2)", (5, 20)),
+    ("Mean (standard deviation)", "5 (0.5)", "20 (2)", (5, 20)),
+])
+def test_spl_point_estimate_with_dispersion_and_between_group_difference(tmp_path, monkeypatch, header, cl, v, expected):
+    body = (f"<table><tr><th>Parameter</th><th>{header}</th><th>Unit</th></tr>"
+            f"<tr><td>CL/F</td><td>{cl}</td><td>L/h</td></tr><tr><td>V/F</td><td>{v}</td><td>L</td></tr></table>")
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    if expected is None:
+        assert code == 2 and not (tmp_path / "drugs/candidate").exists()
+    else:
+        assert code == 0 and (job["pk"]["clearance"]["value"], job["pk"]["volume"]["value"]) == expected
+        pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+        assert "5 (0.5)" in pk["pk_raw"]["text"]
+
+
+@pytest.mark.parametrize("statement", [
+    "Absolute oral bioavailability of midazolam was 80%. The bioavailability of the study drug was not measured.",
+    "Absolute oral bioavailability was 60% of that with solution.",
+    "<table><tr><th>Parameter</th><th>Mean</th><th>Unit</th></tr>"
+    "<tr><td>Absolute oral bioavailability of midazolam</td><td>80</td><td>%</td></tr></table>",
+])
+def test_other_drug_or_formulation_comparison_cannot_set_f1(tmp_path, monkeypatch, statement):
+    body = "Systemic clearance was 5 L/h. Systemic volume of distribution was 20 L. " + statement
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and job["pk"]["bioavailability_frac"] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("f_text", [
+    "Absolute oral bioavailability was 40% (95% confidence interval 35% to 45%).",
+    "Absolute oral bioavailability of namedparent was .4.",
+])
+def test_named_parent_and_point_estimate_can_parameterize_the_fixture(tmp_path, monkeypatch, f_text):
+    body = "Systemic clearance of namedparent was 5 L/h. Systemic volume of distribution of namedparent was 20 L. " + f_text
+    code, job = run_spl_job(tmp_path, monkeypatch, body, drug="namedparent")
+    assert code == 0 and job["pk"]["bioavailability_frac"] == 0.4
+    pk = yaml.safe_load((tmp_path / "drugs/namedparent/pk.yml").read_text(encoding="utf-8"))
+    assert f_text in pk["pk_raw"]["text"]
+    theta = yaml.safe_load((tmp_path / "drugs/namedparent/spec_pk1_oral.yml").read_text(encoding="utf-8"))["model"]["theta"]
+    assert (theta["CL"], theta["V"], theta["F1"]) == (5, 20, 0.4)
+
+
+@pytest.mark.parametrize("ref,expected", [("lean body mass", None), ("fat-free mass", None),
+                                        ("ideal body weight", None), ("total body weight", (140, 49))])
+def test_weight_descriptor_controls_adult_scaling(tmp_path, monkeypatch, ref, expected):
+    body = f"CL/F was 2 L/h per kg of {ref}. V/F was 0.7 L per kg of {ref}."
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    if expected is None:
+        assert code == 2 and {item["param"] for item in job["evidence"] if item.get("reason") == "different_weight_reference"} == {"clearance", "volume"}
+        assert not (tmp_path / "drugs/candidate").exists()
+    else:
+        assert code == 0
+        theta = yaml.safe_load((tmp_path / "drugs/candidate/spec_pk1_oral.yml").read_text(encoding="utf-8"))["model"]["theta"]
+        assert (theta["CL"], theta["V"]) == expected

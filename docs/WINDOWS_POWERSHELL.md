@@ -49,9 +49,10 @@ python -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 
 ## 3. Makeなしの検証
 
-Unix/macOSでは `make harness-check` を使います。Windowsでは同等のPowerShell wrapperを使えます。
+PowerShell の検証スクリプトは pytest を使います。手順1で有効にした仮想環境にテスト用の依存関係をインストールしてから実行します。
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 .\scripts\harness-check.ps1
 ```
 

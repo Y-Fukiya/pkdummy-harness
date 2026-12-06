@@ -21,14 +21,14 @@ import yaml
 
 try:
     from pc_timing import collection_time, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from assay import converted_concentration, is_censored_result, measured_limit, measurement_text
-    from dose_regimen import MG_PER_UNIT, positive_number
+    from assay import converted_concentration, is_censored_result, is_missing_observation, pc_limit, measurement_text
+    from dose_regimen import MG_PER_UNIT
     from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
     from tools.pc_timing import collection_time, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from tools.assay import converted_concentration, is_censored_result, measured_limit, measurement_text
-    from tools.dose_regimen import MG_PER_UNIT, positive_number
+    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, pc_limit, measurement_text
+    from tools.dose_regimen import MG_PER_UNIT
     from tools.nca_units import concentration_multiplier, normalize_unit
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 
@@ -301,18 +301,11 @@ def _pc_blq(row: dict[str, str]) -> str:
         return "0"
     if is_censored_result(row):
         return "1"
+    if is_missing_observation(row):
+        return "0"
     conc = _numeric_pc_concentration(row)
-    lloq = _to_float(row.get("PCLLOQ"))
+    lloq = pc_limit(row, _pc_unit(row))
     if conc is not None and lloq is not None and conc < lloq:
-        return "1"
-    return "0"
-
-
-def _pc_mdv(row: dict[str, str]) -> str:
-    if _upper(row.get("PCSTAT")) == "NOT DONE":
-        return "1"
-    parsed = _to_float(row.get("PCMDV") or row.get("MDV"))
-    if parsed is not None and int(parsed) == 1:
         return "1"
     return "0"
 
@@ -348,10 +341,14 @@ def _base_subject(
     }
 
 
-def _observation_priority(phase: str, label: str) -> int:
+def _observation_priority(phase: str, label: str, *, unmarked: int = 0) -> int:
     """Rank a collection against a simultaneous dose (rank 1) on the event clock."""
     indication = _upper(phase or label).replace("-", "").replace(" ", "")
-    return 2 if "POSTDOSE" in indication else 0
+    if "POSTDOSE" in indication:
+        return 2
+    if "PREDOSE" in indication:
+        return 0
+    return unmarked
 
 
 def _make_adpc(
@@ -385,16 +382,16 @@ def _make_adpc(
         )
         time_h = measurement_text(elapsed) if elapsed is not None else ""
         blq = _pc_blq(pc)
+        excluded = blq == "1" or is_missing_observation(pc)
         unit = _pc_unit(pc)
-        declared = positive_number(pc["PCLLOQ"], "PCLLOQ") if _norm(pc.get("PCLLOQ")) else None
-        limit = measured_limit(pc, unit, declared)
+        limit = pc_limit(pc, unit)
         rows.append(
             {
                 **base,
                 "STUDYID": _norm(pc.get("STUDYID") or base["STUDYID"]),
                 "PARAMCD": "CONC",
                 "PARAM": "Drug Concentration",
-                "AVAL": "" if blq == "1" or _upper(pc.get("PCSTAT")) == "NOT DONE" else _conc(pc),
+                "AVAL": "" if excluded else _conc(pc),
                 "AVALU": unit,
                 "TIME_H": time_h,
                 "NOMTIME_H": _norm(pc.get("NOMTIME_H")) or time_h,
@@ -403,7 +400,7 @@ def _make_adpc(
                 "DOSE_PHASE": _norm(pc.get("DOSE_PHASE")),
                 "IPRED_0PLUS": _norm(pc.get("IPRED_0PLUS")),
                 "ADTM": _norm(pc.get("PCDTC")),
-                "MDV": "1" if blq == "1" else _pc_mdv(pc),
+                "MDV": "1" if excluded else "0",
                 "BLQ": blq,
                 "LLOQ": "" if limit is None else measurement_text(limit),
                 "PCSTAT": _norm(pc.get("PCSTAT")),
@@ -614,19 +611,17 @@ def _make_poppk(
             )
             for obs in sorted(subject_rows, key=lambda row: time_order(row["TIME_H"]))
         ]
-        if repeated_dosing or any(row["DOSE_PHASE"] for row in observations):
-            event_rows = [
-                (time_order(row["TIME"]), _observation_priority(row["DOSE_PHASE"], row["TPT"]), row)
-                for row in observations
-            ] + [
-                (time_order(row["TIME"]), 1, row) for row in dose_events
-            ]
-            event_rows.sort(key=lambda item: (item[0], item[1]))
-            for row_order, (_, _, row) in enumerate(event_rows, start=1):
-                row["ROW_ORDER"] = row_order
-                rows.append(row)
-        else:
-            rows.extend(sorted(dose_events + observations, key=lambda row: time_order(row["TIME"])))
+        # A legacy single-dose record without timing labels follows the dose at a tie.
+        # A missing label on a repeated-dose visit retains its pre-dose convention.
+        unmarked = 0 if len(dose_events) > 1 or any(row["DOSE_PHASE"] for row in observations) else 2
+        event_rows = [
+            (time_order(row["TIME"]), _observation_priority(row["DOSE_PHASE"], row["TPT"], unmarked=unmarked), row)
+            for row in observations
+        ] + [(time_order(row["TIME"]), 1, row) for row in dose_events]
+        event_rows.sort(key=lambda item: (item[0], item[1]))
+        for row_order, (_, _, row) in enumerate(event_rows, start=1):
+            row["ROW_ORDER"] = row_order
+            rows.append(row)
     return rows
 
 
@@ -644,7 +639,7 @@ def _warnings(
     missing_ex = sorted(pc_subjects - set(ex_by_subject))
     missing_vs = sorted(subject for subject in pc_subjects if subject not in vs_by_subject)
     missing_lb = sorted(subject for subject in pc_subjects if subject not in lb_by_subject)
-    missing_conc = sum(1 for row in pc_rows if _conc(row) == "" and _pc_blq(row) != "1")
+    missing_conc = sum(1 for row in pc_rows if not is_missing_observation(row) and not is_censored_result(row) and _conc(row) == "")
 
     if missing_dm:
         warnings.append(f"PC subjects missing from DM: {missing_dm}")
@@ -688,7 +683,7 @@ def make_analysis_inputs(
     attach_context(pc_rows, fixture_context)
     if not pc_rows:
         raise ValueError("PC.csv has no concentration rows.")
-    if all(_conc(row) == "" and not is_censored_result(row) for row in pc_rows):
+    if all((is_missing_observation(row) or _conc(row) == "") and not is_censored_result(row) for row in pc_rows):
         raise ValueError("PC.csv has no usable concentration values.")
 
     dm_by_subject = _first_by_subject(dm_rows)

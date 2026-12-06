@@ -5,11 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tools.run_downstream_smoke import run_downstream_smoke
 
-from tests.test_make_downstream_adapters import write_analysis_inputs
+from tests.test_make_downstream_adapters import write_analysis_inputs, write_csv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,3 +69,22 @@ def test_run_downstream_smoke_cli(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stdout
     assert "Downstream smoke: OK" in completed.stdout
     assert (out_dir / "nca_smoke" / "NCA_SUMMARY.csv").exists()
+
+
+@pytest.mark.parametrize("standalone_nca", [True, False])
+def test_legacy_excluded_measurements_do_not_enter_nca_or_tool_adapters(tmp_path, standalone_nca):
+    analysis = write_analysis_inputs(tmp_path)
+    rows = read_csv(analysis / "ADPC.csv")
+    excluded = {**rows[0], "TIME_H": "0.25", "AVAL": "999", "MDV": "1"}
+    censored = {**rows[0], "TIME_H": "0.5", "AVAL": "777", "CENS": "1"}
+    old = [rows[0], excluded, censored, rows[1]]
+    write_csv(analysis / "ADPC.csv", old, list(dict.fromkeys(k for row in old for k in row)))
+    if standalone_nca:
+        nca = [{**r, "CONC": r["AVAL"], "CONC_UNIT": r["AVALU"]} for r in old]
+        write_csv(analysis / "NCA_INPUT.csv", nca, list(dict.fromkeys(k for row in nca for k in row)))
+    result = run_downstream_smoke(analysis_dir=analysis, out_dir=tmp_path / "downstream")
+    summary = read_csv(result.files["nca_summary_csv"])[0]
+    assert (summary["N_POINTS"], summary["CMAX"], summary["AUCLAST"]) == ("2", "50", "25")
+    for filename, key in (("nca_r.csv", "CONC"), ("nca_phoenix.csv", "Concentration")):
+        exported = read_csv(result.out_dir / "adapters" / filename)
+        assert [r[key] for r in exported] == ["0", "", "", "50"]

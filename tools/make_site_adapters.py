@@ -13,8 +13,10 @@ from typing import Any
 import yaml
 
 try:
+    from assay import nca_concentration
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
+    from tools.assay import nca_concentration
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 
 
@@ -150,6 +152,10 @@ def make_site_adapters(
             raise ValueError(f"{adapter_name}: adapter spec must be a mapping")
         source_name = str(adapter.get("source") or "").strip()
         source_fields, source_rows = _read_csv(_source_path(analysis_path, source_name))
+        field = {"ADPC": "AVAL", "NCA_INPUT": "CONC"}.get(source_name)
+        if field in source_fields:
+            for row in source_rows:
+                row[field] = nca_concentration(row, field)
         context = inherit_fixture_context(analysis_path, source_rows)
         if contexts and context != contexts[0]:
             raise ValueError("Fixture context differs between site adapter inputs")

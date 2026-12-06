@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
-from .pk_extract import CL_UNIT, V_UNIT, NUM, PM, RANGE
+from .pk_extract import CL_UNIT, V_UNIT, NUM, PM, RANGE, is_reference_population
 
 import requests
 from lxml import etree
@@ -66,7 +66,8 @@ def fetch_spl_xml(setid: str) -> bytes:
     r.raise_for_status()
     return r.content
 
-def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool = True) -> str:
+def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool = True, *,
+                                       drug_name: Optional[str] = None) -> str:
     """Extract likely PK-related sections as plain text.
 
     Improvements in v0.5:
@@ -165,21 +166,33 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
 
         # Once a table declares columns, only an identified estimate column may supply a value.
         # Multiple study columns or hierarchical headers require individual source review.
-        statistical_header = re.compile(r"\b(?:SD|SE|SEM|CV|CI|count|number|range|error|change|ratio)\b", re.I)
+        mean_sd_header = re.compile(r"\bmean\s*\(\s*(?:SD|standard deviation)\s*\)", re.I)
+        statistical_header = re.compile(r"\b(?:SD|SE|SEM|CV|CI|count|number|range|error|change|difference|contrast|delta|ratio)\b", re.I)
         estimate_header = re.compile(r"\b(?:values?|mean|median|estimate|typical)\b", re.I)
         estimates = [j for j, h in enumerate(headers) if j not in {unit_col, param_col}
-                     and estimate_header.search(h) and not statistical_header.search(h)]
+                     and estimate_header.search(h) and not statistical_header.search(mean_sd_header.sub("mean", h))]
         audit = ["[[SPL_RAW_TABLE]]", *raw_lines[:200], "[[END_SPL_RAW_TABLE]]"]
         multiple_header_rows = len(table_el.xpath("./*[local-name()='thead']/*[local-name()='tr']")) > 1
-        if multiple_header_rows or (headers and len(estimates) != 1):
+        spanned_cells = table_el.xpath(".//*[@rowspan and @rowspan != '1' or @colspan and @colspan != '1']")
+        if spanned_cells or multiple_header_rows or (headers and len(estimates) != 1):
             return audit
         if not headers and any(len(row) != 2 for row, _ in rows):
             return audit
         val_col = estimates[0] if headers else 1
         caption = _clean(" ".join(table_el.xpath("./*[local-name()='caption']//text()")))
+        difference = re.compile(r"\b(?:differences?|contrasts?|delta|change from baseline|fold change)\b", re.I)
+        if difference.search(caption):
+            return audit
         column = headers[val_col] if headers else ""
-        # Keep population and route qualifiers from the caption/column with the value.
-        table_context = " ".join(filter(None, (caption, column)))
+        # Carry the row's study qualifiers as well as the caption and estimate heading.
+        population_columns = [j for j, h in enumerate(headers)
+                              if j not in {param_col, val_col, unit_col}
+                              and re.search(r"\b(?:population|cohort|age|(?:patient|subject|participant) (?:sub)?group)\b", h, re.I)]
+        analyte_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
+                           and re.fullmatch(r"(?:(?:study|measured) )?(?:analyte|drug|compound)", h, re.I)]
+        context_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
+                           and re.search(r"population|cohort|group|analyte|drug|compound|route|formulation|treatment|intervention|weight", h, re.I)]
+        mean_with_sd = bool(mean_sd_header.search(column))
 
         # Header units on value column
         header_unit_for_val = ""
@@ -193,9 +206,21 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             if not row:
                 continue
 
+            if any(j >= len(row) or not is_reference_population(row[j]) for j in population_columns):
+                continue
+            if any(j >= len(row) or not drug_name or drug_name.casefold() != row[j].casefold() for j in analyte_columns):
+                continue
+            row_context = [f"{headers[j]}: {row[j]}" for j in context_columns if j < len(row) and row[j]]
+            table_context = ", ".join(part for part in [caption, column, *row_context] if part)
             # Try (param, value, unit)
             p = row[param_col] if param_col < len(row) else ""
-            v = row[val_col] if (val_col is not None and val_col < len(row)) else ""
+            v = row[val_col] if val_col < len(row) else ""
+            if difference.search(p):
+                continue
+            if mean_with_sd:
+                mean_sd = re.fullmatch(rf"({NUM})\s*\(\s*({NUM})\s*\)\s*(.*)", v, re.I)
+                if mean_sd:
+                    v = f"{mean_sd[1]} ± {mean_sd[2]} {mean_sd[3]}".strip()
             numeric = re.fullmatch(rf"(?P<estimate>{PM}|{RANGE}|{NUM})\s*(?P<unit>.*)", v, re.I)
             if not numeric:
                 continue

@@ -17,8 +17,10 @@ from typing import Any
 import yaml
 
 try:
+    from assay import is_missing_observation, nca_concentration
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
+    from tools.assay import is_missing_observation, nca_concentration
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 
 
@@ -71,7 +73,7 @@ def _r_nca_rows(adpc_rows: list[dict[str, str]]) -> list[dict[str, Any]]:
         {
             "ID": row.get("USUBJID", ""),
             "TIME": row.get("TIME_H", ""),
-            "CONC": row.get("AVAL", ""),
+            "CONC": nca_concentration(row, "AVAL"),
             "CONC_UNIT": row.get("AVALU", ""),
             "DOSE": row.get("DOSE_MG", ""),
             "DOSE_UNIT": row.get("DOSE_UNIT", ""),
@@ -92,7 +94,7 @@ def _phoenix_rows(adpc_rows: list[dict[str, str]]) -> list[dict[str, Any]]:
         {
             "Subject": row.get("USUBJID", ""),
             "Time": row.get("TIME_H", ""),
-            "Concentration": row.get("AVAL", ""),
+            "Concentration": nca_concentration(row, "AVAL"),
             "ConcentrationUnit": row.get("AVALU", ""),
             "Dose": row.get("DOSE_MG", ""),
             "DoseUnit": row.get("DOSE_UNIT", ""),
@@ -223,7 +225,7 @@ def make_downstream_adapters(
         _write_csv(path, adapter_rows, ["id", "time", "evid", "mdv", "amt", "dv", "cmt", "rate", "cens", "limit", "dose", "route", "wt", "age", "sex", "bsa", "creat", "usubjid"] + CONTEXT_FIELDS)
         files["nlmixr2"] = path
 
-    if any(_norm(row.get("AVAL")) == "" and row.get("BLQ") != "1" for row in adpc_rows):
+    if any(not is_missing_observation(row) and row.get("BLQ") != "1" and not _norm(row.get("AVAL")) for row in adpc_rows):
         warnings.append("ADPC.csv contains missing AVAL values; adapter outputs preserve missing concentrations.")
     manifest = out_path / "MANIFEST.yml"
     files["manifest"] = manifest

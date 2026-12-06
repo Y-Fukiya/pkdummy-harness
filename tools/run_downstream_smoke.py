@@ -16,6 +16,7 @@ import yaml
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.assay import nca_concentration
 from tools.make_downstream_adapters import make_downstream_adapters
 from tools.validate_downstream_adapters import AdapterValidationResult, validate_adapter_dir
 
@@ -96,7 +97,7 @@ def _nca_rows(analysis_dir: Path) -> list[dict[str, str]]:
         {
             "USUBJID": row.get("USUBJID", ""),
             "TIME_H": row.get("TIME_H", ""),
-            "CONC": row.get("AVAL", ""),
+            "CONC": nca_concentration(row, "AVAL"),
             "BLQ": row.get("BLQ", ""),
             "CONC_UNIT": row.get("AVALU", ""),
             "DOSE_MG": row.get("DOSE_MG", ""),
@@ -118,10 +119,8 @@ def _make_nca_summary(analysis_dir: Path, out_csv: Path) -> tuple[int, list[str]
         subject_rows = by_subject[usubjid]
         points: list[tuple[float, float]] = []
         for row in subject_rows:
-            if row.get("BLQ") == "1":
-                continue
             time_h = _to_float(row.get("TIME_H"))
-            conc = _to_float(row.get("CONC"))
+            conc = _to_float(nca_concentration(row, "CONC"))
             if time_h is not None and conc is not None:
                 points.append((time_h, conc))
         points = sorted(points)

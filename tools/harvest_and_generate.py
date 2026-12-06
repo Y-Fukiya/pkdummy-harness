@@ -101,13 +101,13 @@ def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: 
 
     xml_bytes = fetch_spl_xml(setid)
     # Pass 1: PK sections only
-    text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True)
-    pk_pk = rescue_extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis)
+    text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True, drug_name=drug_name)
+    pk_pk = rescue_extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
 
     # Pass 2: if still missing CL/V, broaden to all sections (sometimes CL/V is elsewhere)
     if not pk_pk.get("clearance") or not pk_pk.get("volume"):
-        text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False)
-        pk_all = rescue_extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis)
+        text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False, drug_name=drug_name)
+        pk_all = rescue_extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
         # Merge, preferring pass-1 values and using pass-2 to fill gaps
         pk = {
             "clearance": pk_pk.get("clearance") or pk_all.get("clearance"),
@@ -160,7 +160,7 @@ def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: st
         chosen = {"pmid": pmids[0], "via": "pubmed_abstract"}
         text = efetch_pubmed_abstract(pmids[0])
 
-    pk = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis)
+    pk = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
     pk = dict(pk)
     pk["diagnostics"] = {
         "via": chosen.get("via"),

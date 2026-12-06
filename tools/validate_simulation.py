@@ -198,14 +198,15 @@ def _row_value_case_insensitive(row: dict[str, Any], keys: list[str]) -> str:
 
 
 def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL") -> str:
-    if not rows:
-        return default
     keys = {key.lower() for key in UNIT_COLUMNS}
-    fields = [key for key in rows[0] if key.lower() in keys]
-    declared = dict.fromkeys(str(row[key]).strip() for row in rows for key in fields if row.get(key))
+    fields = [key for key in rows[0] if key.lower() in keys] if rows else []
+    declared = dict.fromkeys(unit for row in rows for key in fields if (unit := str(row.get(key) or "").strip()))
+    if not declared:
+        concentration_multiplier(default)
+        return default
     if len({concentration_multiplier(unit) for unit in declared}) > 1:
         raise ValueError(f"Mixed concentration units in simulation CSV: {list(declared)}")
-    return next(iter(declared), default)
+    return next(iter(declared))
 
 
 def _auc_unit(conc_unit: str) -> str:
@@ -678,7 +679,8 @@ def validate_simulation_rows(
 ) -> ValidationResult:
     """Apply the same dose, unit, assay and solver checks to in-memory simulation rows."""
     tolerances = tolerances or SimulationTolerances()
-    concentration_unit = infer_concentration_unit(rows)
+    model_units = (spec.get("model") or {}).get("units") or {}
+    concentration_unit = infer_concentration_unit(rows, default=str(model_units.get("conc") or "ng/mL").strip())
     assay_lloq = _assay_limit(spec, concentration_unit)
     dose_warning = None
     try:

@@ -64,10 +64,16 @@ def _finite_time(value: Any) -> float | None:
 
 
 def simulation_time_hours(row: dict[str, Any], factor: float) -> float | None:
-    recorded = _finite_time(row.get("time", row.get("TIME")))
+    times = [value for key in ("time", "TIME") if (value := row.get(key)) is not None
+             and str(value).strip().upper() not in {"", "NA", "NAN", "NULL", "."}]
+    recorded = _finite_time(times[0]) if times else None
+    if len(times) == 2:
+        alternate = _finite_time(times[1])
+        if recorded is None or alternate is None or not math.isclose(
+            recorded * factor, alternate * factor, rel_tol=1e-9, abs_tol=1e-10,
+        ):
+            raise ValueError(f"Conflicting simulation time/TIME values: {times[0]!r} and {times[1]!r}")
     hours = _finite_time(row.get("TIME_H"))
-    if recorded is None and hours is not None and factor != 1:
-        raise ValueError("TIME_H conflicts with the declared non-hour time unit")
     converted = recorded * factor if recorded is not None else hours
     if hours is not None and converted is not None and not math.isclose(hours, converted, rel_tol=1e-9, abs_tol=1e-10):
         raise ValueError("TIME_H conflicts with the recorded time and TIME_UNIT")

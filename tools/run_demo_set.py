@@ -25,6 +25,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.nca_units import concentration_multiplier
 from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_demo_assays
 from tools.run_directory import reserve_run_directory
 from tools.run_workflow import WorkflowResult, run_workflow
@@ -297,6 +298,12 @@ def make_demo_sim_full(
     spec_path = Path(spec_yml)
     out_path = Path(out_csv)
     spec = _load_yaml(spec_path)
+    units = (spec.get("model") or {}).get("units") or {}
+    concentration_unit = str(units.get("conc") or "ng/mL").strip()
+    expected = concentration_multiplier(concentration_unit)
+    multiplier = positive_number(units.get("mult", 1000), "model.units.mult")
+    if not math.isclose(multiplier, expected, rel_tol=1e-9, abs_tol=1e-12):
+        raise ValueError(f"model.units.mult={multiplier:g} is inconsistent with {concentration_unit} (expected {expected:g})")
     study_id = str(((spec.get("study") or {}).get("id")) or spec_path.parent.name)
     var = _variability_settings(variability)
     rng = random.Random(int(var["seed"]))
@@ -341,6 +348,7 @@ def make_demo_sim_full(
                         "evid": 0,
                         "MDV": 0,
                         "amt": 0,
+                        "CONC_UNIT": concentration_unit,
                         "CP": ipred,
                         "IPRED": ipred,
                         "DV": dv,
@@ -359,6 +367,7 @@ def make_demo_sim_full(
             "evid",
             "MDV",
             "amt",
+            "CONC_UNIT",
             "CP",
             "IPRED",
             "DV",

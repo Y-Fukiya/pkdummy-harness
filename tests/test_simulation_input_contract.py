@@ -202,3 +202,53 @@ def test_invalid_targets_do_not_produce_a_success_report(tmp_path, target, messa
     terminal = capsys.readouterr()
     assert message in terminal.err + terminal.out
     assert not report.exists()
+
+
+def test_row_bound_identifier_and_time_columns_keep_both_subjects(tmp_path):
+    sim = tmp_path / "combined.csv"
+    with sim.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["ID", "id", "USUBJID", "TIME", "TIME_H", "TIME_UNIT", "EVID", "CP"])
+        for sid, peak in [("01", 10), ("1", 90)]:
+            identifiers = [sid, "", "STUDY-" + sid] if sid == "01" else [" ", sid, "STUDY-" + sid]
+            writer.writerow([*identifiers, "", 0, "", 1, ""])
+            for t in range(7):
+                writer.writerow([*identifiers, 60*t if t != 3 else "", t, "min", 0, peak * 2**(-t)])
+    metrics = compute_subject_metrics(read_csv_rows(sim))
+    assert {sid: m.cmax for sid, m in metrics.items()} == {"01": 10, "1": 90}
+    out = tmp_path / "samples.csv"
+    sampling = sample_clinical_timepoints(sim, out, times_h=[0, 3], method="exact")
+    assert sampling.n_subjects == 2
+    assert {(r["ID"].strip() or r["id"], float(r["TIME_H"]), float(r["CP"])) for r in read_csv_rows(out)} == {
+        ("01", 0, 10), ("01", 3, 1.25), ("1", 0, 90), ("1", 3, 11.25),
+    }
+
+
+def test_row_bound_event_and_time_aliases_without_unit_or_time_h(tmp_path):
+    raw = tmp_path / "sim.csv"
+    raw.write_text("ID,time,TIME,evid,EVID,CP\n"
+                   "A,0,,1,,\nA,0,,0,,8\nA,1,,0,,4\n"
+                   "B,,0,,1,\nB,,0,,0,16\nB,,1,,0,8\n", encoding="utf-8")
+    assert {sid: m.cmax for sid, m in compute_subject_metrics(read_csv_rows(raw)).items()} == {"A": 8, "B": 16}
+    out = tmp_path / "sparse.csv"
+    result = sample_clinical_timepoints(raw, out, times_h=[0, 1], method="exact")
+    assert result.n_subjects == 2
+    assert [(r["ID"], float(r["TIME_H"]), float(r["CP"])) for r in read_csv_rows(out)] == [
+        ("A", 0, 8), ("A", 1, 4), ("B", 0, 16), ("B", 1, 8),
+    ]
+
+
+@pytest.mark.parametrize(("primary", "alias", "first", "second", "message"), [
+    ("evid", "EVID", 0, 1, "Conflicting simulation evid/EVID"),
+    ("evid", "EVID", 0, "bad", "Invalid simulation EVID"),
+    ("evid", "EVID", 0, "inf", "Invalid simulation EVID"),
+    ("time", "TIME", 1, 2, "Conflicting simulation time/TIME"),
+    ("time", "TIME", "bad", 1, "Conflicting simulation time/TIME"),
+])
+def test_disagreeing_event_or_time_aliases_fail_in_both_readers(tmp_path, primary, alias, first, second, message):
+    raw = tmp_path / "conflict.csv"
+    raw.write_text(f"ID,{primary},{alias},TIME_H,CP\nA,{first},{second},1,10\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        compute_subject_metrics(read_csv_rows(raw))
+    with pytest.raises(ValueError, match=message):
+        sample_clinical_timepoints(raw, tmp_path / "out.csv", times_h=[1])

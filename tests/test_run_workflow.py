@@ -369,7 +369,7 @@ def test_run_workflow_can_mark_predose_observation_mdv1(tmp_path: Path) -> None:
     )
 
     poppk = list(csv.DictReader((out_dir / "analysis_inputs" / "POPPK_INPUT.csv").open(encoding="utf-8", newline="")))
-    predose = poppk[1]
+    predose = poppk[0]
     assert predose["TIME"] == "0"
     assert predose["EVID"] == "0"
     assert predose["MDV"] == "1"

@@ -12,8 +12,8 @@ differs from the hours-scale small-molecule examples (`minimal_aciclovir`,
 - Route: intravenous
 - Subjects: 2 (trimmed for a minimal, versioned fixture)
 - Concentration rows: 16 (8 timepoints x 2 subjects)
-- Concentrations decline from ~20,400 ng/mL at dose to ~1,800 ng/mL by day 84
-  (~3.5 terminal half-lives).
+- Concentrations decline from ~20,400 ng/mL immediately after the IV bolus at time zero
+  to ~1,800 ng/mL by day 84 (~3.5 terminal half-lives).
 
 `sdtm_like/` is the source of truth; `workflow/analysis_inputs/` is regenerated
 from it by `make_analysis_inputs` and checked for drift by

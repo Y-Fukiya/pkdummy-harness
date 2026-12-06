@@ -26,12 +26,12 @@ from typing import Any
 import yaml
 
 try:
-    from assay import is_censored_result, spec_lloq, lloq_for_unit, measured_limit, measurement_text
+    from assay import is_censored_result, is_missing_observation, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
     from pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import is_censored_result, spec_lloq, lloq_for_unit, measured_limit, measurement_text
+    from tools.assay import is_censored_result, is_missing_observation, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
     from tools.pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
@@ -209,6 +209,11 @@ def _arm_infusion_h(spec: dict[str, Any], arm: str) -> float:
     return infusion_h
 
 
+def _is_predose(row: dict[str, Any]) -> bool:
+    phase = row.get("DOSE_PHASE") or row.get("PCTPT") or row.get("TPT") or ""
+    return "PREDOSE" in str(phase).upper().replace("-", "").replace(" ", "")
+
+
 def _pc_result(
     conc: float | None, unit: str, lloq: tuple[float, str] | None, *, sample: dict[str, str] | None = None,
 ) -> dict[str, str]:
@@ -222,11 +227,8 @@ def _pc_result(
         limit = measured_limit(row, unit, limit)
     # The fixture can deliberately exclude a measured predose zero with MDV=1.
     # In other MDV rows a numeric placeholder does not represent a measurement.
-    excluded = _to_float(row.get("MDV") or row.get("mdv")) == 1
-    phase = str(row.get("DOSE_PHASE") or "").upper()
-    label = str(row.get("TPT") or "").upper().replace("-", "").replace(" ", "")
-    predose = phase == "PREDOSE" or (not phase and "PREDOSE" in label)
-    if excluded and not (predose and conc == 0):
+    excluded = is_missing_observation(row)
+    if excluded and not (_is_predose(row) and conc == 0):
         conc = None
     threshold = measurement_text(limit) if limit is not None else ""
     blq = censored or (conc is not None and limit is not None and conc < limit)
@@ -538,7 +540,7 @@ def _row_value_case_insensitive(row: dict[str, str], keys: list[str]) -> str:
     return ""
 
 
-def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str | None) -> str:
+def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str | None, default_unit: str) -> str:
     unit = _row_value_case_insensitive(
         row,
         [
@@ -562,7 +564,7 @@ def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str
         if unit and unit.casefold() != requested.casefold():
             raise ValueError(f"Declared sample unit {unit!r} differs from requested PC concentration unit {requested!r}")
         return requested
-    return unit or "ng/mL"
+    return unit or default_unit
 
 
 def _collection_clocks(instant: datetime | None, elapsed: float | None, study_start: datetime) -> tuple[float | None, float | None]:
@@ -601,6 +603,9 @@ def _flag_pc_baseline(pc_rows: list[dict], ex_rows: list[dict], study_start: dat
         subject = row["USUBJID"]
         if subject not in first_dose or row.get("PCSTAT"):
             continue
+        if is_missing_observation(row) and not is_censored_result(row):
+            if not (_is_predose(row) and _to_float(row.get("PCSTRESN")) == 0):
+                continue
         if all(_is_blank(row.get(k)) for k in ("PCSTRESC", "PCSTRESN", "PCORRES")):
             continue
         instant, elapsed = collection_time(row, origin=study_start, doses=doses_by_subject[subject])
@@ -609,9 +614,7 @@ def _flag_pc_baseline(pc_rows: list[dict], ex_rows: list[dict], study_start: dat
                       if pc is not None and ex is not None), None)
         if delta is None or delta > 0:
             continue
-        phase = str(row.get("DOSE_PHASE") or "").upper()
-        label = str(row.get("PCTPT") or "").upper().replace("-", "").replace(" ", "")
-        if delta == 0 and not (phase == "PREDOSE" or (not phase and "PREDOSE" in label)):
+        if delta == 0 and not _is_predose(row):
             continue
         key = (subject, row.get("PCTESTCD"), row.get("PCSPEC"))
         if key not in latest or delta > latest[key][0]:
@@ -634,6 +637,7 @@ def _make_pc(
     ex_rows: list[dict],
     conc_col: str,
     conc_unit: str | None,
+    default_unit: str = "ng/mL",
     lloq: tuple[float, str] | None = None,
 ) -> list[dict[str, Any]]:
     helper_fields = [
@@ -653,7 +657,7 @@ def _make_pc(
         subject_pc_seq[usubjid] = subject_pc_seq.get(usubjid, 0) + 1
         time_h = _to_float(row.get("TIME_H") or row.get("time") or row.get("TIME"))
         conc = _pc_conc_from_row(row, conc_col=conc_col)
-        unit = _pc_conc_unit_from_row(row, conc_col=conc_col, conc_unit=conc_unit)
+        unit = _pc_conc_unit_from_row(row, conc_col=conc_col, conc_unit=conc_unit, default_unit=default_unit)
         dose_time = first_dose_hours.get(usubjid)
         pc_row = {
             "STUDYID": str(row.get("STUDYID") or study_id),
@@ -770,6 +774,7 @@ def _fill_existing_pc_skeleton(
     study_id: str,
     conc_col: str,
     conc_unit: str | None,
+    default_unit: str = "ng/mL",
     overwrite_existing_pc_conc: bool,
     lloq: tuple[float, str] | None,
 ) -> tuple[list[str], list[dict[str, str]], list[str]]:
@@ -786,9 +791,12 @@ def _fill_existing_pc_skeleton(
         doses_by_subject[dose["USUBJID"]].append(dose)
     for row in pc_rows:
         doses = doses_by_subject[row.get("USUBJID")]
-        has_existing = any(not _is_blank(row.get(k)) for k in ("PCSTRESN", "PCORRES", "PCSTRESC"))
+        censored = is_censored_result(row)
         not_done = str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE"
-        filling = overwrite_existing_pc_conc or not (has_existing or not_done)
+        has_existing = censored or is_missing_observation(row) or any(
+            not _is_blank(row.get(key)) for key in ("PCSTRESN", "PCORRES", "PCSTRESC")
+        )
+        filling = overwrite_existing_pc_conc or not has_existing
         keys = _existing_pc_keys(row, study_start=study_start, doses=doses)
         matches = [match_map[key] for key in keys if key in match_map]
         candidates = set.intersection(*matches) if matches else set()
@@ -805,10 +813,9 @@ def _fill_existing_pc_skeleton(
         if has_existing and not overwrite_existing_pc_conc:
             # Keep original and standardized results in their own concentration units.
             same_unit = str(row.get("PCORRESU") or "").strip().casefold() == str(row.get("PCSTRESU") or "").strip().casefold()
-            if is_censored_result(row):
+            if censored:
                 result_unit = str(row.get("PCSTRESU") or row.get("PCORRESU") or "").strip()
-                declared = positive_number(row["PCLLOQ"], "PCLLOQ") if not _is_blank(row.get("PCLLOQ")) else None
-                limit = measured_limit(row, result_unit, declared)
+                limit = pc_limit(row, result_unit)
                 if limit is not None:
                     row["PCLLOQ"] = measurement_text(limit)
                 original = str(row.get("PCORRES") or "").strip()
@@ -816,7 +823,7 @@ def _fill_existing_pc_skeleton(
                 if (not standard or _to_float(standard) is not None) and not _is_blank(row.get("PCLLOQ")):
                     standard = f"<{row['PCLLOQ']}"
                 if not standard or _to_float(standard) is not None:
-                    standard = original if same_unit and _to_float(original) is None else ""
+                    standard = original if same_unit and original and _to_float(original) is None else "BLQ"
                 if same_unit and (not original or _to_float(original) is not None):
                     original = standard
                 row.update(PCORRES=original, PCSTRESC=standard, PCSTRESN="", PCSTAT="", PCREASND="")
@@ -827,7 +834,7 @@ def _fill_existing_pc_skeleton(
                 unmatched_blank += 1
             continue
         matched += 1
-        unit = _pc_conc_unit_from_row(sample, conc_col=conc_col, conc_unit=conc_unit)
+        unit = _pc_conc_unit_from_row(sample, conc_col=conc_col, conc_unit=conc_unit, default_unit=default_unit)
         if overwrite_existing_pc_conc or not has_existing:
             effective_lloq = lloq
             if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
@@ -836,9 +843,17 @@ def _fill_existing_pc_skeleton(
                 existing_unit = str(row.get(unit_field) or "").strip()
                 if existing_unit and existing_unit.casefold() != unit.casefold():
                     raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
-            row.update(_pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample))
-            if not _is_blank(sample.get("MDV") or sample.get("mdv")):
-                row["PCMDV"] = sample.get("MDV") or sample["mdv"]
+            result = _pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample)
+            row.update(result)
+            row["PCMDV"] = sample.get("MDV") or sample.get("mdv") or ""
+            if overwrite_existing_pc_conc:
+                for field in row:
+                    if field.upper() in {"CENS", "BLQ"}:
+                        row[field] = "1" if is_censored_result(result) else "0"
+                    elif field.upper() == "MDV":
+                        row[field] = row["PCMDV"]
+                    elif field.upper() in {"LIMIT", "LLOQ"}:
+                        row[field] = result["PCLLOQ"]
             for field in phase_fields:
                 row[field] = sample.get(field, "")
             if _is_blank(row.get("PCTPT")) and sample.get("TPT"):
@@ -1025,6 +1040,8 @@ def make_sdtm_like_domains(
             "EXARM",
             "EXACTARM",
         ]
+    model_units = (spec.get("model") or {}).get("units") or {}
+    default_unit = str(model_units.get("conc") or "ng/mL").strip()
     if pc_csv:
         pc_fields, pc_rows, pc_warnings = _fill_existing_pc_skeleton(
             pc_csv=Path(pc_csv),
@@ -1034,6 +1051,7 @@ def make_sdtm_like_domains(
             study_id=study_id,
             conc_col=pc_conc_col,
             conc_unit=pc_conc_unit,
+            default_unit=default_unit,
             overwrite_existing_pc_conc=overwrite_existing_pc_conc,
             lloq=spec_lloq(spec),
         )
@@ -1046,6 +1064,7 @@ def make_sdtm_like_domains(
             study_start=start,
             conc_col=pc_conc_col,
             conc_unit=pc_conc_unit,
+            default_unit=default_unit,
             lloq=spec_lloq(spec),
         )
         pc_fields = [

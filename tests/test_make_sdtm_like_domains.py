@@ -1060,3 +1060,35 @@ def test_quantifiable_small_concentration_and_retained_numeric_limit(tmp_path, s
     assert float(obs["DV"]) == pytest.approx(expected, rel=1e-15, abs=0)
     assert (obs["MDV"], obs["BLQ"]) == ("0", "0")
     assert obs["CONC_UNIT"] == ("ng/mL" if skeleton else "mg/mL")
+
+
+@pytest.mark.parametrize(("flags", "qualifier", "limit", "cens"), [
+    ({"PCSTAT": "BLQ", "PCLLOQ": "1"}, "<1", "1", "1"),
+    ({"CENS": "1", "LIMIT": "1"}, "<1", "1", "1"),
+    ({"BLQ": "Y"}, "BLQ", "", "1"),
+    ({"PCMDV": "1"}, "", "", "0"),
+    ({"MDV": "1.0"}, "", "", "0"),
+])
+def test_flag_only_existing_results_survive_fill_and_explicit_overwrite(tmp_path, flags, qualifier, limit, cens):
+    samples, spec, skeleton = [tmp_path / n for n in ("samples.csv", "spec.yml", "pc.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    sample = read_csv(samples)[1]
+    retained = {"USUBJID": sample["USUBJID"], "PCTPTNUM": sample["TPTNUM"], "TIME_H": sample["TIME_H"],
+                "PCSTRESU": "ng/mL", "PCORRESU": "ng/mL", **flags}
+    control = {**retained, **dict.fromkeys(flags, ""), "PCTPTNUM": "50", "TIME_H": "50", "PCSTRESN": "2"}
+    write_csv(skeleton, [retained, control], list(control))
+    for overwrite in (False, True):
+        root = tmp_path / str(overwrite)
+        domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                                         out_dir=root / "sdtm", overwrite_existing_pc_conc=overwrite)
+        pc = read_csv(domains.files["PC"])[0]
+        analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=root / "analysis")
+        nca = read_csv(analysis.files["NCA_INPUT"])[0]
+        obs = next(r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["EVID"] == "0" and r["TIME"] == retained["TIME_H"])
+        if overwrite:
+            assert (pc["PCSTRESN"], obs["DV"], obs["CENS"], obs["MDV"]) == ("123.4", "123.4", "0", "0")
+        else:
+            assert (pc["PCSTRESN"], pc["PCSTRESC"], pc["PCLLOQ"]) == ("", qualifier, limit)
+            assert (nca["CONC"], nca["BLQ"], nca["MDV"], obs["DV"], obs["CENS"], obs["LIMIT"]) == (
+                "", cens, "1", "", cens, limit)
