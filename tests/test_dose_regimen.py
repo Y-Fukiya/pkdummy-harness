@@ -232,6 +232,7 @@ def test_invalid_reference_does_not_replace_existing_scientific_files(tmp_path):
     reference = copy.deepcopy(spec["regimen"]["dose_reference"])
     with pytest.raises(ValueError, match="disagrees"):
         generate_drug_folder(tmp_path, "Test", "iv", 100, "", [],
-                             {"clearance": {"value": 1, "unit": "L/h"}, "volume": {"value": 10, "unit": "L"}},
+                             {"clearance": {"value": 1, "unit": "L/h"}, "volume": {"value": 10, "unit": "L"},
+                              "clearance_basis": "systemic", "volume_basis": "systemic"},
                              dose_reference=reference)
     assert (drug_dir / "pk.yml").read_text(encoding="utf-8") == "existing data\n"

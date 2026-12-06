@@ -38,8 +38,8 @@ targets:
       acknowledged: true
       reason: one_compartment_fixture_approximation
 notes:
-- AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic
-  CL for IV).
+- AUC is the integration check for the existing fixture with F1=1 and CL=58.1 L/h.
+  The review reports 58.1 L/h as a range endpoint. Its clearance definition remains unverified.
 - Variability fields are placeholders unless you replace them with drug-specific PopPK
   values.
 - 'AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture.

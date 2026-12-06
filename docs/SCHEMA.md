@@ -15,12 +15,15 @@
   - `clearance`: `{value, unit}`（基本 `L/h`）
   - `volume`: `{value, unit}`（`L/kg` or `L`）
   - `bioavailability_frac`: 0–1
+  - `bioavailability_for_basis_conversion: false` を指定すると、Fを参考値として保持し、CL・Vの見かけ値と全身値の間の換算には使いません。
 - `derived`:
-  - `ke_1_per_h = CL_abs / V_abs`（同じbasisの採用値）。1-compartmentモデルの暗黙の半減期は `ln(2)/ke`。出典の半減期は別に保持して照合します。
+  - `ke_1_per_h = CL_abs / V_abs` は、モデルで採用するCL・Vの比です。1-compartmentモデルの暗黙の半減期は `ln(2)/ke`。出典の半減期は別に保持して照合します。
   - `CL_abs_L_per_h_at_70kg`
   - `V_abs_L_at_70kg`
   - `CL_systemic_L_per_h_at_70kg` / `V_systemic_L_at_70kg`
 - `value_provenance`: warning薬剤の主要fixture値について、値の由来、正規化、変換、review状態を機械可読に記録します
+
+クラリスロマイシンでは、出典のCLの定義が未確認のため `pk_parsed.clearance_basis: unknown` と記録しています。V/Fは別試験から確認できた値です。臨床採用を保留した教材に限って既存の経口モデルの仮定を `model.fixture_clearance_basis: apparent` と明示し、F1=1での計算結果を検査します。原典のCL/Fや全身CLを確定する根拠としてこの仮定を使うことはできません。
 
 > `*_abs` は絶対単位（L/h、L）にそろえた値です。CLとVのbasisは各値を求めた試験と算出法から確認します。静注などで求めた全身のCL・Vは直接使えます。経口データからの見かけ値を全身値へ換算するときは、対応する絶対バイオアベイラビリティFの根拠を示し、CL = (CL/F) × F、V = (V/F) × F とします。見かけ値のまま使う経口モデルのF1 = 1は計算上の規約です。未確認のbasisは未確認として扱います。
 
@@ -101,7 +104,13 @@ demo generatorの対応経路は `oral`, `po`, `sublingual`, `sl`, `sc`, `subcut
 
 この実習の測定済みBLQでは `PCORRES` と `PCSTRESC` に、それぞれの単位に対応する文字結果（両方ng/mLなら `<50`）、`PCLLOQ` に下限値を記録し、`PCSTRESN`、`PCSTAT`、`PCREASND` は空欄にします。`PCBLFL=Y` は被験者・測定項目別に、初回投与前の最後の測定結果に設定します。投与と同一時刻では投与前と確認できる結果が対象です。ADPCのAVAL、NCAのCONC、PopPKのDVは空欄で、BLQ観測には `MDV=1`、PopPKには `CENS=1`、`LIMIT=LLOQ` が付きます。M3推定には受け取り側モデルで打ち切り観測の採否・応答値・尤度を指定してください。[出典付きのアシクロビル実習]({{ '/features/' | relative_url }}#blq)
 
-既存PCの `PCELTM` は時間・分・秒で読み取ります。たとえば `-PT15M` は参照時刻の15分前です。反復投与で `PCRFTDTC` があればその日時を基準にし、参照時刻を特定できない場合は解析時刻とベースラインフラグを空欄にします。
+採血予定はPCとADPCの `NOMTIME_H` に、実採血時刻は `TIME_H` に保持します。NCAとPopPKは実採血時刻を使います。予定時刻を指定した空の既存PC行は、その被験者の予定時刻でサンプルと照合できます。予定列を持たない旧PCからADPCを作る場合、従来どおり実採血時刻を予定時刻欄にも記録します。
+
+既存PCに濃度を補うとき、単位が入力済みなら `PCORRESU` と `PCSTRESU` のそれぞれがサンプルの濃度単位に一致する必要があります。この照合はLLOQの有無にかかわらず実行します。`--pc-conc-unit` も、サンプルに単位がある場合はその宣言と照合します。濃度を補う際、採血番号が一致しても、既存PCに明記された予定時刻・実採血時刻が対応する元時刻と異なれば入力エラーになります。複数の候補がある場合も一意の採血行を選べる必要があります。
+
+入力の `CENS=1` または `BLQ=1` は、数値のプレースホルダーが入っていても打ち切りとして扱います。下限値が指定されていれば `<値`、不明なら `BLQ` をPCの文字結果に残し、NCAとPopPKの数値濃度を空欄にします。初回投与時刻が0時間以外の場合も、生成PCの `PCELTM` は初回投与からの経過時間を示します。
+
+既存PCの `PCELTM` は時間・分・秒で読み取ります。たとえば `-PT15M` は参照時刻の15分前です。反復投与では `PCRFTDTC` の日時、または `DOSESEQ_REF` と一意に一致する被験者内の `EXSEQ` から参照時刻を求めます。既存の測定結果で参照時刻を特定できない場合は解析時刻とベースラインフラグを空欄にします。空欄の濃度を補うときに `PCELTM` の参照が解決できなければ、入力エラーになります。
 
 ### `population.subject_source`（任意）
 

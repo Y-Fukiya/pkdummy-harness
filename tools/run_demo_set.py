@@ -28,7 +28,8 @@ from tools import __version__
 from tools.validate_harness_config import validate_demo_assays
 from tools.run_directory import reserve_run_directory
 from tools.run_workflow import WorkflowResult, run_workflow
-from tools.sample_clinical_timepoints import parse_times
+from tools.sample_clinical_timepoints import load_schedule_csv, parse_times, validate_sampling_times
+from tools.validate_simulation import SimulationTolerances
 from tools.export_fixture_context import CONTEXT_FIELDS, context_columns, load_manifest_fixture_context
 from tools.dose_regimen import positive_number, validate_dose_reference
 
@@ -438,7 +439,13 @@ def run_demo_set(
         issues = validate_demo_assays(assays, drugs)
         if issues:
             raise ValueError("; ".join(issues))
-    times = None if schedule_csv is not None else (sample_times_h or DEFAULT_SAMPLE_TIMES_H)
+    SimulationTolerances(warn_rel=warn_rel, fail_rel=fail_rel)
+    if schedule_csv is None:
+        times = DEFAULT_SAMPLE_TIMES_H if sample_times_h is None else sample_times_h
+        validate_sampling_times(times)
+    else:
+        times = None
+        load_schedule_csv(Path(schedule_csv))
     reserve_run_directory(out_path)
     workflows: dict[str, WorkflowResult] = {}
     fixture_contexts: dict[str, dict[str, Any]] = {}

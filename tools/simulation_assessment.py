@@ -25,6 +25,17 @@ SELECTION_RULES = {
 PROSE_IDENTIFIERS = {"F1", "CDA1", "V1", "V2", "m2", "t1"}
 
 
+def uses_held_clearance_assumption(pk: dict[str, Any], spec: dict[str, Any]) -> bool:
+    """An explicitly held oral fixture can retain an unverified CL as a model input."""
+    parsed = pk.get("pk_parsed") or {}
+    return (
+        (pk.get("simulation_validity") or {}).get("status") == "clinical_hold"
+        and parsed.get("clearance_basis") == "unknown"
+        and parsed.get("volume_basis") == "apparent"
+        and (spec.get("model") or {}).get("fixture_clearance_basis") == "apparent"
+    )
+
+
 def _authored_prose(pk: dict[str, Any]) -> list[tuple[str, Any]]:
     validity = pk.get("simulation_validity") or {}
     fields = []

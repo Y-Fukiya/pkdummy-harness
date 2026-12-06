@@ -39,12 +39,14 @@ def lloq_for_unit(lloq: tuple[float, str] | None, unit: str) -> float | None:
 
 def is_censored_result(row: dict[str, Any]) -> bool:
     """Recognize result qualifiers, including PCSTAT from older fixture exports."""
-    if str(row.get("PCSTAT", "")).strip().upper() == "BLQ":
+    if str(row.get("PCSTAT") or row.get("pcstat") or "").strip().upper() == "BLQ":
         return True
-    if any(str(row.get(k, "")).strip().upper() in {"1", "Y", "TRUE"} for k in ("BLQ", "CENS")):
-        return True
+    for key in ("BLQ", "CENS"):
+        flag = str(row.get(key) or row.get(key.lower()) or "").strip().upper()
+        if flag in {"Y", "TRUE"} or re.fullmatch(r"0*1(?:\.0*)?", flag):
+            return True
     for key in ("PCORRES", "PCSTRESC"):
-        result = str(row.get(key) or "").strip().upper()
+        result = str(row.get(key) or row.get(key.lower()) or "").strip().upper()
         if result in {"BLQ", "BQL"} or re.fullmatch(r"<\s*(?:L?LOQ|[+]?(?:[0-9]*\.[0-9]+|[0-9]+)(?:E[+-]?[0-9]+)?)", result):
             return True
     return False

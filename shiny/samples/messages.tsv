@@ -1,0 +1,120 @@
+key	ja	en
+title	37薬剤のPKサンプルを探索する	Explore PK samples for 37 drugs
+intro	R/mrgsolveで生成した単回投与の仮想データ。薬剤ごとの濃度推移、採血データ、実行設定と検証結果を確認できます。	Explore concentration–time profiles, sampling records, simulation settings, and validation results for synthetic single-dose data generated with R and mrgsolve.
+docs	ドキュメント	Documentation
+run_ai	AIで実行する	Run with AI
+run_r	AIなしでRを実行する	Run in R without AI
+drug	薬剤	Drug
+axis	濃度軸	Concentration axis
+linear	線形	Linear
+log	対数	Logarithmic
+subject	採血データの被験者	Subject to display
+all_subjects	全%d例	All %d subjects
+measure	採血データの表示値	Concentration to display
+dv	観測fixture (DV)	Simulated observation (DV)
+ipred	モデル予測 (IPRED)	Model prediction (IPRED)
+download_samples	採血CSVを保存	Download sampling CSV
+download_profiles	推移の要約CSVを保存	Download profile summary CSV
+download_metadata	設定・出典・検証を保存	Download settings, sources and validation
+download_note	CSVは選択薬剤の全被験者分です。表示の丸めを適用せず保存します。	Both CSVs include all subjects for the selected drug and retain the original precision.
+generated	生成日時 (UTC)	Generated (UTC)
+harness	ハーネス	Harness
+offline_note	ブラウザ内ではR/Shinyが保存済み結果を読み込みます。mrgsolveの再実行はローカルRで行います。	R/Shiny reads the saved results in your browser. To rerun mrgsolve, use a local R installation.
+profiles	濃度推移	Concentration profiles
+distribution	モデル予測の分布	Distribution of model predictions
+band_note	全50例のIPRED中央値と5–95パーセンタイル。帯は個体間の分布であり、信頼区間ではありません。	The line shows the median IPRED across all 50 subjects. The band spans the 5th to 95th percentiles of individual predictions.
+grid_note	表示用に計算グリッドから最大201点を選びました。静注ボーラスの曲線は投与直後のモデル値（0+）から開始します。対数軸には正の予測値を表示します。	The plot shows up to 201 original grid points. For IV bolus doses, the curve starts at the model prediction immediately after dosing (0+). The logarithmic axis shows positive predictions.
+sample_concs	採血時点の濃度	Concentrations at sampling times
+sample_times	全薬剤で同じ10時点（0、0.5、1、2、4、8、12、24、48、72 h）の採血行を表示します。時刻0の採血は投与前です。CSVのIPRED_0PLUSは静注ボーラスの投与直後のモデル値です。	All drugs share 10 sampling times (0, 0.5, 1, 2, 4, 8, 12, 24, 48 and 72 h). The time-zero sample is predose. For IV bolus doses, IPRED_0PLUS in the CSV gives the immediate postdose prediction.
+samples	採血データ	Sampling records
+selected_subjects	選択した被験者のデータ	Records for the selected subjects
+row_limit	画面は先頭100行。全行はCSVで取得できます。	The table shows the first 100 rows. Download the CSV for all rows.
+settings	設定・出典	Settings and sources
+simulation_settings	シミュレーション設定	Simulation settings
+basis_note	経口のCL/VはCL/F・V/F（見かけ値）の場合があります。F1=1はモデル上の規約のことがあり、絶対バイオアベイラビリティ100%を意味しません。	Some oral fixtures use apparent clearance (CL/F) and volume (V/F). In those fixtures, F1=1 is a model convention. Consult the source study for absolute bioavailability.
+run_settings	投与・変動・採血設定	Regimen, variability and sampling settings
+sources	登録された出典	Registered sources
+source_note	出典URLの登録だけでは値単位の検証済みを意味しません。保存されたpk.ymlのvalue_provenanceも確認してください。	For the review status of a specific value, check value_provenance in the saved pk.yml alongside the source URL.
+input_file	実行時の入力ファイル	Input file used for the run
+download_input	このYAMLを保存	Download this YAML
+validation	検証結果	Validation
+full_validation	元の計算グリッド全体での検証	Validation on the full simulation grid
+comparison_link	37剤の比較表と過去の監査条件	Compare all 37 drugs and review historical audit settings
+comparisons	何と比較したか	Comparison targets
+auc_window	AUCの外挿と観察期間	AUC extrapolation and observation window
+auc_note	外挿率は最終評価可能時点から先の面積がAUC∞に占める割合です。20%超をこの教材の要確認条件とし、算出不能例も別に数えます。AUCの計算値が目標に近くても、観察期間が短い場合は外挿に依存します。	The extrapolated fraction is the proportion of AUC∞ beyond the last evaluable observation. This exercise flags fractions above 20% and counts subjects with unestimable AUC∞ separately. With a short observation window, an AUC close to the target may still depend heavily on extrapolation.
+half_life_method	終末半減期の求め方	Estimating terminal half-life
+blq_link	測定法の定量下限を使うBLQの実行例	Run the BLQ example with an assay-specific lower limit of quantification
+interval_download	個人別の選択区間・判定は「設定・出典・検証を保存」のJSONにも収録しています。	The settings, sources and validation JSON includes each subject’s selected terminal interval and assessment.
+catalog	37薬剤一覧	All 37 drugs
+catalog_heading	公開サンプル一覧	Published samples
+catalog_link	検証結果ページで37剤を比較する	Compare the 37 drugs on the verification page
+scope	SDTM/ADaM/NCA/PopPK処理系の開発・検証用の合成データです。実患者の観測結果、投与量の推奨、臨床推論を提供するものではありません。	These synthetic records support development and testing of SDTM, ADaM, NCA and PopPK workflows. They do not provide patient observations, dosing recommendations or clinical conclusions.
+route	投与経路	Route
+subjects	仮想被験者	Simulated subjects
+single_dose	単回投与 / mrgsolve	Single dose / mrgsolve
+duration	計算期間	Simulation duration
+common_end	共通の採血データは72 hまで	Shared samples extend to 72 h
+current	今回のmrgsolve	Current mrgsolve
+full_grid_subjects	50例・全計算グリッド	50 subjects, full simulation grid
+historical_date	2026年12月2日 Python	Python, 2 Dec 2026
+historical_method	変動なし・当時の判定法	No variability, historical method
+positive_error	表示できる正の濃度がありません。線形軸を選択してください。	Too few positive concentrations to draw a curve. Select the linear axis.
+observation_error	表示できる濃度がありません。	No concentrations are available to plot.
+current_50	今回のmrgsolve（50例）	Current mrgsolve (50 subjects)
+historical_counts	2026年12月2日のPython監査（変動なし）	Python audit of 2 Dec 2026 (no variability)
+end_h	計算終了時刻h	Simulation end (h)
+historical	旧Python監査	Historical Python audit
+not_recorded	未記録	Not recorded
+not_estimable	算出不能	Not estimable
+validation_note	今回のmrgsolveは %s。薬剤の設定に従って個体差と残差誤差を生成し、50例のモデル予測（IPRED）を検査しました。	Current mrgsolve result: %s. The check uses model predictions (IPRED) from 50 subjects, with interindividual variability and residual error generated according to the drug settings.
+audit_note	12月2日のPython監査は %s。同じ典型値で個体差・残差誤差を切り、当時の終末3点と判定法で照合した記録です。対象集団、推定法、AUC外挿率の点検条件が異なります。	Python audit of 2 Dec 2026: %s. The audit used the same typical parameters with variability and residual error disabled, and the final three points for the terminal fit. The population, estimation method and AUC extrapolation checks differ from the current run.
+clinical_note	臨床評価の登録状態：%s。以下の判定は合成データの数値検査です。	Clinical assessment status: %s. The comparisons below are numerical checks on synthetic data.
+targets.auc	設定の目標AUC	Configured AUC target
+targets.t_half	設定の目標半減期	Configured half-life target
+pk_parsed.half_life_h	出典から採用した半減期	Half-life adopted from the source
+derived.ke_1_per_h implied half-life	CL/Vによる消失半減期	Elimination half-life implied by CL/V
+derived.CL_abs implied AUC	用量・F・CLによるAUC	AUC implied by dose, F and CL
+targets.cmax	設定の目標Cmax	Configured Cmax target
+targets.tmax	設定の目標Tmax	Configured Tmax target
+extrapolation_flag	（外挿率要確認）	(review extrapolation)
+target	比較対象	Comparison
+observed	計算値	Calculated
+expected	比較値	Target value
+unit	単位	Unit
+rel_error	相対差	Relative difference
+status	判定	Status
+window_note	共通の採血は72 hまでの10時点です。濃度曲線と上段の判定には各薬剤のspecの計算終了時刻（%s h）と刻み（%s h）を使用し、端数は次の刻みまで延長します。この期間は当時のテンプレートに由来し、薬剤ごとの臨床採血期間を示すものではありません。下段は共通の10時点のモデル値（ボーラスの時刻0は0+）だけを使った結果です。疎な採血ではAUCの台形近似や終末相の推定も変わります。	The shared schedule has 10 samples through 72 h. The curve and first row use the drug’s configured end time (%s h) and grid spacing (%s h), rounding up to the next grid point when needed. The observation window comes from the original simulation template. The second row uses only the 10 shared model predictions (0+ for IV bolus at time zero). Sparse sampling affects trapezoidal AUC and terminal-phase estimation.
+grid	時点	Grid
+window_end	終了時刻h	End (h)
+estimable	算出可能例	Subjects with estimable AUC∞
+median_extra	外挿率中央値	Median extrapolated (%)
+max_extra	外挿率最大	Maximum extrapolated (%)
+over_20	外挿率20%超の例数	Subjects above 20%
+full_grid	元の計算グリッド	Full simulation grid
+sample_grid	共通の採血時点	Shared sampling times
+no_lloq	測定法の定量下限は未設定です。	No assay lower limit of quantification was set.
+lloq	測定法の定量下限は %s %s です。	The assay lower limit of quantification is %s %s.
+arithmetic_mean	算術平均（同じ50例の算術平均は %s h）	arithmetic mean (mean for the same 50 subjects: %s h)
+range_midpoint_fixture	出典範囲の中点	midpoint of the source range
+reported_approximate	出典の概数	approximate reported value
+fit_method	個人ごとにピーク後の評価可能な末尾3点以上から、負の傾きと調整済みR²で連続区間を選びます。数値誤差域と定量下限未満の値を除きます。	For each subject, a terminal interval of at least three evaluable postpeak points is selected using negative slope and adjusted R². Points in the numerical noise range or below the assay limit are excluded.
+fit_result	半減期を推定できたのは %s/%s 例です。ビューアは全薬剤で明示的に個人別半減期の中央値（%s h）を目標値と比較します。targets.ymlに記録された目標の要約は%sです。選んだ区間の調整済みR²が%s未満の要確認例は%s例です。	Half-life was estimable for %s/%s subjects. For all drugs, the viewer compares the median individual half-life (%s h) with the target. The target summary recorded in targets.yml is %s. The number of subjects whose selected interval had adjusted R² below %s was %s.
+points	点数	Points
+start	開始h	Start (h)
+end	終了h	End (h)
+adj_r2	調整済みR2	Adjusted R²
+half_life	半減期h	Half-life (h)
+reason	除外理由	Reason for exclusion
+ID	ID	ID
+parameter	パラメータ	Parameter
+value	値	Value
+time_after_dose	投与後時間 (h)	Time after dose (h)
+median	中央値	Median
+percentile_band	5–95パーセンタイル	5th–95th percentile
+source_clearance_basis	出典のクリアランスの区分	Clearance basis in the source
+fixture_clearance_basis	モデル実行時に仮定したクリアランスの区分	Clearance basis assumed for the simulation
+source_volume_basis	出典の分布容積の区分	Volume basis in the source
+basis_unknown	未確認	Unconfirmed
+basis_apparent	見かけ値	Apparent
+basis_systemic	全身値	Systemic

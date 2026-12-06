@@ -521,7 +521,7 @@ fixture_context <- function(spec_path, spec) {
   )
 }
 
-write_manifest <- function(path, spec_path, output_path, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, no_residual, no_iiv = FALSE, output_rows = NA_integer_) {
+write_manifest <- function(path, spec_path, output_path, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, no_residual, no_iiv = FALSE, output_rows = NA_integer_, output_checksum = NULL) {
   model <- spec$model %||% list()
   residual <- spec$residual %||% list()
   conc_unit <- as.character(get_units(spec, "conc", "ng/mL"))
@@ -535,6 +535,7 @@ write_manifest <- function(path, spec_path, output_path, model_code_path, spec, 
     package_version = as.character(utils::packageVersion("mrgsolve")),
     spec = normalizePath(spec_path, mustWork = FALSE),
     output = normalizePath(output_path, mustWork = FALSE),
+    output_checksum = output_checksum,
     model_code = if (is.null(model_code_path)) NULL else normalizePath(model_code_path, mustWork = FALSE),
     route = kind,
     settings = list(
@@ -680,8 +681,16 @@ main <- function() {
   result <- result[, fields, drop = FALSE]
   dir.create(dirname(opts$output), recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(result, opts$output, row.names = FALSE, na = "")
+  # Record the bytes written by this R run alongside its seed and settings.
+  # Older R versions provide md5sum in the standard tools package.
+  output_checksum <- if ("sha256sum" %in% getNamespaceExports("tools")) {
+    list(algorithm = "sha256", digest = unname(tools::sha256sum(opts$output)))
+  } else {
+    list(algorithm = "md5", digest = unname(tools::md5sum(opts$output)))
+  }
+  if (is.na(output_checksum$digest)) stop("Could not checksum the simulation CSV.", call. = FALSE)
   manifest_path <- paste0(opts$output, ".manifest.yml")
-  write_manifest(manifest_path, spec_path, opts$output, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, opts$no_residual, no_iiv = opts$no_iiv, output_rows = nrow(result))
+  write_manifest(manifest_path, spec_path, opts$output, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, opts$no_residual, no_iiv = opts$no_iiv, output_rows = nrow(result), output_checksum = output_checksum)
   cat(paste0("mrgsolve simulation: OK\nroute: ", kind, "\nsubjects: ", nrow(subjects), "\noutput: ", opts$output, "\nmanifest: ", manifest_path, "\n"))
 }
 

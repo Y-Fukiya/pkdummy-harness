@@ -30,7 +30,7 @@ def parameter_table(bundle: dict, language: str) -> str:
     shared_count = sum(t.get("KA") == 1.2 and t.get("ALAG1") == 0.5 for t in models)
     if english:
         lines.extend([
-            "These are the values used by the execution specifications. CL is in L/h, V in L, KA in 1/h and ALAG1 in hours. F1 is dimensionless. The basis column identifies systemic and apparent estimates. None of the 37 models has been qualified for clinical use.", "",
+            "These are the values used by the execution specifications. CL is in L/h, V in L, KA in 1/h and ALAG1 in hours. F1 is dimensionless. The basis column records the source definitions, including unconfirmed values. All 37 models are for workflow testing.", "",
             f"{shared_count} fixtures use the same absorption assumptions, KA = 1.2 h⁻¹ and ALAG1 = 0.5 h. These settings supply no drug- or formulation-specific evidence for absorption. In the omeprazole model, KA is lower than CL/V, so absorption determines the oral terminal half-life (flip-flop). [Omeprazole comparisons]({site}/en/dose-review/)", "",
             "Theta and dose values are rounded to at most six significant digits for display. The execution YAML and CSV downloads retain the underlying values.", "",
             f"[Search the drug atlas]({site}/en/parameters/) · [Source corrections and limitations]({site}/en/parameter-corrections/)", "",

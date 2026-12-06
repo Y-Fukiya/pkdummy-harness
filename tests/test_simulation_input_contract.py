@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import pytest
+
+from tools.pk_fixture_cli import main
+from tools.run_demo_set import make_demo_sim_full
+from tools.sample_clinical_timepoints import sample_clinical_timepoints
+from tools.validate_simulation import compute_subject_metrics, read_csv_rows
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("reversed_order", [False, True])
+def test_both_readers_reject_duplicate_observations(tmp_path, reversed_order):
+    # Scientific-notation and decimal spellings identify the same observation time.
+    duplicate = ["SUB-1,6e1,min,0,0,999", "SUB-1,60.0,min,0,0,50"]
+    if reversed_order:
+        duplicate.reverse()
+    sim = tmp_path / "sim_full.csv"
+    sim.write_text(
+        "USUBJID,TIME,TIME_UNIT,EVID,MDV,CP\n"
+        + "\n".join(["SUB-1,0,min,0,0,0", "SUB-1,0,min,1,1,", *duplicate, "SUB-1,120,min,0,0,25"]) + "\n",
+        encoding="utf-8",
+    )
+    match = "Duplicate observation for subject 'SUB-1' at 1 h"
+    with pytest.raises(ValueError, match=match):
+        compute_subject_metrics(read_csv_rows(sim))
+    sparse = tmp_path / "sparse.csv"
+    with pytest.raises(ValueError, match=match):
+        sample_clinical_timepoints(sim, sparse, times_h=[1], method="exact")
+    out = tmp_path / "workflow"
+    assert main(["workflow", "--drug", "alprazolam", "--drugs-dir", str(ROOT / "drugs"),
+                 "--sim-full", str(sim), "--times", "1", "--out-dir", str(out),
+                 "--allow-validation-failed"]) == 1
+    assert not sparse.exists()
+    assert not out.exists()
+
+
+def test_exact_sampling_prefers_an_exact_time_over_a_nearby_row(tmp_path):
+    sim = tmp_path / "sim.csv"
+    sim.write_text("ID,time,EVID,CP\n1,0.9999999999,0,999\n1,1,0,50\n", encoding="utf-8")
+    out = tmp_path / "samples.csv"
+    sample_clinical_timepoints(sim, out, times_h=[1], method="exact")
+    with out.open(newline="", encoding="utf-8") as csv_file:
+        assert next(csv.DictReader(csv_file))["CP"] == "50"
+
+
+@pytest.mark.parametrize("times", ["1,1,2", "1,1.00", "1,nan", "1,inf", "-1,1"])
+def test_invalid_schedule_is_rejected_before_simulating(tmp_path, times, capsys):
+    out = tmp_path / "demo"
+    # Use the equals syntax when the first item is negative.
+    assert main(["simulate", "--drugs", "alprazolam", "--drugs-dir", str(ROOT / "drugs"),
+                 "--n-subjects", "2", f"--times={times}", "--out-dir", str(out)]) == 1
+    assert "sampling time" in capsys.readouterr().out.lower()
+    assert not out.exists()
+
+
+def test_jitter_does_not_emit_two_observations_at_time_zero(tmp_path):
+    sim = tmp_path / "sim.csv"
+    sim.write_text("ID,time,CP\n1,0,0\n1,1,50\n", encoding="utf-8")
+    out = tmp_path / "samples.csv"
+    with pytest.raises(ValueError, match="Duplicate actual sampling time 0 h"):
+        sample_clinical_timepoints(sim, out, times_h=[0, 0.01], jitter_min=10, seed=1)
+    assert not out.exists()
+
+
+def _alprazolam_workflow_input(tmp_path, n_subjects=1):
+    folder = ROOT / "drugs" / "alprazolam"
+    sim = tmp_path / "sim.csv"
+    make_demo_sim_full(spec_yml=folder / "spec_pk1_oral.yml", out_csv=sim, n_subjects_override=n_subjects)
+    return sim
+
+
+def _rewrite_csv(path, rows):
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _workflow_args(sim, out):
+    return ["workflow", "--drug", "alprazolam", "--drugs-dir", str(ROOT / "drugs"),
+            "--sim-full", str(sim), "--out-dir", str(out)]
+
+
+@pytest.mark.parametrize("all_string_ids", [False, True])
+def test_workflow_preserves_subject_identifiers(tmp_path, all_string_ids):
+    sim = _alprazolam_workflow_input(tmp_path, n_subjects=2)
+    rows = read_csv_rows(sim)
+    for row in rows:
+        identifier = {"1": "01", "2": "1"}[row["ID"]]
+        if all_string_ids:
+            row["ID"] = row["USUBJID"] = identifier
+        else:
+            row["id"] = row.pop("ID")
+            del row["USUBJID"]
+    _rewrite_csv(sim, rows)
+    out = tmp_path / "workflow"
+    assert main([*_workflow_args(sim, out), "--times", "1,1.05"]) == 0
+    dm = read_csv_rows(out / "sdtm_like/DM.csv")
+    expected = {"01", "1"} if all_string_ids else {"OSP_alprazolam-001", "OSP_alprazolam-002"}
+    assert {row["USUBJID"] for row in dm} == expected
+    pc = read_csv_rows(out / "sdtm_like/PC.csv")
+    assert {row["USUBJID"] for row in pc} == expected
+    assert len(pc) == 4
+
+
+@pytest.mark.parametrize("flag", ["MDV", "CENS"])
+def test_cannot_interpolate_invalid_measurements(tmp_path, flag):
+    sim = tmp_path / "sim.csv"
+    sim.write_text(f"ID,time,CP,{flag}\n1,0,0,0\n1,1,999,1\n1,2,50,0\n", encoding="utf-8")
+    out = tmp_path / "samples.csv"
+    sample_clinical_timepoints(sim, out, times_h=[1], method="exact")
+    assert read_csv_rows(out)[0][flag] == "1"
+    with pytest.raises(ValueError, match="Cannot interpolate.*missing or censored"):
+        sample_clinical_timepoints(sim, out, times_h=[1.5], method="linear")
+
+
+@pytest.mark.parametrize(("options", "message"), [
+    (["--times", "1", "--jitter-min", "nan"], "jitter_min must be a finite non-negative number"),
+    (["--times", "500", "--method", "nearest", "--nearest-window-h", "nan"], "nearest_window_h must be a finite non-negative number"),
+    (["--times", "0,0.01", "--jitter-min", "10", "--seed", "1"], "Duplicate actual sampling time 0 h"),
+])
+def test_failed_sampling_keeps_output_available_for_retry(tmp_path, options, message, capsys):
+    sim = _alprazolam_workflow_input(tmp_path)
+    out = tmp_path / "workflow"
+    assert main([*_workflow_args(sim, out), *options]) == 1
+    assert message in capsys.readouterr().out
+    assert not out.exists()
+    assert main([*_workflow_args(sim, out), "--times", "1,2"]) == 0
+
+
+@pytest.mark.parametrize(("target", "message"), [
+    ("t_half: {value: .nan}", "expected a finite numeric reference"),
+    ("cmax: {value: 4, summary: harmonic_mean}", "Unsupported statistic"),
+])
+def test_invalid_targets_do_not_produce_a_success_report(tmp_path, target, message, capsys):
+    sim = _alprazolam_workflow_input(tmp_path)
+    pk = tmp_path / "pk.yml"
+    pk.write_text("{}\n", encoding="utf-8")
+    targets = tmp_path / "targets.yml"
+    targets.write_text(f"targets:\n  {target}\n", encoding="utf-8")
+    report = tmp_path / "report.md"
+    invocation = ["validate-simulation", str(sim), "--pk", str(pk), "--targets", str(targets), "--out-md", str(report)]
+    assert main(invocation) != 0
+    terminal = capsys.readouterr()
+    assert message in terminal.err + terminal.out
+    assert not report.exists()

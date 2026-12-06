@@ -5,7 +5,7 @@ import csv
 from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 
 CORE = (
@@ -96,14 +96,18 @@ def check(root: Path, base_path: str) -> list[str]:
                 if not switch or urlsplit(urljoin(base, switch)).path != expected:
                     errors.append(f"{source}: missing {other_lang} language switch to {expected}")
 
-        if route in {"", "en/", "features/", "en/features/"}:
+        if route in {"", "en/"}:
             destinations = {urlsplit(urljoin(base, href)).path for href in page.anchors}
-            required = [prefix + "samples/"]
-            if route in {"", "en/"}:
-                required.extend(base + name for name in ("features/", "dose-review/", "parameters/"))
+            required = [base + name for name in ("features/", "dose-review/", "parameters/")]
             for target_path in required:
                 if target_path not in destinations:
                     errors.append(f"{source}: missing link to {target_path}")
+
+        if route in {"", "en/", "features/", "en/features/", "dose-review/", "en/dose-review/"}:
+            viewers = [urlsplit(urljoin(base, href)) for href in page.anchors]
+            viewer_queries = [parse_qs(url.query) for url in viewers if url.path == prefix + "samples/"]
+            if not viewer_queries or any(query.get("lang", ["ja"]) != [lang] for query in viewer_queries):
+                errors.append(f"{source}: missing or incorrect {lang} sample viewer link")
 
         if route in {"dose-review/", "en/dose-review/"}:
             audit = root / "parameters/DOSE_EVENT_AUDIT_20261202.csv"

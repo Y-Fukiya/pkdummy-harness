@@ -166,6 +166,6 @@ simulation_validity:
   - The reported Vss of 105 L is used as the one-compartment V. With systemic CL of 41 L/h, this approximation
     does not reproduce the reported terminal half-life range of 3–5 h. The selected 4 h midpoint remains
     a check-only fixture reference.
-  - The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1. The
-    50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent
-    concentration-time qualification.
+  - EMA product information (source_7, section 5.2) reports both total body CL of 41 L/h
+    and Vss of 105 L. The 50 mg dose follows the adult label. Use of Vss as the model volume,
+    KA, lag time, IIV and residual error require evaluation against independent concentration-time data.

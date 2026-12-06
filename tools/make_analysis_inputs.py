@@ -213,12 +213,27 @@ def _pivot_lb(rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
     return out
 
 
-def _conc(row: dict[str, str]) -> str:
-    for key in ("PCSTRESN", "PCORRES", "DV", "CP", "IPRED"):
+def _numeric_pc_concentration(row: dict[str, str]) -> float | None:
+    for key in ("PCSTRESN", "PCSTRESC", "PCORRES", "DV", "CP", "IPRED"):
         parsed = _to_float(row.get(key))
         if parsed is not None:
-            return _format_number(parsed)
-    return ""
+            if key == "PCORRES":
+                original = _norm(row.get("PCORRESU"))
+                standard = _norm(row.get("PCSTRESU"))
+                if original and standard and original.casefold() != standard.casefold():
+                    if is_censored_result(row) or _upper(row.get("PCSTAT")) == "NOT DONE":
+                        return None
+                    raise ValueError(
+                        f"Cannot use PCORRES in {original!r} as a standardized result in {standard!r}; "
+                        "provide a numeric PCSTRESN in PCSTRESU."
+                    )
+            return parsed
+    return None
+
+
+def _conc(row: dict[str, str]) -> str:
+    value = _numeric_pc_concentration(row)
+    return "" if value is None else _format_number(value)
 
 
 def _poppk_rate(ex_row: dict[str, str], dose_mg: str, fallback_route: str) -> str:
@@ -243,7 +258,7 @@ def _pc_blq(row: dict[str, str]) -> str:
         return "0"
     if is_censored_result(row):
         return "1"
-    conc = _to_float(row.get("PCSTRESN") or row.get("PCORRES"))
+    conc = _numeric_pc_concentration(row)
     lloq = _to_float(row.get("PCLLOQ"))
     if conc is not None and lloq is not None and conc < lloq:
         return "1"
@@ -323,7 +338,7 @@ def _make_adpc(
                 "AVAL": "" if blq == "1" or _upper(pc.get("PCSTAT")) == "NOT DONE" else _conc(pc),
                 "AVALU": _pc_unit(pc),
                 "TIME_H": time_h,
-                "NOMTIME_H": time_h,
+                "NOMTIME_H": _norm(pc.get("NOMTIME_H")) or time_h,
                 "TPT": _norm(pc.get("PCTPT")),
                 "TPTNUM": _norm(pc.get("PCTPTNUM")),
                 "DOSE_PHASE": _norm(pc.get("DOSE_PHASE")),
@@ -579,7 +594,7 @@ def make_analysis_inputs(
     attach_context(pc_rows, fixture_context)
     if not pc_rows:
         raise ValueError("PC.csv has no concentration rows.")
-    if all(_conc(row) == "" for row in pc_rows):
+    if all(_conc(row) == "" and not is_censored_result(row) for row in pc_rows):
         raise ValueError("PC.csv has no usable concentration values.")
 
     dm_by_subject = _first_by_subject(dm_rows)

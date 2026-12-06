@@ -33,6 +33,7 @@ if __package__ in {None, ""}:
 
 from tools import __version__
 from tools.run_directory import reserve_run_directory
+from tools.validate_harness_config import validate_trough_window
 from tools.make_analysis_inputs import make_analysis_inputs
 from tools.make_repeated_nca import make_repeated_nca
 from tools.make_sdtm_like_domains import _arm_dose, _spec_drug_name, _spec_route, make_sdtm_like_domains
@@ -162,7 +163,7 @@ def _repeated_settings(config: dict[str, Any]) -> tuple[float, int, int, float, 
     return interval_h, dose_count, analysis_dose_number, t_end_h, dt_h
 
 
-def _sampling_settings(config: dict[str, Any], *, analysis_time_h: float, interval_h: float) -> tuple[list[float], list[float], dict[float, str]]:
+def _sampling_settings(config: dict[str, Any], *, analysis_time_h: float, interval_h: float, dose_count: int, t_end_h: float) -> tuple[list[float], list[float], dict[float, str]]:
     sampling = config.get("sampling") or {}
     def parse_times(values: Any, default: list[float], label: str) -> list[float]:
         raw_values = default if values is None else values
@@ -174,14 +175,15 @@ def _sampling_settings(config: dict[str, Any], *, analysis_time_h: float, interv
             if not math.isfinite(parsed_value):
                 raise ValueError(f"{label} must contain finite numeric values.")
             parsed.append(round(parsed_value, 10))
-        return sorted(set(parsed))
+        if len(set(parsed)) != len(parsed):
+            raise ValueError(f"{label} must not contain duplicate times.")
+        return sorted(parsed)
 
     trough = parse_times(sampling.get("trough_times_h"), [0, 24, 48, 72, 96, 120, 144, 156], "sampling.trough_times_h")
     ss_after = parse_times(sampling.get("ss_times_after_dose_h"), [0, 0.5, 1, 2, 3, 4, 6, 8, 12], "sampling.ss_times_after_dose_h")
     if not trough or not ss_after:
         raise ValueError("sampling trough and SS time lists must be non-empty.")
-    if any(value < -1e-9 for value in trough):
-        raise ValueError("sampling.trough_times_h must be non-negative.")
+    validate_trough_window(trough, interval_h, dose_count, t_end_h)
     if any(value < -1e-9 or value > interval_h + 1e-9 for value in ss_after):
         raise ValueError("sampling.ss_times_after_dose_h must stay within the dosing interval.")
     absolute_ss = [round(analysis_time_h + value, 10) for value in ss_after]
@@ -191,12 +193,16 @@ def _sampling_settings(config: dict[str, Any], *, analysis_time_h: float, interv
     if abs(ss_after[0]) > 1e-9 or abs(ss_after[-1] - interval_h) > 1e-9:
         raise ValueError("ss_times_after_dose_h must start at 0 and end at interval_h.")
     labels: dict[float, str] = {}
+    start = _study_start(config)
     for time_h in trough:
-        labels[round(time_h, 10)] = "Baseline pre-dose" if abs(time_h) < 1e-9 else f"Day {int(time_h / 24) + 1} AM trough"
+        collection = start + timedelta(hours=time_h)
+        day = (collection.date() - start.date()).days + 1
+        period = "AM" if collection.hour < 12 else "PM"
+        labels[time_h] = "Baseline pre-dose" if time_h == 0 else f"Day {day} {period} trough"
     for after_h in ss_after:
         absolute = round(analysis_time_h + after_h, 10)
         labels[absolute] = f"SS {_format_number(after_h)} h"
-    analysis_day = int(analysis_time_h / 24.0) + 1
+    analysis_day = ((start + timedelta(hours=analysis_time_h)).date() - start.date()).days + 1
     labels[round(analysis_time_h, 10)] = f"Day {analysis_day} pre-dose / SS 0 h"
     labels[round(analysis_time_h + interval_h, 10)] = f"SS {_format_number(interval_h)} h / pre-next-dose"
     # Keep the raw trough schedule separate from the union of all sampling
@@ -791,7 +797,9 @@ def run_repeated_oral_demo(
         raise ValueError("simulation.n_subjects must be a positive integer.")
     interval_h, dose_count, analysis_dose_number, t_end_h, dt_h = _repeated_settings(config)
     analysis_time_h = (analysis_dose_number - 1) * interval_h
-    trough_times, ss_after, labels = _sampling_settings(config, analysis_time_h=analysis_time_h, interval_h=interval_h)
+    trough_times, ss_after, labels = _sampling_settings(
+        config, analysis_time_h=analysis_time_h, interval_h=interval_h, dose_count=dose_count, t_end_h=t_end_h,
+    )
     if abs(t_end_h - round(t_end_h / dt_h) * dt_h) > 1e-9:
         raise ValueError("simulation.t_end_h must be an exact multiple of simulation.dt_h.")
     sample_times = sorted(set(trough_times + [analysis_time_h + value for value in ss_after]))

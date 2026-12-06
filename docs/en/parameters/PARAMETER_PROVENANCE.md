@@ -40,7 +40,7 @@ Download the [parameter rows (CSV)]({{ '/parameters/PARAMETER_PROVENANCE.csv' | 
 | `carbamazepine` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
 | `cda1` | iv | `spec_pk1_iv.yml` | 2 | 17 | 7 | source_urls_present |
 | `cimetidine` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
-| `clarithromycin` | po | `spec_pk1_oral.yml` | 3 | 21 | 7 | source_urls_present |
+| `clarithromycin` | po | `spec_pk1_oral.yml` | 3 | 19 | 7 | source_urls_present |
 | `dapagliflozin` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
 | `efavirenz` | po | `spec_pk1_oral.yml` | 2 | 18 | 7 | source_urls_present |
 | `erythromycin` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
@@ -243,13 +243,11 @@ Download the [parameter rows (CSV)]({{ '/parameters/PARAMETER_PROVENANCE.csv' | 
 | `cimetidine` | target | `targets.t_half` | 2.0 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `clarithromycin` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `clarithromycin` | model_parameter | `model.theta.CL` | 58.1  | 58.1 L/h | derived_from_reported | source_2 | checked |
-| `clarithromycin` | model_parameter | `model.theta.F1` | 1.0 fraction |   | fixture_policy | - | fixture_policy_apparent_parameters |
+| `clarithromycin` | model_parameter | `model.theta.F1` | 1.0 fraction |   | fixture_policy | - | fixture_policy_unknown_parameters |
 | `clarithromycin` | model_parameter | `model.theta.KA` | 1.2  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `clarithromycin` | model_parameter | `model.theta.V` | 172.0  | 172.0 L | derived_from_reported | source_3 | checked |
 | `clarithromycin` | pk_parameter | `CL_abs_L_per_h_at_70kg` | 58.1 L/h | 58.1 L/h | derived_from_reported | source_2 | checked |
-| `clarithromycin` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 30.5025 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `clarithromycin` | pk_parameter | `V_abs_L_at_70kg` | 172.0 L | 172.0 L | derived_from_reported | source_3 | checked |
-| `clarithromycin` | pk_parameter | `V_systemic_L_at_70kg` | 90.3 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `clarithromycin` | pk_parameter | `bioavailability` | 0.525 fraction |   | - | - | source_url_present_not_parameter_mapped |
 | `clarithromycin` | pk_parameter | `clearance` | 58.1 L/h | 58.1 L/h | derived_from_reported | source_2 | checked |
 | `clarithromycin` | pk_parameter | `ke_1_per_h` | 0.3377906976744186 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |

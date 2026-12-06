@@ -35,6 +35,8 @@ The YAML uses `mode: repeated_oral_demo`, `sampling.method: exact` and `validati
 
 ## Doses, observations and record order
 
+A trough must fall immediately before a dose or at the end of the last dosing interval, within the observation window. For example, the 12-hour regimen rejects a trough at 1 hour after the first dose.
+
 All subjects receive doses at 0, 12, …, 144 h. A pre-dose sample precedes a dose at the same time. PopPK `ROW_ORDER` preserves that order. At 156 h there is a sample before the next scheduled dose and no dose 14.
 
 | Absolute time (h) | Sample | Time relative to dose 13 (h) |

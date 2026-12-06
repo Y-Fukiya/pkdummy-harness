@@ -59,14 +59,15 @@ def test_unresolved_regimen_is_reported_and_next_job_is_generated(tmp_path, monk
 
     def fetch(drug_name, **kwargs):
         calls.append(drug_name)
-        return {"ok": True, "pk": {"clearance": {"value": 1, "unit": "L/h"},
+        return {"ok": True, "setid": "test-id", "pk": {"clearance_basis": "apparent", "volume_basis": "apparent",
+                                    "clearance": {"value": 1, "unit": "L/h"},
                                     "volume": {"value": 10, "unit": "L"}}, "text": "test input"}
 
     monkeypatch.setattr(harvest, "harvest_from_dailymed", fetch)
     monkeypatch.setattr(sys, "argv", ["harvest", "--jobs", str(path), "--repo", str(tmp_path)])
     assert harvest.main() == 2
     report = json.loads((tmp_path / "reports/harvest_report.json").read_text())
-    assert [j["status"] for j in report["jobs"]] == ["failed", "ok"]
+    assert [j["status"] for j in report["jobs"]] == ["failed", "unresolved_basis"]
     assert calls == [name]
     excluded = list(csv.DictReader((tmp_path / "EXCLUDED.csv").read_text().splitlines()))
     assert [(row["drug"], row["reason"]) for row in excluded] == [("dAb2", "UNRESOLVED_REGIMEN")]
@@ -82,3 +83,136 @@ def test_unresolved_regimen_is_reported_and_next_job_is_generated(tmp_path, monk
     assert harvest.main() == 0
     excluded = list(csv.DictReader((tmp_path / "EXCLUDED.csv").read_text().splitlines()))
     assert [row["drug"] for row in excluded] == ["another pending drug"]
+
+
+
+def run_spl_job(repo, monkeypatch, body, drug="candidate", **overrides):
+    setid = "test-spl-id"
+    job = {"name": drug, "dose_mg": 10, "route": "oral",
+           "dailymed": {"setid": setid}, "pubmed": False, **overrides}
+    jobs = repo / "jobs.yml"
+    jobs.write_text(yaml.safe_dump([job]), encoding="utf-8")
+    xml = ('<document xmlns="urn:hl7-org:v3"><section><title>Pharmacokinetics</title>'
+           f'<text>{body}</text></section></document>')
+    monkeypatch.setattr(harvest, "fetch_spl_xml", lambda _: xml.encode())
+    monkeypatch.setattr(sys, "argv", ["harvest", "--jobs", str(jobs), "--repo", str(repo)])
+    status = harvest.main()
+    report = json.loads((repo / "reports/harvest_report.json").read_text())
+    return status, report["jobs"][0]
+
+
+@pytest.mark.parametrize("body,reason", [
+    ("<table><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>"
+     "<tr><td>CL/F</td><td>10</td></tr><tr><td>V/F</td><td>50</td></tr></tbody></table>", "MISSING_CLEARANCE"),
+    ("The clearance was 5 L/h. The volume of distribution was 50 L. Absolute bioavailability was 50%.",
+     "UNRESOLVED_PK_BASIS"),
+    ("Systemic clearance was 5 L/h. V/F was 50 L. Absolute bioavailability was 50%.", "UNRESOLVED_PK_BASIS"),
+    ("CL/F was 5 L/h. The terminal half-life was 3 h.", "UNRESOLVED_PK_BASIS"),
+])
+def test_unconfirmed_new_drug_is_reported_without_executable_files(tmp_path, monkeypatch, body, reason):
+    rc, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert rc == 2 and reason in result["reason_codes"]
+    assert not (tmp_path / "drugs/candidate").exists()
+    assert reason in (tmp_path / "EXCLUDED.csv").read_text()
+    assert result["evidence"]
+
+
+def test_explicit_apparent_parameters_in_spl_headers_generate_a_candidate(tmp_path, monkeypatch):
+    body = ("<table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th></tr></thead><tbody>"
+            "<tr><td>Clearance (CL/F)</td><td>10</td><td>mL/min</td></tr>"
+            "<tr><td>Volume of distribution (V/F)</td><td>2000</td><td>mL</td></tr></tbody></table>")
+    rc, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert rc == 0 and result["status"] == "ok"
+    folder = tmp_path / "drugs/candidate"
+    pk = yaml.safe_load((folder / "pk.yml").read_text())
+    theta = yaml.safe_load((folder / "spec_pk1_oral.yml").read_text())["model"]["theta"]
+    assert (theta["CL"], theta["V"], theta["F1"]) == (0.6, 2, 1)
+    assert pk["sources"][0]["url"].endswith("setid=test-spl-id")
+    assert {item["source_id"] for item in pk["pk_parsed"]["evidence"]} == {"dailymed"}
+
+
+def test_registered_sildenafil_reharvest_preserves_hold_and_both_ledgers(tmp_path, monkeypatch):
+    folder = tmp_path / "drugs/sildenafil"
+    shutil.copytree(ROOT / "drugs/sildenafil", folder)
+    for name in ("INDEX.csv", "EXCLUDED.csv"):
+        shutil.copyfile(ROOT / name, tmp_path / name)
+    paths = [*folder.glob("*.yml"), tmp_path / "INDEX.csv", tmp_path / "EXCLUDED.csv"]
+    original = {p: p.read_bytes() for p in paths}
+    assert yaml.safe_load(original[folder / "pk.yml"])["simulation_validity"]["status"] == "clinical_hold"
+    body = ("Systemic clearance was 41 L/h. Systemic volume of distribution was 105 L. "
+            "Absolute bioavailability was 41%.")
+    rc, result = run_spl_job(tmp_path, monkeypatch, body, drug="Sildenafil", dose_mg=50)
+    assert rc == 0 and result["status"] == "review_only"
+    assert result["pk"]["clearance"] == {"value": 41, "unit": "L/h"}
+    rc, result = run_spl_job(tmp_path, monkeypatch, "There were no estimates.", drug="Sildenafil", dose_mg=50)
+    assert rc == 2 and result["status"] == "missing_params"
+    assert {p: p.read_bytes() for p in paths} == original
+
+
+def test_source_merging_does_not_borrow_basis_from_a_different_value():
+    a = {"clearance": {"value": 2, "unit": "L/h"}}
+    b = {"clearance": {"value": 4, "unit": "L/h"}, "clearance_basis": "systemic"}
+    merged = harvest.merge_pk(a, b)
+    assert merged["clearance"] == a["clearance"]
+    assert merged["clearance_basis"] is None
+
+
+
+@pytest.mark.parametrize("parameter", [
+    "Renal clearance was 5 L/h after IV administration.",
+    "Renal clearance (CL/F) was 5 L/h.",
+    "<table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th></tr></thead>"
+    "<tbody><tr><td>Renal clearance following IV administration</td><td>5</td><td>L/h</td></tr></tbody></table>",
+])
+def test_component_clearance_is_not_total_systemic_cl(tmp_path, monkeypatch, parameter):
+    body = parameter + " Systemic volume of distribution was 50 L. Absolute bioavailability was 40%."
+    rc, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert rc == 2 and result["pk"]["clearance"] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("f_statement", [
+    "Absolute bioavailability of 0.5 mg has not been evaluated.",
+    "<table><thead><tr><th>Parameter</th><th>Value</th><th>Unit</th></tr></thead>"
+    "<tbody><tr><td>Absolute bioavailability</td><td>0.5</td><td>mg</td></tr></tbody></table>",
+])
+def test_dose_cannot_be_used_as_absolute_f(tmp_path, monkeypatch, f_statement):
+    body = "Systemic clearance was 5 L/h. Systemic volume of distribution was 50 L. " + f_statement
+    rc, result = run_spl_job(tmp_path, monkeypatch, body)
+    assert rc == 2 and result["pk"]["bioavailability_frac"] is None
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+
+@pytest.mark.parametrize("label", ["Peripheral volume of distribution", "Tissue volume", "Vp", "V2",
+                                   "Central compartment volume", "Vc", "V1",
+                                   "Peripheral volume of distribution (V/F)", "Central volume (Vd/F)"])
+@pytest.mark.parametrize("is_table", [False, True])
+def test_compartment_volumes_are_candidates_for_review(tmp_path, monkeypatch, label, is_table):
+    definition = f"{label} following IV administration"
+    volume = (f"<table><tbody><tr><th>Parameter</th><th>Value</th><th>Unit</th></tr>"
+              f"<tr><td>{definition}</td><td>19</td><td>L</td></tr></tbody></table>"
+              if is_table else f"{definition} was 19 L.")
+    body = "Systemic clearance was 6 L/h. Absolute oral bioavailability was 40%. " + volume
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and job["pk"]["volume"] is None
+    assert any(item.get("reason") == "compartment_volume" for item in job["evidence"])
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+def test_abbreviation_belongs_to_its_compartment_even_without_iv_qualifier(tmp_path, monkeypatch):
+    body = "CL/F was 5 L/h. Peripheral volume of distribution (V/F) was 19 L."
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and job["pk"]["volume"] is None
+    assert any(item.get("reason") == "compartment_volume" for item in job["evidence"])
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("definition", ["Following IV administration, Vss was 19 L.",
+                                        "Vd following IV administration was 19 L."])
+def test_whole_body_volume_with_iv_context_still_generates(tmp_path, monkeypatch, definition):
+    code, result = run_spl_job(tmp_path, monkeypatch,
+                               "Systemic clearance was 6 L/h. Absolute oral bioavailability was 40%. " + definition)
+    assert code == 0 and result["pk"]["volume_basis"] == "systemic"
+    spec = yaml.safe_load((tmp_path / "drugs/candidate/spec_pk1_oral.yml").read_text())
+    assert spec["model"]["theta"]["V"] == 19 and spec["model"]["theta"]["F1"] == 0.4

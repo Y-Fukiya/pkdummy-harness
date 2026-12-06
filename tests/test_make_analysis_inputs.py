@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tools.make_analysis_inputs import make_analysis_inputs
@@ -237,3 +238,20 @@ def test_make_analysis_inputs_cli(tmp_path: Path) -> None:
     assert (out_dir / "ADPC.csv").exists()
     assert (out_dir / "NCA_INPUT.csv").exists()
     assert (out_dir / "POPPK_INPUT.csv").exists()
+
+
+def test_pc_original_units_cannot_be_used_as_standard_units(tmp_path):
+    sdtm = write_sdtm_like(tmp_path)
+    pc_path = sdtm / "PC.csv"
+    pc = read_csv(pc_path)
+    pc[1].update(PCORRES="0.204", PCORRESU="mg/L", PCSTRESN="", PCSTRESC="", PCLLOQ="50")
+    fields = list(pc[1])
+    write_csv(pc_path, pc, fields)
+    with pytest.raises(ValueError, match="Cannot use PCORRES"):
+        make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "invalid")
+    pc[1]["PCSTRESC"] = "204"
+    write_csv(pc_path, pc, fields)
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "valid")
+    row = read_csv(result.files["ADPC"])[1]
+    assert (row["AVAL"], row["AVALU"], row["BLQ"]) == ("204", "ng/mL", "0")
+    assert row["NOMTIME_H"] == row["TIME_H"] == "1"  # Older PC has no schedule column.

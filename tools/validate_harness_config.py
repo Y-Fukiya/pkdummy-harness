@@ -15,9 +15,9 @@ from typing import Any
 import yaml
 
 if __package__:
-    from .sample_clinical_timepoints import load_schedule_csv
+    from .sample_clinical_timepoints import load_schedule_csv, validate_sampling_times
 else:
-    from sample_clinical_timepoints import load_schedule_csv
+    from sample_clinical_timepoints import load_schedule_csv, validate_sampling_times
 
 
 def _is_non_empty_string(value: Any) -> bool:
@@ -50,6 +50,10 @@ def _validate_sampling(config: dict[str, Any], issues: list[str]) -> None:
             issues.append(f"sampling.schedule_csv: {exc}")
     if config.get("mode") == "demo_set" and "jitter_min" in sampling:
         issues.append("sampling.jitter_min is supported only in post_simulation mode")
+    elif "jitter_min" in sampling and (
+        isinstance(sampling["jitter_min"], bool) or not _is_non_negative_number(sampling["jitter_min"])
+    ):
+        issues.append("sampling.jitter_min must be a finite non-negative number")
     if not has_times and not has_schedule:
         issues.append("sampling.times_h or sampling.schedule_csv is required")
     if has_times:
@@ -57,18 +61,12 @@ def _validate_sampling(config: dict[str, Any], issues: list[str]) -> None:
         if not isinstance(times, list) or not times:
             issues.append("sampling.times_h must be a non-empty list")
         else:
-            parsed_times: list[float] = []
-            for value in times:
-                try:
-                    parsed = float(value)
-                    if not math.isfinite(parsed) or parsed < 0:
-                        raise ValueError
-                    parsed_times.append(parsed)
-                except (TypeError, ValueError):
-                    issues.append("sampling.times_h must contain finite non-negative numeric values")
-                    break
-            if len(parsed_times) == len(times) and len(set(parsed_times)) != len(parsed_times):
-                issues.append("sampling.times_h must not contain duplicate times")
+            try:
+                if any(isinstance(value, bool) for value in times):
+                    raise ValueError("A boolean is not a time in hours.")
+                validate_sampling_times([float(value) for value in times])
+            except (TypeError, ValueError, OverflowError) as exc:
+                issues.append(f"sampling.times_h: {exc}")
     method = sampling.get("method")
     if method is not None and str(method) not in {"linear", "log-linear", "exact", "nearest"}:
         issues.append("sampling.method must be one of: linear, log-linear, exact, nearest")
@@ -196,6 +194,15 @@ def _validate_numeric_list(value: Any, label: str, issues: list[str]) -> list[fl
     return parsed
 
 
+def validate_trough_window(trough_times: list[float], interval_h: float, dose_count: int, t_end_h: float) -> None:
+    """Allow predose draws and the end of the last administered dosing interval."""
+    for time_h in trough_times:
+        if not 0 <= time_h <= min(t_end_h, dose_count * interval_h) + 1e-9:
+            raise ValueError(f"sampling.trough_times_h: {time_h:g} h is outside the observed dosing intervals")
+        if abs(math.remainder(time_h, interval_h)) > 1e-9:
+            raise ValueError(f"sampling.trough_times_h: {time_h:g} h is not a predose or final interval boundary")
+
+
 def _validate_repeated_oral_demo(config: dict[str, Any], issues: list[str]) -> None:
     drugs = config.get("drugs")
     if not isinstance(drugs, list) or len(drugs) != 1 or not _is_non_empty_string(str(drugs[0])):
@@ -272,8 +279,11 @@ def _validate_repeated_oral_demo(config: dict[str, Any], issues: list[str]) -> N
                 issues.append(f"sampling.{key} is unsupported in repeated_oral_demo; use trough_times_h and ss_times_after_dose_h")
         trough = _validate_numeric_list(sampling.get("trough_times_h"), "sampling.trough_times_h", issues)
         ss = _validate_numeric_list(sampling.get("ss_times_after_dose_h"), "sampling.ss_times_after_dose_h", issues)
-        if trough and any(value < 0 for value in trough):
-            issues.append("sampling.trough_times_h must be non-negative")
+        if trough and interval_h is not None and dose_count is not None and t_end_h is not None:
+            try:
+                validate_trough_window(trough, interval_h, dose_count, t_end_h)
+            except ValueError as exc:
+                issues.append(str(exc))
         if trough and len(set(trough)) != len(trough):
             issues.append("sampling.trough_times_h must not contain duplicate times")
         if trough and not {120.0, 144.0}.issubset(set(trough)):

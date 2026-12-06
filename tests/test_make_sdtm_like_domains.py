@@ -795,3 +795,240 @@ def test_make_sdtm_like_domains_cli(tmp_path: Path) -> None:
     assert (out_dir / "EX.csv").exists()
     assert (out_dir / "PC.csv").exists()
     assert (out_dir / "MANIFEST.yml").exists()
+
+
+@pytest.mark.parametrize("unit_field", ["PCORRESU", "PCSTRESU"])
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_pc_skeleton_rejects_different_units_without_an_assay_limit(tmp_path, unit_field, overwrite):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = [{"USUBJID": "OSP_test-001", "PCTPTNUM": "2", unit_field: "mg/L",
+             "PCORRES": "5" if overwrite else ""}]
+    write_csv(skeleton, rows, list(rows[0]))
+    with pytest.raises(ValueError, match=f"{unit_field} 'mg/L' differs from sample unit 'ng/mL'"):
+        make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                               out_dir=tmp_path / "sdtm", overwrite_existing_pc_conc=overwrite)
+
+
+@pytest.mark.parametrize("source", ["generated", "nominal_only", "matched_visit", "measured", "uncollected"])
+def test_pc_keeps_scheduled_and_actual_collection_times_separate(tmp_path, source):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    rows = read_csv(samples)
+    sample = rows[1]
+    sample["TIME_H"] = "0.833686607027"
+    write_csv(samples, [sample], list(sample))
+    write_spec(spec)
+    skeleton = None
+    actual = sample["TIME_H"]
+    if source != "generated":
+        skeleton = tmp_path / "PC.csv"
+        row = {"USUBJID": sample["USUBJID"]}
+        if source == "nominal_only":
+            row["NOMTIME_H"] = "1"
+        else:
+            row["PCTPTNUM"] = "2"
+        if source == "measured":
+            # A retained result has its own collection time, distinct from the simulated draw.
+            row.update(PCDTC="2026-01-01T09:15:00", PCSTRESN="321")
+            actual = "1.25"
+        if source == "uncollected":
+            row.update(PCSTAT="NOT DONE", PCREASND="MISSED")
+            actual = ""
+        skeleton_rows = [row]
+        if source == "uncollected":
+            skeleton_rows.append({"USUBJID": sample["USUBJID"], "PCTPTNUM": "3", "TIME_H": "2", "PCSTRESN": "42"})
+        write_csv(skeleton, skeleton_rows, list(dict.fromkeys(k for r in skeleton_rows for k in r)))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                                    out_dir=tmp_path / "sdtm")
+    pc = read_csv(result.files["PC"])[0]
+    assert pc["NOMTIME_H"] == "1"
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    adpc = read_csv(analysis.files["ADPC"])[0]
+    nca = read_csv(analysis.files["NCA_INPUT"])[0]
+    obs = next(r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["EVID"] == "0" and r["TPTNUM"] != "3")
+    assert adpc["NOMTIME_H"] == "1"
+    assert adpc["TIME_H"] == nca["TIME_H"] == obs["TIME"] == actual
+
+
+def test_retained_original_only_result_keeps_its_unit(tmp_path):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    row = {"USUBJID": "OSP_test-001", "PCTPTNUM": "2", "PCORRES": "0.125", "PCORRESU": "mg/L"}
+    write_csv(skeleton, [row], list(row))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                                    out_dir=tmp_path / "sdtm")
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    retained = read_csv(analysis.files["ADPC"])[0]
+    assert (retained["AVAL"], retained["AVALU"]) == ("0.125", "mg/L")
+
+
+def test_skeleton_matching_intersects_all_resolved_keys(tmp_path):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    row = {"USUBJID": "OSP_test-001", "PCTPTNUM": "2", "NOMTIME_H": "0", "TIME_H": "0"}
+    write_csv(skeleton, [row], list(row))
+    with pytest.raises(ValueError, match="Existing PC keys conflict"):
+        make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                               out_dir=tmp_path / "conflict")
+
+    clinical = read_csv(samples)
+    for sample in clinical:
+        sample["TPT"] = "Visit sample"
+    write_csv(samples, clinical, list(clinical[0]))
+    row = {"USUBJID": "OSP_test-001", "PCTPT": "Visit sample"}
+    write_csv(skeleton, [row], list(row))
+    with pytest.raises(ValueError, match="multiple samples"):
+        make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                               out_dir=tmp_path / "ambiguous")
+    row["NOMTIME_H"] = "1"
+    write_csv(skeleton, [row], list(row))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                                    out_dir=tmp_path / "disambiguated")
+    assert read_csv(result.files["PC"])[0]["PCSTRESN"] == "123.4"
+
+
+@pytest.mark.parametrize("skeleton", [False, True])
+@pytest.mark.parametrize(("flag", "limit", "qualifier"), [("CENS", "", "BLQ"), ("BLQ", "5", "<5"), ("cens", "0.5", "<0.5")])
+def test_explicitly_censored_sample_is_never_a_quantified_observation(tmp_path, skeleton, flag, limit, qualifier):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    row = read_csv(samples)[1]
+    row.update({flag: "1.0" if flag == "cens" else "1", "LLOQ": limit, "DV": "999" if flag == "CENS" else ""})
+    write_csv(samples, [row], list(row))
+    pc_file = None
+    if skeleton:
+        pc_file = tmp_path / "pc.csv"
+        key = {"USUBJID": row["USUBJID"], "PCTPTNUM": row["TPTNUM"]}
+        write_csv(pc_file, [key], list(key))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=pc_file,
+                                    out_dir=tmp_path / "sdtm")
+    pc = read_csv(result.files["PC"])[0]
+    assert (pc["PCORRES"], pc["PCSTRESC"], pc["PCSTRESN"], pc["PCLLOQ"]) == (qualifier, qualifier, "", limit)
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    nca = read_csv(analysis.files["NCA_INPUT"])[0]
+    pop = next(r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["EVID"] == "0")
+    assert (nca["CONC"], nca["BLQ"], nca["MDV"]) == ("", "1", "1")
+    assert (pop["DV"], pop["CENS"], pop["MDV"], pop["LIMIT"]) == ("", "1", "1", limit)
+
+
+def test_missing_observation_carries_no_numeric_placeholder(tmp_path):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)
+    rows[1].update(MDV="1", DV="999")
+    write_csv(samples, rows, list(rows[1]))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm")
+    excluded = read_csv(result.files["PC"])[1]
+    assert (excluded["PCMDV"], excluded["PCORRES"], excluded["PCSTRESN"]) == ("1", "", "")
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    nca = read_csv(analysis.files["NCA_INPUT"])[1]
+    assert (nca["CONC"], nca["BLQ"], nca["MDV"]) == ("", "0", "1")
+
+
+def test_explicit_pc_unit_must_agree_with_sample_unit(tmp_path):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)
+    for row in rows:
+        row["DV_UNIT"] = "ng/mL"
+    write_csv(samples, rows, list(rows[0]))
+    with pytest.raises(ValueError, match="Declared sample unit 'ng/mL' differs from requested"):
+        make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm",
+                               pc_conc_unit="mg/L")
+
+
+@pytest.mark.parametrize("use_skeleton", [False, True])
+def test_single_dose_elapsed_is_relative_to_the_actual_exposure(tmp_path, use_skeleton):
+    samples, spec, ex = [tmp_path / name for name in ("samples.csv", "spec.yml", "EX.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    doses = [{"USUBJID": sid, "EXTRT": "X", "EXDOSE": "100", "EXROUTE": "ORAL", "EXTIME_H": "0.5",
+              "EXSTDTC": "2026-01-01T08:30:00"} for sid in ("OSP_test-001", "OSP_test-002")]
+    write_csv(ex, doses, list(doses[0]))
+    skeleton = None
+    if use_skeleton:
+        skeleton = tmp_path / "PC.csv"
+        rows = [{"USUBJID": r["USUBJID"], "PCTPTNUM": r["TPTNUM"]} for r in read_csv(samples)]
+        write_csv(skeleton, rows, list(rows[0]))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm",
+                                    ex_csv=ex, pc_csv=skeleton)
+    rows = read_csv(result.files["PC"])
+    assert [r["PCELTM"] for r in rows[:2]] == ["-PT0.5H", "PT0.5H"]
+    assert [r["PCBLFL"] for r in rows[:2]] == ["Y", ""]
+    analysis = make_analysis_inputs(sdtm_like_dir=result.out_dir, out_dir=tmp_path / "analysis")
+    assert [r["TIME_H"] for r in read_csv(analysis.files["ADPC"])[:2]] == ["0", "1"]
+
+
+@pytest.mark.parametrize("timing", [
+    {"NOMTIME_H": "90"}, {"TIME_H": "90"}, {"NOMTIME_H": "90", "TIME_H": "90"},
+    {"PCDTC": "2026-01-05T02:00:00", "TIME_H": "1"}, {"PCELTM": "PT90H", "TIME_H": "1"},
+])
+def test_unmatched_times_cannot_relabel_a_synthetic_concentration(tmp_path, timing):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    row = {"USUBJID": "OSP_test-001", "PCTPTNUM": "2", **timing}
+    write_csv(skeleton, [row], list(row))
+    with pytest.raises(ValueError, match="Existing PC keys conflict"):
+        make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                               out_dir=tmp_path / "sdtm")
+    # Original measurements can have their own collection and visit times.
+    row["PCSTRESN"] = "250"
+    write_csv(skeleton, [row], list(row))
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                                     out_dir=tmp_path / "retained")
+    assert read_csv(domains.files["PC"])[0]["PCSTRESN"] == "250"
+    with pytest.raises(ValueError, match="Existing PC keys conflict"):
+        make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                               out_dir=tmp_path / "overwrite", overwrite_existing_pc_conc=True)
+
+
+def test_fill_time_respects_timestamp_precision_and_optional_nominal_source(tmp_path):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    observed = read_csv(samples)[1]
+    observed.pop("NOMTIME_H")
+    observed["TIME_H"] = "0.833686607027"  # 08:50:01.271785, rounded to seconds in existing PC.
+    write_csv(samples, [observed], list(observed))
+    row = {"USUBJID": observed["USUBJID"], "PCTPTNUM": "2", "NOMTIME_H": "1", "PCDTC": "2026-01-01T08:50:01"}
+    write_csv(skeleton, [row], list(row))
+    domains = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton,
+                                     out_dir=tmp_path / "sdtm")
+    pc = read_csv(domains.files["PC"])[0]
+    assert (pc["PCSTRESN"], pc["NOMTIME_H"], pc["PCDTC"]) == ("123.4", "1", row["PCDTC"])
+
+
+@pytest.mark.parametrize(("elapsed", "expect_error"), [("PT1H", False), ("PT90H", True)])
+@pytest.mark.parametrize("reference", ["PCRFTDTC", "DOSESEQ_REF"])
+def test_skeleton_fill_compares_elapsed_from_the_named_repeated_dose(tmp_path, elapsed, expect_error, reference):
+    samples, spec, ex, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "EX.csv", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    sample = read_csv(samples)[1]
+    sample.update(TIME_H="13", NOMTIME_H="13")
+    write_csv(samples, [sample], list(sample))
+    doses = [{"USUBJID": sample["USUBJID"], "EXTRT": "X", "EXDOSE": "100", "EXROUTE": "ORAL",
+              "EXTIME_H": h, "EXSTDTC": dt}
+             for h, dt in (("0", "2026-01-01T08:00:00"), ("12", "2026-01-01T20:00:00"))]
+    for seq, dose in enumerate(doses, start=1):
+        dose["EXSEQ"] = str(seq)
+    write_csv(ex, doses, list(doses[0]))
+    row = {"USUBJID": sample["USUBJID"], "PCTPTNUM": sample["TPTNUM"], "PCELTM": elapsed,
+           "PCTPTREF": "Dose 2", reference: doses[1]["EXSTDTC"] if reference == "PCRFTDTC" else "2"}
+    write_csv(skeleton, [row], list(row))
+    kwargs = dict(clinical_samples_csv=samples, spec_yml=spec, ex_csv=ex, pc_csv=skeleton, out_dir=tmp_path / "sdtm")
+    if expect_error:
+        with pytest.raises(ValueError, match="Existing PC keys conflict"):
+            make_sdtm_like_domains(**kwargs)
+    else:
+        domains = make_sdtm_like_domains(**kwargs)
+        analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+        assert read_csv(analysis.files["ADPC"])[0]["TIME_H"] == "13"

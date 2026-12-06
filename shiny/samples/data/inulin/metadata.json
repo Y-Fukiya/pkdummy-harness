@@ -320,9 +320,13 @@
       }
     },
     "status": "OK",
-    "created_at": "2026-12-03T20:59:01+0900",
+    "created_at": "2026-12-06T17:46:33+0900",
     "engine": "mrgsolve",
     "package_version": "1.7.2",
+    "output_checksum": {
+      "algorithm": "sha256",
+      "digest": "6cf33168fcdc32b070a8659e77e2360272f0cd59d34a995a400eab18e9f88e8e"
+    },
     "route": "iv_infusion",
     "settings": {
       "subjects": 50,

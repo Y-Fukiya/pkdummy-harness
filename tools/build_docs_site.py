@@ -237,7 +237,7 @@ def build_evidence_claims(
                 }
             )
             continue
-        if parsed_key == "bioavailability_frac" and parsed_key in parsed and str(parsed.get("clearance_basis") or "apparent").lower() != "systemic":
+        if parsed_key == "bioavailability_frac" and parsed_key in parsed and parsed.get("clearance_basis") == "apparent":
             claims.append(
                 {
                     "claim_id": f"{slug}-{parsed_key}-fixture-context",

@@ -35,6 +35,7 @@ AUDIT_FILE = "DOSE_EVENT_AUDIT_20261202.csv"
 VIEWER_HALF_LIFE_STATISTIC = "median"
 METHOD_FILES = ("tools/build_shinylive_samples.py", "tools/mrgsolve_runner.R", "tools/validate_simulation.py",
                 "tools/pharmacology_review.py", "tools/assay.py", "tools/nca_units.py", "tools/dose_regimen.py",
+                "tools/export_fixture_context.py", "tools/simulation_assessment.py", "tools/simulation_rows.py",
                 "tools/__init__.py")
 
 
@@ -135,6 +136,49 @@ def summarize_csv(path: Path, max_times: int = 201) -> tuple[list[dict], list[di
     return profiles, samples
 
 
+def run_seed_matches(manifest: dict, expected: int) -> bool:
+    settings = manifest.get("settings")
+    seed = settings.get("seed") if isinstance(settings, dict) else None
+    return type(expected) is int and type(seed) is int and seed == expected
+
+
+def run_checksum_field(manifest: dict) -> str:
+    stamp = manifest.get("output_checksum")
+    if not isinstance(stamp, dict) or stamp.get("algorithm") not in ("sha256", "md5"):
+        raise ValueError("R manifest lacks a supported raw CSV checksum")
+    digest = stamp.get("digest")
+    size = 64 if stamp["algorithm"] == "sha256" else 32
+    if not isinstance(digest, str) or len(digest) != size or any(c not in "0123456789abcdef" for c in digest):
+        raise ValueError("Invalid raw CSV checksum in the R manifest")
+    return "raw_" + stamp["algorithm"]
+
+
+def verified_raw_hashes(raw: Path, manifest: dict) -> dict[str, str]:
+    field = run_checksum_field(manifest)
+    hashes = {"raw_sha256": sha256(raw)}
+    if field == "raw_md5":
+        hashes[field] = hashlib.md5(raw.read_bytes(), usedforsecurity=False).hexdigest()
+    if hashes[field] != manifest["output_checksum"]["digest"]:
+        raise ValueError("Raw CSV differs from the checksum recorded by the R runner")
+    return hashes
+
+
+def cached_run(receipt: Path, raw: Path, manifest_path: Path, request: dict) -> tuple[dict, dict[str, str]] | None:
+    """Return the verified R manifest and raw file hashes, or rerun after a cache mismatch."""
+    try:
+        cached = json.loads(receipt.read_text(encoding="utf-8"))
+        if cached["request"] != request or cached["manifest_sha256"] != sha256(manifest_path):
+            return None
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(manifest, dict) and run_seed_matches(manifest, request["seed"]):
+            hashes = verified_raw_hashes(raw, manifest)
+            if hashes["raw_sha256"] == cached["raw_sha256"]:
+                return manifest, hashes
+    except (FileNotFoundError, ValueError, KeyError, TypeError, yaml.YAMLError):
+        pass
+    return None
+
+
 def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, seed: int) -> None:
     from tools.validate_simulation import HARNESS_VERSION, NCA_RECALC_METHOD, validate_simulation
 
@@ -174,22 +218,29 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             override = sampling_override(spec)
             command = ["Rscript", str(root / "tools/mrgsolve_runner.R"), "--spec", str(spec_path),
                        "--out", str(raw), "--n-subjects", str(subjects), "--seed", str(seed), *override]
-            request = {"spec_sha256": sha256(spec_path), "runner_sha256": sha256(root / "tools/mrgsolve_runner.R"),
+            pk_path = spec_path.parent / "pk.yml"
+            targets_path = spec_path.parent / "targets.yml"
+            # The R run manifest records context from all three source files.
+            request = {"spec_sha256": sha256(spec_path), "pk_sha256": sha256(pk_path),
+                       "targets_sha256": sha256(targets_path), "runner_sha256": sha256(root / "tools/mrgsolve_runner.R"),
                        "subjects": subjects, "seed": seed, "sampling_override": override, "runtime": runtime}
             raw_manifest = Path(f"{raw}.manifest.yml")
             receipt = raw.parent / "request.json"
-            cached = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
-            if not (cached.get("request") == request and raw.exists() and cached.get("raw_sha256") == sha256(raw)
-                    and raw_manifest.is_file() and cached.get("manifest_sha256") == sha256(raw_manifest)):
+            cached = cached_run(receipt, raw, raw_manifest, request)
+            if cached is None:
                 completed = subprocess.run(command, cwd=root, capture_output=True, text=True)
                 (raw.parent / "run.log").write_text(completed.stdout + completed.stderr, encoding="utf-8")
                 if completed.returncode:
                     raise RuntimeError(f"mrgsolve failed for {slug}: {completed.stdout}{completed.stderr}")
-                write_json(receipt, {"request": request, "raw_sha256": sha256(raw), "manifest_sha256": sha256(raw_manifest)})
-            pk_path = spec_path.parent / "pk.yml"
-            targets_path = spec_path.parent / "targets.yml"
+                manifest = yaml.safe_load(raw_manifest.read_text(encoding="utf-8"))
+                if not run_seed_matches(manifest, seed):
+                    raise ValueError(f"R run seed differs from the requested seed: {slug}")
+                hashes = verified_raw_hashes(raw, manifest)
+                write_json(receipt, {"request": request, "raw_sha256": hashes["raw_sha256"],
+                                     "manifest_sha256": sha256(raw_manifest)})
+            else:
+                manifest, hashes = cached
             pk = yaml.safe_load(pk_path.read_text(encoding="utf-8"))
-            manifest = yaml.safe_load(raw_manifest.read_text(encoding="utf-8"))
             validation = validate_simulation(raw, pk_path, targets_path, spec_yml=spec_path,
                                              half_life_comparison_statistic=VIEWER_HALF_LIFE_STATISTIC)
             profiles, samples = summarize_csv(raw)
@@ -215,7 +266,7 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
                     context[key] = source.relative_to(root).as_posix()
             metadata = {"slug": slug, "name": pk["name"], "pk": pk, "spec": spec,
                         "inputs": inputs, "run": manifest, "validation": asdict(validation),
-                        "raw_sha256": sha256(raw), "display_grid_points": len(profiles),
+                        **hashes, "display_grid_points": len(profiles),
                         "sampling_override": override, "sampled_ipred_summary": sampled.summary,
                         "historical_python_status": historical[slug]}
             write_json(folder / "metadata.json", metadata)
@@ -248,6 +299,87 @@ def build_bundle(root: Path, destination: Path, run_dir: Path, subjects: int, se
             if backup.exists():
                 backup.rename(destination)
             raise
+
+
+def check_run_context(metadata: dict, slug: str) -> None:
+    """Verify the R manifest against the original inputs, even in an offline snapshot."""
+    from tools.export_fixture_context import validate_context
+    from tools.simulation_assessment import assess_fixture
+
+    inputs = metadata["inputs"]
+    specs = [name for name in inputs if name.startswith("spec_pk1_") and name.endswith(".yml")]
+    if len(specs) != 1 or set(inputs) != {"pk.yml", "targets.yml", specs[0]}:
+        raise ValueError(f"Invalid fixture context inputs: {slug}")
+    spec_name = specs[0]
+    pk = yaml.safe_load(inputs["pk.yml"]["text"])
+    targets = yaml.safe_load(inputs["targets.yml"]["text"])
+    spec = yaml.safe_load(inputs[spec_name]["text"])
+    if metadata["pk"] != pk or metadata["spec"] != spec:
+        raise ValueError(f"Published PK or spec differs from the archived fixture inputs: {slug}")
+    context = validate_context(metadata["run"].get("fixture_context"))
+    validity = context["simulation_validity"]
+    # R's YAML emitter can serialize one correction note as a scalar.
+    if isinstance(validity.get("correction_notes"), str):
+        validity["correction_notes"] = [validity["correction_notes"]]
+    scenario = targets.get("scenario") or {}
+    paths = {"pk_path": "pk.yml", "targets_path": "targets.yml", "spec_path": spec_name}
+    expected = {
+        "simulation_validity": pk.get("simulation_validity") or {"status": "not_assessed", "reasons": []},
+        "dose_purpose": scenario.get("purpose", "computational_stress_test"),
+        "clinical_dose_verified": scenario.get("clinical_dose_verified", False),
+        "dose_reference": (spec.get("regimen") or {}).get("dose_reference"),
+        "context_source": {key: f"drugs/{slug}/{name}" for key, name in paths.items()},
+    }
+    for key, value in expected.items():
+        if context.get(key) != value:
+            raise ValueError(f"Run fixture context {key} differs from the archived inputs: {slug}")
+    recorded = context["half_life_check"]
+    computed = assess_fixture(pk, spec, targets)["half_life_check"]
+    if set(recorded) != set(computed):
+        raise ValueError(f"Run fixture context half_life_check fields differ: {slug}")
+    for key, value in computed.items():
+        actual = recorded[key]
+        if isinstance(value, float) and type(actual) in (int, float):
+            if math.isclose(actual, value, rel_tol=1e-12, abs_tol=0):
+                continue
+        if type(actual) is not type(value) or actual != value:
+            raise ValueError(f"Run fixture context half_life_check.{key} differs from the archived inputs: {slug}")
+
+
+def same_result_value(expected: object, actual: object) -> bool:
+    """Allow floating-point round-off across platforms while comparing published results."""
+    if isinstance(expected, float) and type(actual) in (int, float):
+        return math.isclose(expected, actual, rel_tol=1e-12, abs_tol=0)
+    if type(expected) is not type(actual):
+        return False
+    if isinstance(expected, dict):
+        return expected.keys() == actual.keys() and all(same_result_value(v, actual[k]) for k, v in expected.items())
+    if isinstance(expected, list):
+        return len(expected) == len(actual) and all(same_result_value(x, y) for x, y in zip(expected, actual))
+    return expected == actual
+
+
+def check_full_grid_validation(metadata: dict, samples: list[dict]) -> None:
+    """Recreate the displayed comparisons from the saved full-grid subject metrics and source inputs."""
+    from tools.validate_simulation import SubjectMetrics, compare_subject_metrics, simulation_dose_mg
+
+    saved = metadata["validation"]
+    metrics = {key: SubjectMetrics(**value) for key, value in saved["subject_metrics"].items()}
+    if set(metrics) != {row["ID"] for row in samples} or any(key != m.subject_id for key, m in metrics.items()):
+        raise ValueError(f"Full-grid validation subjects differ from samples: {metadata['slug']}")
+    targets = yaml.safe_load(metadata["inputs"]["targets.yml"]["text"])
+    run = metadata["run"]
+    recomputed = compare_subject_metrics(
+        metrics, metadata["pk"], targets, spec=metadata["spec"], concentration_unit=run["units"]["concentration"],
+        dose_mg=simulation_dose_mg(targets, samples), solver_atol_mg=run["settings"]["solver_atol_mg"],
+        half_life_comparison_statistic=VIEWER_HALF_LIFE_STATISTIC,
+    )
+    for field in ("summary", "comparisons", "status", "warnings", "failures"):
+        value = getattr(recomputed, field)
+        if field == "comparisons":
+            value = [asdict(comparison) for comparison in value]
+        if not same_result_value(value, saved.get(field)):
+            raise ValueError(f"Mismatch in recomputed full-grid validation {field}: {metadata['slug']}")
 
 
 def check_bundle(data: Path, source_root: Path | None = None) -> None:
@@ -292,6 +424,11 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
         metadata = json.loads((data / slug / "metadata.json").read_text(encoding="utf-8"))
         if historical[slug] != metadata["historical_python_status"] or historical[slug] != entry["historical_python_status"]:
             raise ValueError(f"Historical Python status mismatch: {slug}")
+        checksum_field = run_checksum_field(metadata["run"])
+        if metadata.get(checksum_field) != metadata["run"]["output_checksum"]["digest"]:
+            raise ValueError(f"Published raw CSV checksum differs from the R manifest: {slug}")
+        if not run_seed_matches(metadata["run"], manifest.get("seed")):
+            raise ValueError(f"R run seed differs from the published seed: {slug}")
         validation = metadata["validation"]
         if validation["status"] != entry["validation_status"]:
             raise ValueError(f"Full-grid validation status mismatch: {slug}")
@@ -317,8 +454,11 @@ def check_bundle(data: Path, source_root: Path | None = None) -> None:
                 raise ValueError(f"Source input differs from the checkout: {slug}/{name}")
             if hashlib.sha256(source["text"].encode()).hexdigest() != source["sha256"]:
                 raise ValueError(f"Source checksum mismatch: {slug}/{name}")
+        check_run_context(metadata, slug)
         with (data / slug / "samples.csv").open(newline="", encoding="utf-8") as handle:
             samples = list(csv.DictReader(handle))
+        if source_root is not None:
+            check_full_grid_validation(metadata, samples)
         if {Decimal(row["DOSE_MG"]) for row in samples} != doses[slug]:
             raise ValueError(f"Sample dose differs from the dose ledger: {slug}")
         for row in samples:

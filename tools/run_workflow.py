@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,6 +43,8 @@ from tools.sample_clinical_timepoints import (
     load_schedule_csv,
     parse_times,
     sample_clinical_timepoints,
+    schedule_from_times,
+    validate_sampling_options,
 )
 from tools.check_value_provenance import build_value_provenance_summary
 from tools.target_metadata import build_target_metadata
@@ -247,7 +251,11 @@ def run_workflow(
     else:
         raise ValueError("Provide either --drug or all of --pk, --targets, and --spec.")
 
-    reserve_run_directory(out_path)
+    if schedule_csv is not None and times_h is not None:
+        raise ValueError("Choose either times_h or schedule_csv.")
+    schedule = load_schedule_csv(Path(schedule_csv)) if schedule_csv is not None else schedule_from_times(times_h or [])
+    tolerances = SimulationTolerances(warn_rel=warn_rel, fail_rel=fail_rel)
+    validate_sampling_options(jitter_min, nearest_window_h)
     reports_dir = out_path / "reports"
     raw_dir = out_path / "raw"
     sdtm_dir = out_path / "sdtm_like"
@@ -265,9 +273,34 @@ def run_workflow(
         pk_path,
         targets_path,
         spec_yml=spec_path,
-        tolerances=SimulationTolerances(warn_rel=warn_rel, fail_rel=fail_rel),
+        tolerances=tolerances,
     )
     validation_result = validation_run.final_result
+    validation_stopped = validation_result.status == "FAILED" and not allow_validation_failed
+    sampling_result = None
+    if validation_stopped:
+        reserve_run_directory(out_path)
+    else:
+        regimen = _load_yaml(spec_path).get("regimen") or {}
+        legacy_bolus_arms = set()
+        if str(regimen.get("route", "")).lower() in {"iv", "iv_bolus", "intravenous"}:
+            legacy_bolus_arms = {name for name, arm in (regimen.get("arms") or {}).items() if not float(arm.get("infusion_h") or 0)}
+        with tempfile.TemporaryDirectory(prefix="pkdummy-sampling-") as temp_dir:
+            staged_samples = Path(temp_dir) / clinical_samples.name
+            sampling_result = sample_clinical_timepoints(
+                sim_path,
+                staged_samples,
+                schedule=schedule,
+                method=method,
+                nearest_window_h=nearest_window_h,
+                jitter_min=jitter_min,
+                seed=seed,
+                predose_mdv1=predose_mdv1,
+                legacy_bolus_arms=legacy_bolus_arms,
+            )
+            reserve_run_directory(out_path)
+            raw_dir.mkdir()
+            shutil.copyfile(staged_samples, clinical_samples)
     reports_dir.mkdir(parents=True, exist_ok=True)
     validation_md.write_text(render_markdown(validation_result, sim_path, pk_path, targets_path, run=validation_run), encoding="utf-8")
     trace_lines.append(
@@ -280,7 +313,7 @@ def run_workflow(
         "simulation_validation_md": validation_md,
     }
     warnings = list(validation_result.warnings)
-    if validation_result.status == "FAILED" and not allow_validation_failed:
+    if validation_stopped:
         warnings.extend(validation_result.failures)
         trace_lines.append(f"{_workflow_timestamp(reproducible=reproducible)} STOP validation_failed")
         result = WorkflowResult(
@@ -331,25 +364,7 @@ def run_workflow(
     if validation_result.status == "FAILED":
         warnings.extend(f"validation failure allowed: {failure}" for failure in validation_result.failures)
 
-    schedule = load_schedule_csv(Path(schedule_csv)) if schedule_csv else None
-    if schedule is None and not times_h:
-        raise ValueError("Provide either times_h or schedule_csv.")
-    regimen = _load_yaml(spec_path).get("regimen") or {}
-    legacy_bolus_arms = set()
-    if str(regimen.get("route", "")).lower() in {"iv", "iv_bolus", "intravenous"}:
-        legacy_bolus_arms = {name for name, arm in (regimen.get("arms") or {}).items() if not float(arm.get("infusion_h") or 0)}
-    sampling_result = sample_clinical_timepoints(
-        sim_path,
-        clinical_samples,
-        times_h=times_h,
-        schedule=schedule,
-        method=method,
-        nearest_window_h=nearest_window_h,
-        jitter_min=jitter_min,
-        seed=seed,
-        predose_mdv1=predose_mdv1,
-        legacy_bolus_arms=legacy_bolus_arms,
-    )
+    assert sampling_result is not None
     trace_lines.append(
         f"{_workflow_timestamp(reproducible=reproducible)} SAMPLE rows={sampling_result.n_rows} method={sampling_result.method}"
     )

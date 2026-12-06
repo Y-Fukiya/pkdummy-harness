@@ -303,9 +303,13 @@
       }
     },
     "status": "OK",
-    "created_at": "2026-12-03T20:59:38+0900",
+    "created_at": "2026-12-06T17:47:05+0900",
     "engine": "mrgsolve",
     "package_version": "1.7.2",
+    "output_checksum": {
+      "algorithm": "sha256",
+      "digest": "7bf08b1a9bed6bd0cb3eec1d12b5065fecb4c3e7b368dd8b56fccc4ca029d0af"
+    },
     "route": "oral",
     "settings": {
       "subjects": 50,

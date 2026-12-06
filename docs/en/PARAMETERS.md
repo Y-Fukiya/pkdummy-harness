@@ -8,7 +8,7 @@ lang_pair: /parameter-values/
 
 # Simulation parameters by drug
 
-These are the values used by the execution specifications. CL is in L/h, V in L, KA in 1/h and ALAG1 in hours. F1 is dimensionless. The basis column identifies systemic and apparent estimates. None of the 37 models has been qualified for clinical use.
+These are the values used by the execution specifications. CL is in L/h, V in L, KA in 1/h and ALAG1 in hours. F1 is dimensionless. The basis column records the source definitions, including unconfirmed values. All 37 models are for workflow testing.
 
 25 fixtures use the same absorption assumptions, KA = 1.2 h⁻¹ and ALAG1 = 0.5 h. These settings supply no drug- or formulation-specific evidence for absorption. In the omeprazole model, KA is lower than CL/V, so absorption determines the oral terminal half-life (flip-flop). [Omeprazole comparisons](https://y-fukiya.github.io/pkdummy-harness/en/dose-review/)
 
@@ -32,7 +32,7 @@ The last column gives the single administration used in the simulation. Each spe
 | carbamazepine | oral | 4.8 | 100.412 | 1.2 | 1 | 0.5 | apparent / apparent | not_assessed | 1.000 within screening limits | A: 200 mg · cited single dose |
 | cda1 | iv_infusion | 0.00588 | 4.9 | — | — | — | systemic / systemic | not_assessed | 0.843 within screening limits | A: 70 mg · cited single dose |
 | cimetidine | oral | 29.7 | 56 | 1.2 | 0.6 | 0.5 | systemic / systemic | not_assessed | 0.653 hold candidate | A: 200 mg · cited single dose |
-| clarithromycin | oral | 58.1 | 172 | 1.2 | 1 | 0.5 | apparent / apparent | not_assessed | 0.410 hold candidate | A: 250 mg · cited single dose |
+| clarithromycin | oral | 58.1 | 172 | 1.2 | 1 | 0.5 | unknown / apparent | clinical_hold | 0.410 hold candidate | A: 250 mg · cited single dose |
 | dapagliflozin | oral | 12.42 | 118 | 1.2 | 0.78 | 0.5 | systemic / systemic | not_assessed | 0.511 hold candidate | A: 10 mg · cited single dose |
 | efavirenz | oral | 13.9 | 1163.1 | 1.2 | 1 | 0.5 | apparent / apparent | not_assessed | 1.000 within screening limits | A: 600 mg · cited single dose |
 | erythromycin | iv_infusion | 37.1 | 123.105 | — | — | — | systemic / systemic | not_assessed | 1.000 within screening limits | A: 125 mg · cited single dose |

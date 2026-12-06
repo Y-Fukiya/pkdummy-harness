@@ -16,7 +16,7 @@ The atlas displays a reference/check half-life alongside the model half-life cal
 
 Small positive clearances use three significant digits. Examples include motavizumab-YTE at `0.00229 L/h`, CDA1 at `0.00588 L/h`, motavizumab at `0.0102 L/h` and tefibazumab at `0.0120 L/h`. The AUC used for a consistency check such as Dose/CL also displays three significant digits. The underlying values retain their stored precision.
 
-All 37 fixtures lack approval for clinical model use. Seven have a recorded clinical hold and 30 are unassessed. The symmetric 1.5-fold screen flags ten candidates. A citation check on a mechanism of action applies to that statement. A matched parameter-source record means that the recorded citation or derivation inputs were reconciled. Clinical assessment has a separate field.
+All 37 fixtures lack approval for clinical model use. Following the review of the clarithromycin clearance definition, eight have a recorded clinical hold and 29 are unassessed. The symmetric 1.5-fold screen flags ten candidates. A citation check on a mechanism of action applies to that statement. A matched parameter-source record means that the recorded citation or derivation inputs were reconciled. Clinical assessment has a separate field.
 
 ## Why abciximab is on hold
 

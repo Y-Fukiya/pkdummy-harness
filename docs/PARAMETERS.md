@@ -33,7 +33,7 @@ lang_pair: /en/parameter-values/
 | carbamazepine | oral | 4.8 | 100.412 | 1.2 | 1 | 0.5 | apparent / apparent | not_assessed | 1.000 判定基準内 | A: 200 mg・出典付き単回設定 |
 | cda1 | iv_infusion | 0.00588 | 4.9 | — | — | — | systemic / systemic | not_assessed | 0.843 判定基準内 | A: 70 mg・出典付き単回設定 |
 | cimetidine | oral | 29.7 | 56 | 1.2 | 0.6 | 0.5 | systemic / systemic | not_assessed | 0.653 保留候補 | A: 200 mg・出典付き単回設定 |
-| clarithromycin | oral | 58.1 | 172 | 1.2 | 1 | 0.5 | apparent / apparent | not_assessed | 0.410 保留候補 | A: 250 mg・出典付き単回設定 |
+| clarithromycin | oral | 58.1 | 172 | 1.2 | 1 | 0.5 | unknown / apparent | clinical_hold | 0.410 保留候補 | A: 250 mg・出典付き単回設定 |
 | dapagliflozin | oral | 12.42 | 118 | 1.2 | 0.78 | 0.5 | systemic / systemic | not_assessed | 0.511 保留候補 | A: 10 mg・出典付き単回設定 |
 | efavirenz | oral | 13.9 | 1163.1 | 1.2 | 1 | 0.5 | apparent / apparent | not_assessed | 1.000 判定基準内 | A: 600 mg・出典付き単回設定 |
 | erythromycin | iv_infusion | 37.1 | 123.105 | — | — | — | systemic / systemic | not_assessed | 1.000 判定基準内 | A: 125 mg・出典付き単回設定 |

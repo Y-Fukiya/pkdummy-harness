@@ -26,7 +26,7 @@ For each subject, extrapolated AUC (%) is 100 × (AUC₀–∞ − AUC₀–last
 
 For tizanidine, the current mrgsolve median terminal half-life is 2.74 h against a target of 2.5 h (OK). For omeprazole, the median is 0.610 h and agrees with the model terminal half-life calculated from each subject’s CL, V and KA. The absorption-limited terminal half-life still differs from the elimination half-life derived from CL and V, so the overall result remains FAILED. For motavizumab YTE, all 50 subjects exceed 20% extrapolated AUC, with a median of 97.63%.
 
-<a href="https://raw.githubusercontent.com/Y-Fukiya/pkdummy-harness/{{ site.github.build_revision | default: 'main' }}/docs/_data/sample_validation.csv">Open the comparison CSV</a> · <a href="{{ '/samples/' | relative_url }}">Inspect the drug-level checks and sampling data (Japanese viewer)</a>
+<a href="https://raw.githubusercontent.com/Y-Fukiya/pkdummy-harness/{{ site.github.build_revision | default: 'main' }}/docs/_data/sample_validation.csv">Open the comparison CSV</a> · <a href="{{ '/samples/' | relative_url }}?lang=en">Inspect the drug-level checks and sampling data</a>
 
 ### Compare the motavizumab groups over the same window
 
@@ -118,9 +118,9 @@ For the sixth drug, omeprazole, the target of **0.75 h** is the midpoint of the 
 
 The model uses KA = 1.2 h⁻¹ for absorption and ke = CL/V = 37.44/16.1 = 2.3255 h⁻¹ for elimination. Because KA < ke, slower absorption determines the terminal phase after oral administration (flip-flop kinetics). Reproducing Python’s typical-value concentration calculation and fitting the log concentrations at the last 3 time points gives a terminal half-life of 0.577623 h. This agrees with the absorption half-life, ln(2)/KA. KA is an assumption in this teaching model. Absorption-limited kinetics in patients or with the actual formulation remain unverified. [Review of flip-flop pharmacokinetics](https://pubmed.ncbi.nlm.nih.gov/21837267/)
 
-### Clinical holds for 7 drugs and automatic flags for 10 drugs
+### Clinical assessments in the December 2 audit and subsequent review
 
-A `clinical_assessment` of `clinical_hold` records a clinical review of the source population, formulation, provenance of the PK parameters and model limitations. Each drug’s `pk.yml` gives its reasons. The remaining 30 drugs have `not_assessed` status, meaning that clinical validity has yet to be assessed.
+A `clinical_assessment` of `clinical_hold` records a clinical review of the source population, formulation, provenance of the PK parameters and model limitations. Each drug’s `pk.yml` gives its reasons. The table below shows the December 2 assessment, with 7 drugs on hold and 30 unassessed.
 
 The automatic flag `hold_candidate=True` applies when the half-life ratio **(ln(2) × V/CL) / adopted half-life** is strictly below 2/3 or above 1.5. Both boundary values are excluded. The Python numerical PK checks use relative error for each comparison, with a warning above 25% and a failure above 50%.
 
@@ -131,13 +131,15 @@ The automatic flag `hold_candidate=True` applies when the half-life ratio **(ln(
 | not_assessed | True | 4 | aciclovir, cimetidine, clarithromycin, dapagliflozin |
 | not_assessed | False | 26 | The remaining 26 drugs |
 
-Clarithromycin has a FAILED result for a terminal half-life error of 59.0%. The ratio also flags an automatic hold candidate, while its clinical assessment remains pending. For montelukast, the model gives a terminal half-life of 3.64 h against a 6.7 h target from healthy older adults, producing a WARN result in Python. The clinical hold records the use of PK values from older adults, the mismatch between that population and the synthetic subjects, and the one-compartment model’s discrepancy with the target half-life. For triazolam, V was derived from the half-life, giving a ratio of 1 and an OK numerical PK result. The clinical hold reflects the use of different sources for CL/F and the half-life. [Assessment criteria and rationale]({{ '/en/fixture-governance/' | relative_url }})
+The subsequent review placed clarithromycin on clinical hold, bringing the current counts to 8 on hold and 29 unassessed. The original study and clearance definition for the review’s upper bound of 58.1 L/h remain unverified. V/F of 172 L comes from a separate repeated oral study. The teaching model retains its inputs, and the register withholds systemic CL and V conversions. The December 2 terminal half-life error of 59.0% and the ten automatic hold candidates are unchanged. [Clearance review](https://pubmed.ncbi.nlm.nih.gov/10589373/) · [V/F study](https://doi.org/10.1128/AAC.01193-08)
+
+For montelukast, the model gives a terminal half-life of 3.64 h against a 6.7 h target from healthy older adults, producing a WARN result in Python. The clinical hold records the use of PK values from older adults, the mismatch between that population and the synthetic subjects, and the one-compartment model’s discrepancy with the target half-life. For triazolam, V was derived from the half-life, giving a ratio of 1 and an OK numerical PK result. The clinical hold reflects the use of different sources for CL/F and the half-life. [Assessment criteria and rationale]({{ '/en/fixture-governance/' | relative_url }})
 
 ### Audit columns and reuse of the December 2 results
 
 The field `clinical_dose_verified` records whether the model has been validated for selecting doses for individual patients. That validation is outstanding for all 37 drugs (`False`). All 37 executable specifications record `regimen.dose_reference.status` as `source_checked`. The dose-source CSV provides the quotation and its location for each drug.
 
-The `revision_spec_sha256` field gives the hash of the complete `spec_pk1_*.yml` file used for each drug in the December 2 run. Subsequent edits to the source descriptions, quotations, verification dates or classification of infusion-duration evidence changed the file hashes for 12 drugs. The edit to the mexiletine `targets.yml` changed its notes only. [December 2 specifications for verifying the hashes](https://github.com/Y-Fukiya/pkdummy-harness/tree/a35869e773412ba0771b0a53a58cebf69facd1c2/drugs)
+The `revision_spec_sha256` field gives the hash of the complete `spec_pk1_*.yml` file used for each drug in the December 2 run. By December 3, edits to the source descriptions, quotations, verification dates or classification of infusion-duration evidence changed the file hashes for 12 drugs. The edit to the mexiletine `targets.yml` changed its notes only. [December 2 specifications for verifying the hashes](https://github.com/Y-Fukiya/pkdummy-harness/tree/a35869e773412ba0771b0a53a58cebf69facd1c2/drugs)
 
 For all 37 drugs, the dose, route, infusion duration and rate, body weight, population settings and concentration-model parameters match those used on December 2. The dose-event audit retains the December 2 results. The mrgsolve column in the [37-drug comparison](#sample-validation) comes from a separate December 3 run of 50 subjects per drug.
 

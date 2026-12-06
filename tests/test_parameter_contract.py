@@ -152,6 +152,24 @@ def test_contract_rejects_metadata_only_clearance_correction(tmp_path: Path) -> 
                and "37.44" in issue and "43.56" in issue for issue in issues), issues
 
 
+def test_held_model_assumption_does_not_authorize_a_source_conversion(tmp_path: Path) -> None:
+    folder = tmp_path / "drugs/clarithromycin"
+    source = Path(__file__).resolve().parents[1] / "drugs/clarithromycin"
+    folder.mkdir(parents=True)
+    for path in source.glob("*.yml"):
+        (folder / path.name).write_bytes(path.read_bytes())
+    (tmp_path / "INDEX.csv").write_text(build_index_text(tmp_path))
+    assert check_contract(tmp_path, check_atlas=False) == []
+    pk_path = folder / "pk.yml"
+    pk = yaml.safe_load(pk_path.read_text())
+    pk["derived"]["CL_systemic_L_per_h_at_70kg"] = 30.5025
+    pk_path.write_text(yaml.safe_dump(pk))
+    assert any("CL_systemic" in issue for issue in check_contract(tmp_path, check_atlas=False))
+    pk["simulation_validity"] = {"status": "not_assessed", "reasons": []}
+    pk_path.write_text(yaml.safe_dump(pk))
+    assert any("fixture_clearance_basis" in issue for issue in check_contract(tmp_path, check_atlas=False))
+
+
 @pytest.mark.parametrize("parameter,unit", [("clearance", "L/day"), ("volume", "mL")])
 def test_generator_rejects_unknown_normalized_units(tmp_path: Path, parameter: str, unit: str) -> None:
     folder = make_library(tmp_path)

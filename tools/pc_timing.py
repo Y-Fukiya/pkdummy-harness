@@ -80,16 +80,28 @@ def collection_time(
     duration = duration_hours(row.get("PCELTM"))
     reference = timestamp(row.get("PCRFTDTC"))
     reference_hour = None
-    if duration is not None and reference is None and not row.get("PCRFTDTC") and len(doses) == 1:
-        # An unnamed interval in a single-dose fixture refers to its sole dose.
+    if duration is not None and reference is None and not row.get("PCRFTDTC"):
         label = str(row.get("PCTPTREF") or "").strip().upper()
-        if label in {"", "DOSE", "FIRST DOSE", "DOSE 1"} and row.get("DOSESEQ_REF") in (None, "", "1", 1):
-            reference = timestamp(doses[0].get("EXSTDTC"))
-            ex_hour = doses[0].get("EXTIME_H")
-            reference_hour = 0 if ex_hour in (None, "") else finite_hours(ex_hour)
+        sequence = finite_hours(row.get("DOSESEQ_REF"))
+        if row.get("SSNCAFL") in {"Y", "N"} and not label:
+            # In exported repeated-dose fixtures PCELTM starts at dose 1.
+            # DOSESEQ_REF identifies the dose for the NCA interval instead.
+            sequence = 1.0
+        candidates = []
+        if len(doses) == 1 and label in {"", "DOSE", "FIRST DOSE", "DOSE 1"} and row.get("DOSESEQ_REF") in (None, "", "1", 1):
+            candidates = doses
+        elif sequence is not None and sequence >= 1 and sequence.is_integer():
+            candidates = [dose for dose in doses if finite_hours(dose.get("EXSEQ")) == sequence]
+        if len(candidates) == 1:
+            dose = candidates[0]
+            reference = timestamp(dose.get("EXSTDTC"))
+            ex_hour = dose.get("EXTIME_H")
+            reference_hour = finite_hours(ex_hour)
+            if reference_hour is None and ex_hour in (None, "") and len(doses) == 1 and reference is None:
+                reference_hour = 0
     if instant is None and reference is not None and duration is not None:
         instant = _shift(reference, duration)
-    for key in ("TIME_H", "NOMTIME_H", "TIME", "time"):
+    for key in ("TIME_H", "TIME", "time"):
         value = finite_hours(row.get(key))
         if value is not None:
             return instant, value

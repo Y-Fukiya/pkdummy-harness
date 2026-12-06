@@ -52,6 +52,32 @@ def write_sim_csv_with_unit(path: Path, *, unit: str, scale: float) -> None:
         writer.writerows(rows)
 
 
+@pytest.mark.parametrize("limits", [
+    {"warn_rel": math.nan}, {"fail_rel": math.nan}, {"warn_rel": math.inf}, {"fail_rel": math.inf},
+    {"warn_rel": -0.1}, {"fail_rel": -0.1}, {"warn_rel": 0.6, "fail_rel": 0.5},
+    {"warn_rel": True}, {"terminal_points": 3.5},
+])
+def test_invalid_tolerances_raise_before_validation(limits):
+    with pytest.raises(ValueError, match="warn_rel|fail_rel|terminal_points"):
+        SimulationTolerances(**limits)
+
+
+def test_cli_rejects_nan_thresholds_before_writing_a_report(tmp_path):
+    sim, pk, targets, report = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml", "report.md")]
+    write_sim_csv(sim)
+    write_yaml(pk, {})
+    write_yaml(targets, {"targets": {"t_half": {"value": 4}}})
+    assert validate_simulation(sim, pk, targets).status == "FAILED"
+
+    command = [sys.executable, "-m", "tools.pk_fixture_cli", "validate-simulation", str(sim),
+               "--pk", str(pk), "--targets", str(targets), "--warn-rel", "nan", "--fail-rel", "nan",
+               "--out-md", str(report)]
+    completed = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+    assert completed.returncode != 0
+    assert "warn_rel must be a finite non-negative number" in completed.stderr
+    assert not report.exists()
+
+
 def test_compute_subject_metrics_recalculates_auc_cmax_tmax_and_half_life() -> None:
     rows = [
         {"ID": "1", "time": "0", "evid": "0", "CP": "100"},
@@ -320,6 +346,22 @@ def test_reported_mean_auc_uses_arithmetic_mean():
     assert _target_observed(summary, "auc", {"summary": "mean"}) == 5
 
 
+def test_held_oral_model_labels_cl_auc_as_a_fixture_assumption(tmp_path: Path):
+    folder = ROOT / "drugs/clarithromycin"
+    sim = tmp_path / "sim.csv"
+    write_sim_csv(sim)
+    result = validate_simulation(sim, folder / "pk.yml", folder / "targets.yml")
+    auc = next(comp for comp in result.comparisons if comp.label == "derived.CL_abs implied AUC")
+    assert auc.expected == pytest.approx(250 * 1000 / 58.1)
+    assert result.summary["cl_implied_auc_formula"] == "Dose / fixture CL (source basis unconfirmed)"
+    spec = yaml.safe_load((folder / "spec_pk1_oral.yml").read_text())
+    del spec["model"]["fixture_clearance_basis"]
+    spec_path = tmp_path / "without_assumption.yml"
+    write_yaml(spec_path, spec)
+    result = validate_simulation(sim, folder / "pk.yml", folder / "targets.yml", spec_yml=spec_path)
+    assert all(comp.label != "derived.CL_abs implied AUC" for comp in result.comparisons)
+
+
 def test_terminal_fit_selects_longest_best_post_peak_window_and_ignores_numerical_tail():
     conc = [100, 70, 40, 20, 10, 5, 2.5, 1.25, 1e-12, 2e-12, 1.8e-12]
     rows = [{"ID": "1", "time": t, "CP": c} for t, c in enumerate(conc)]
@@ -388,8 +430,42 @@ def test_insufficient_post_peak_or_flat_tail_reports_missing_comparisons(tmp_pat
     assert result.subject_metrics["1"].lambda_z_reason == "insufficient_contiguous_post_peak_points"
     assert result.subject_metrics["2"].lambda_z_reason == "no_negative_terminal_slope"
     assert all(c.status == "NOT_ESTIMABLE" and c.observed is None for c in result.comparisons)
+    report = render_markdown(result, sim, pk, targets)
+    assert "uses `median` (not estimable)" in report
+    assert "No subject has an estimable terminal half-life" in report
     with pytest.raises(ValueError, match="at least 3"):
         compute_subject_metrics([], tolerances=SimulationTolerances(terminal_points=2))
+
+
+@pytest.mark.parametrize(("declaration", "description"), [
+    ("reported_approximate", "an approximate reported value"),
+    ("range_midpoint_fixture", "the midpoint of a reported range"),
+    (None, "no declared population statistic"),
+])
+def test_report_distinguishes_source_description_from_population_statistic(tmp_path, declaration, description):
+    sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
+    write_sim_csv(sim)
+    write_yaml(pk, {})
+    write_yaml(targets, {"targets": {"t_half": {"value": 1, "summary": declaration}}})
+    result = validate_simulation(sim, pk, targets)
+    report = render_markdown(result, sim, pk, targets)
+    assert "uses `median` (1 h)" in report
+    assert description in report
+    assert "observed summary is NA" not in report
+    assert "| targets.t_half | 1 h | 1 h |" in report
+
+
+def test_half_life_report_with_source_check_and_no_numerical_target(tmp_path):
+    sim, pk, targets = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml")]
+    write_sim_csv(sim)
+    write_yaml(pk, {"pk_parsed": {"half_life_h": 1}})
+    write_yaml(targets, {})
+    result = validate_simulation(sim, pk, targets)
+    report = render_markdown(result, sim, pk, targets)
+    assert "No numerical half-life target comparison" in report
+    assert "The population statistic for `pk_parsed.half_life_h` is the median" in report
+    assert "| targets.t_half |" not in report
+    assert "derived.ke_1_per_h" not in report
 
 
 def test_recorded_solver_absolute_amount_floor_is_converted_per_subject(tmp_path):

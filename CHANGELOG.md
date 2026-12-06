@@ -7,6 +7,14 @@ harness is a fixture generator whose value is reproducibility and auditability,
 changes to the validation recalculation method (the trust anchor) and to the
 drug library's derived semantics are called out explicitly.
 
+## [Unreleased]
+
+- Reject ambiguous simulation observations, duplicate sampling times and non-finite validation or sampling settings. Preserve subject IDs, sample times and result qualifiers through the PC and analysis inputs.
+- Check concentration units and visit matching when filling existing PC records. Check that repeated-dose trough requests refer to dose times or the final interval boundary.
+- Keep existing catalog entries and provenance when gathering source candidates again. New specs require explicit concentration parameter units and evidence for the CL/V definitions.
+- Record clarithromycin's clearance definition as unconfirmed and retain the previous model inputs as fixture assumptions. Correct the source description for sildenafil.
+- Refresh all viewer metadata when its source inputs change. The sample viewer supports English and Japanese through the same data.
+
 ## [0.12.2] - 2026-12-03
 
 - Newly generated Markdown validation reports show the arithmetic mean and median terminal half-life side by side. The report explains which statistic is compared with the configured target and why the source-derived checks use the median. PK calculations and comparison thresholds are unchanged.

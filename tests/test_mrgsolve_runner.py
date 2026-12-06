@@ -87,6 +87,9 @@ def test_mrgsolve_runner_oral_is_reproducible_and_pop_pk_shaped(tmp_path: Path) 
     assert all(float(row["DV"]) >= 0 for row in observations)
     manifest = yaml.safe_load(Path(f"{first}.manifest.yml").read_text(encoding="utf-8"))
     assert manifest["engine"] == "mrgsolve"
+    checksum = manifest["output_checksum"]
+    assert checksum["algorithm"] in {"sha256", "md5"}
+    assert checksum["digest"] == hashlib.new(checksum["algorithm"], first.read_bytes(), usedforsecurity=False).hexdigest()
     assert manifest["route"] == "oral"
     assert manifest["counts"]["subjects"] == 2
     assert manifest["counts"]["output_rows"] == 52

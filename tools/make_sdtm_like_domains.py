@@ -16,6 +16,7 @@ import argparse
 import csv
 import math
 import random
+import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
@@ -129,7 +130,7 @@ def _subject_key(study_id: str, subject_id: object, fallback: int = 1) -> str:
 
 
 def _subject_match_key(row: dict[str, Any]) -> str:
-    return str(row.get("ID") or row.get("SUBJID") or row.get("USUBJID") or "").strip()
+    return str(row.get("ID") or row.get("id") or row.get("SUBJID") or row.get("USUBJID") or "").strip()
 
 
 def _format_number(value: float, digits: int = 6) -> str:
@@ -209,14 +210,38 @@ def _arm_infusion_h(spec: dict[str, Any], arm: str) -> float:
     return infusion_h
 
 
-def _pc_result(conc: float | None, unit: str, lloq: tuple[float, str] | None) -> dict[str, str]:
+def _pc_result(
+    conc: float | None, unit: str, lloq: tuple[float, str] | None, *, sample: dict[str, str] | None = None,
+) -> dict[str, str]:
+    row = sample or {}
     limit = lloq_for_unit(lloq, unit)
+    censored = is_censored_result(row)
+    row_limit = _row_value_case_insensitive(row, ["PCLLOQ", "LLOQ"] + (["LIMIT"] if censored else []))
+    if row_limit and _to_float(row_limit) != 0:
+        limit = max(limit or 0, positive_number(row_limit, "sample LLOQ"))
+    qualifier = _row_value_case_insensitive(row, ["PCSTRESC", "PCORRES"])
+    if censored and qualifier.startswith("<"):
+        numeric_limit = _to_float(qualifier[1:])
+        if numeric_limit is not None:
+            if limit is not None and numeric_limit != limit:
+                raise ValueError(f"Censored result {qualifier!r} disagrees with the sample LLOQ {limit:g}")
+            limit = positive_number(numeric_limit, "censored result limit")
+    # The fixture can deliberately exclude a measured predose zero with MDV=1.
+    # In other MDV rows a numeric placeholder does not represent a measurement.
+    excluded = _to_float(row.get("MDV") or row.get("mdv")) == 1
+    phase = str(row.get("DOSE_PHASE") or "").upper()
+    label = str(row.get("TPT") or "").upper().replace("-", "").replace(" ", "")
+    predose = phase == "PREDOSE" or (not phase and "PREDOSE" in label)
+    if excluded and not (predose and conc == 0):
+        conc = None
     threshold = format(limit, ".15g") if limit is not None else ""
-    blq = conc is not None and limit is not None and conc < limit
+    blq = censored or (conc is not None and limit is not None and conc < limit)
     value = "" if conc is None else _format_number(conc)
     if limit is not None and conc is not None:
         value = format(conc, ".15g")
-    result = f"<{threshold}" if blq else value
+    result = value
+    if blq:
+        result = f"<{threshold}" if threshold else "BLQ"
     return {
         "PCORRES": result,
         "PCSTRESC": result,
@@ -368,7 +393,7 @@ def _load_subjects(
 
 
 def _normalize_subject(row: dict[str, Any], *, study_id: str) -> dict[str, Any]:
-    subject_id = str(row.get("ID") or row.get("SUBJID") or row.get("USUBJID") or "").strip()
+    subject_id = _subject_match_key(row)
     if not subject_id:
         raise ValueError("Subject row is missing ID/USUBJID.")
     usubjid = str(row.get("USUBJID") or _subject_key(study_id, subject_id)).strip()
@@ -522,8 +547,6 @@ def _row_value_case_insensitive(row: dict[str, str], keys: list[str]) -> str:
 
 
 def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str | None) -> str:
-    if not _is_blank(conc_unit):
-        return str(conc_unit).strip()
     unit = _row_value_case_insensitive(
         row,
         [
@@ -542,6 +565,11 @@ def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str
             "UNIT",
         ],
     )
+    if not _is_blank(conc_unit):
+        requested = str(conc_unit).strip()
+        if unit and unit.casefold() != requested.casefold():
+            raise ValueError(f"Declared sample unit {unit!r} differs from requested PC concentration unit {requested!r}")
+        return requested
     return unit or "ng/mL"
 
 
@@ -600,31 +628,41 @@ def _flag_pc_baseline(pc_rows: list[dict], ex_rows: list[dict], study_start: dat
         row["PCBLFL"] = "Y"
 
 
+def _first_dose_hours(doses: list[dict], study_start: datetime) -> float | None:
+    times = [_collection_clocks(timestamp(dose.get("EXSTDTC")), finite_hours(dose.get("EXTIME_H")), study_start)[1]
+             for dose in doses]
+    return min(times) if times and None not in times else None
+
+
 def _make_pc(
     clinical_rows: list[dict[str, str]],
     *,
     study_id: str,
     study_start: datetime,
+    ex_rows: list[dict],
     conc_col: str,
     conc_unit: str | None,
     lloq: tuple[float, str] | None = None,
 ) -> list[dict[str, Any]]:
     helper_fields = [
         field
-        for field in ("TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSE_PHASE", "IPRED_0PLUS")
+        for field in ("TIME_H", "NOMTIME_H", "TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSE_PHASE", "IPRED_0PLUS")
         if any(field in row for row in clinical_rows)
     ]
     repeated_pc = any(field in helper_fields for field in ("TROUGHFL", "SSNCAFL"))
+    doses_by_subject = defaultdict(list)
+    for dose in ex_rows:
+        doses_by_subject[dose["USUBJID"]].append(dose)
+    first_dose_hours = {subject: _first_dose_hours(doses, study_start) for subject, doses in doses_by_subject.items()}
     subject_pc_seq: dict[str, int] = {}
     rows: list[dict[str, Any]] = []
     for seq, row in enumerate(clinical_rows, start=1):
-        usubjid = str(row.get("USUBJID") or _subject_key(study_id, row.get("ID"), fallback=seq))
+        usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
         subject_pc_seq[usubjid] = subject_pc_seq.get(usubjid, 0) + 1
         time_h = _to_float(row.get("TIME_H") or row.get("time") or row.get("TIME"))
-        conc = _to_float(row.get(conc_col))
-        if conc is None:
-            conc = _to_float(row.get("DV") or row.get("CP") or row.get("IPRED"))
+        conc = _pc_conc_from_row(row, conc_col=conc_col)
         unit = _pc_conc_unit_from_row(row, conc_col=conc_col, conc_unit=conc_unit)
+        dose_time = first_dose_hours.get(usubjid)
         pc_row = {
             "STUDYID": str(row.get("STUDYID") or study_id),
             "DOMAIN": "PC",
@@ -632,14 +670,14 @@ def _make_pc(
             "PCSEQ": subject_pc_seq[usubjid] if repeated_pc else seq,
             "PCTESTCD": "DRUGCONC",
             "PCTEST": "Drug Concentration",
-            **_pc_result(conc, unit, lloq),
+            **_pc_result(conc, unit, lloq, sample=row),
             "PCORRESU": unit,
             "PCSTRESU": unit,
             "PCMDV": row.get("MDV") or row.get("mdv") or "",
             "PCDTC": _iso_from_hours(study_start, time_h) if time_h is not None else "",
             "PCTPT": row.get("TPT") or "",
             "PCTPTNUM": row.get("TPTNUM") or "",
-            "PCELTM": format_duration(time_h) if time_h is not None else "",
+            "PCELTM": format_duration(time_h - dose_time) if time_h is not None and dose_time is not None else "",
         }
         for field in helper_fields:
             pc_row[field] = row.get(field) or ""
@@ -659,24 +697,25 @@ def _clinical_pc_match_map(
     *,
     study_id: str,
     conc_col: str,
-    conc_unit: str | None,
-) -> dict[tuple[str, str, str], tuple[float, str, dict[str, str]]]:
-    match_map: dict[tuple[str, str, str], tuple[float, str, dict[str, str]]] = {}
+) -> dict[tuple[str, str, str], set[int]]:
+    match_map: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     for seq, row in enumerate(clinical_rows, start=1):
         conc = _pc_conc_from_row(row, conc_col=conc_col)
-        if conc is None:
+        if conc is None and not is_censored_result(row) and _to_float(row.get("MDV") or row.get("mdv")) != 1:
             continue
-        unit = _pc_conc_unit_from_row(row, conc_col=conc_col, conc_unit=conc_unit)
-        usubjid = str(row.get("USUBJID") or _subject_key(study_id, row.get("ID"), fallback=seq))
+        usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
         tptnum = _norm_num(row.get("TPTNUM"))
         if tptnum:
-            match_map[("tptnum", usubjid, tptnum)] = (conc, unit, row)
+            match_map[("tptnum", usubjid, tptnum)].add(seq - 1)
         tpt = _norm_text(row.get("TPT"))
         if tpt:
-            match_map[("tpt", usubjid, tpt)] = (conc, unit, row)
-        time_h = _norm_num(row.get("TIME_H") or row.get("time") or row.get("TIME") or row.get("NOMTIME_H"))
+            match_map[("tpt", usubjid, tpt)].add(seq - 1)
+        time_h = _norm_num(row.get("TIME_H") or row.get("time") or row.get("TIME"))
+        nominal = _norm_num(row.get("NOMTIME_H"))
+        if nominal:
+            match_map[("nominal", usubjid, nominal)].add(seq - 1)
         if time_h:
-            match_map[("time", usubjid, time_h)] = (conc, unit, row)
+            match_map[("time", usubjid, time_h)].add(seq - 1)
     return match_map
 
 
@@ -695,7 +734,41 @@ def _existing_pc_keys(row: dict[str, str], *, study_start: datetime, doses: list
     time_h = _norm_num(elapsed)
     if time_h:
         keys.append(("time", usubjid, time_h))
+    nominal = _norm_num(row.get("NOMTIME_H"))
+    if nominal:
+        keys.append(("nominal", usubjid, nominal))
     return keys
+
+
+def _check_fill_times(row: dict[str, str], sample: dict[str, str], study_start: datetime, doses: list[dict]) -> None:
+    """Compare a proposed fill to every comparable time already supplied by the skeleton."""
+    actual = finite_hours(sample.get("TIME_H") or sample.get("time") or sample.get("TIME"))
+    nominal = finite_hours(sample.get("NOMTIME_H"))
+
+    def check(field: str, supplied: float | None, expected: float | None, tolerance_h: float = 1e-6) -> None:
+        if expected is not None and supplied is not None and abs(supplied - expected) > tolerance_h:
+            raise ValueError(
+                f"Existing PC keys conflict for {row['USUBJID']}: {field} implies {supplied:g} h, "
+                f"but the matched clinical sample has {expected:g} h."
+            )
+
+    check("NOMTIME_H", finite_hours(row.get("NOMTIME_H")), nominal)
+    for field in ("TIME_H", "TIME", "time"):
+        check(field, finite_hours(row.get(field)), actual)
+    instant = timestamp(row.get("PCDTC"))
+    if instant is not None:
+        # An ISO time may be truncated to minutes, seconds, or fractional seconds.
+        clock = re.split(r"[+Z-]", row["PCDTC"].split("T", 1)[1])[0].replace(":", "").replace(",", ".")
+        digits, _, fraction = clock.partition(".")
+        tick_s = 60 ** max(0, 3 - len(digits) // 2) * 10.0 ** -len(fraction)
+        _, elapsed = _collection_clocks(instant, None, study_start)
+        check("PCDTC", elapsed, actual, max(tick_s / 3600, 1e-10))
+    if row.get("PCELTM"):
+        ref = {field: row.get(field) for field in ("PCELTM", "PCRFTDTC", "PCTPTREF", "DOSESEQ_REF", "SSNCAFL")}
+        _, elapsed = collection_time(ref, origin=study_start, doses=doses)
+        if elapsed is None and actual is not None:
+            raise ValueError(f"Existing PC keys conflict for {row['USUBJID']}: cannot resolve the PCELTM reference")
+        check("PCELTM", elapsed, actual)
 
 
 def _fill_existing_pc_skeleton(
@@ -713,7 +786,7 @@ def _fill_existing_pc_skeleton(
     fieldnames, pc_rows = _read_csv(pc_csv)
     _validate_existing_domain_csv(domain="PC", fieldnames=fieldnames)
     out_fields = _ensure_fields(fieldnames, ["PCORRES", "PCORRESU", "PCSTRESC", "PCSTRESN", "PCSTRESU", "PCLLOQ", "PCSTAT", "PCREASND", "PCBLFL", "PCMDV"])
-    match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id, conc_col=conc_col, conc_unit=conc_unit)
+    match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id, conc_col=conc_col)
     phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in r for r in clinical_rows)]
     out_fields = _ensure_fields(out_fields, phase_fields)
     matched = 0
@@ -722,14 +795,22 @@ def _fill_existing_pc_skeleton(
     for dose in ex_rows:
         doses_by_subject[dose["USUBJID"]].append(dose)
     for row in pc_rows:
-        conc = None
-        unit = ""
-        for key in _existing_pc_keys(row, study_start=study_start, doses=doses_by_subject[row.get("USUBJID")]):
-            if key in match_map:
-                conc, unit, sample = match_map[key]
-                break
+        doses = doses_by_subject[row.get("USUBJID")]
         has_existing = any(not _is_blank(row.get(k)) for k in ("PCSTRESN", "PCORRES", "PCSTRESC"))
-        if str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE" and not overwrite_existing_pc_conc:
+        not_done = str(row.get("PCSTAT") or "").strip().upper() == "NOT DONE"
+        filling = overwrite_existing_pc_conc or not (has_existing or not_done)
+        keys = _existing_pc_keys(row, study_start=study_start, doses=doses)
+        matches = [match_map[key] for key in keys if key in match_map]
+        candidates = set.intersection(*matches) if matches else set()
+        if filling and matches and len(candidates) != 1:
+            raise ValueError(f"Existing PC keys conflict or match multiple samples: {keys}")
+        sample = clinical_rows[next(iter(candidates))] if len(candidates) == 1 else None
+        if filling and sample is not None:
+            _check_fill_times(row, sample, study_start, doses)
+        if sample is not None and _is_blank(row.get("NOMTIME_H")) and not _is_blank(sample.get("NOMTIME_H")):
+            out_fields = _ensure_fields(out_fields, ["NOMTIME_H"])
+            row["NOMTIME_H"] = sample["NOMTIME_H"]
+        if not_done and not overwrite_existing_pc_conc:
             continue
         if has_existing and not overwrite_existing_pc_conc:
             # Keep original and standardized results in their own concentration units.
@@ -746,41 +827,45 @@ def _fill_existing_pc_skeleton(
                 row.update(PCORRES=original, PCSTRESC=standard, PCSTRESN="", PCSTAT="", PCREASND="")
             elif _is_blank(row.get("PCSTRESC")):
                 row["PCSTRESC"] = row.get("PCSTRESN") or (row.get("PCORRES", "") if same_unit else "")
-        if conc is None:
+        if sample is None:
             if not has_existing:
                 unmatched_blank += 1
             continue
         matched += 1
+        unit = _pc_conc_unit_from_row(sample, conc_col=conc_col, conc_unit=conc_unit)
         if overwrite_existing_pc_conc or not has_existing:
             effective_lloq = lloq
             if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
                 effective_lloq = (positive_number(row["PCLLOQ"], "PCLLOQ"), row.get("PCSTRESU") or unit)
-            if effective_lloq is not None:
-                for unit_field in ("PCORRESU", "PCSTRESU"):
-                    existing_unit = row.get(unit_field)
-                    if existing_unit and existing_unit.casefold() != unit.casefold():
-                        raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
-            row.update(_pc_result(conc, unit, effective_lloq))
+            for unit_field in ("PCORRESU", "PCSTRESU"):
+                existing_unit = str(row.get(unit_field) or "").strip()
+                if existing_unit and existing_unit.casefold() != unit.casefold():
+                    raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
+            row.update(_pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample))
+            if not _is_blank(sample.get("MDV") or sample.get("mdv")):
+                row["PCMDV"] = sample.get("MDV") or sample["mdv"]
             for field in phase_fields:
                 row[field] = sample.get(field, "")
             if _is_blank(row.get("PCTPT")) and sample.get("TPT"):
                 out_fields = _ensure_fields(out_fields, ["PCTPT"])
                 row["PCTPT"] = sample["TPT"]
-            if all(_is_blank(row.get(field)) for field in ("PCELTM", "PCDTC", "TIME_H", "NOMTIME_H", "TIME", "time")):
+            if all(_is_blank(row.get(field)) for field in ("PCELTM", "PCDTC", "TIME_H", "TIME", "time")):
                 # A skeleton can match on a visit number alone. Keep the actual
                 # sample time available to downstream ADPC/NCA/PopPK writers.
-                time = _to_float(sample.get("TIME_H"))
+                time = finite_hours(sample.get("TIME_H") or sample.get("time") or sample.get("TIME"))
                 if time is not None:
-                    if not row.get("PCTPTREF") and not row.get("PCRFTDTC") and len(doses_by_subject[row["USUBJID"]]) == 1:
-                        out_fields = _ensure_fields(out_fields, ["PCELTM"])
-                        row["PCELTM"] = format_duration(time)
-                    else:
-                        out_fields = _ensure_fields(out_fields, ["TIME_H"])
-                        row["TIME_H"] = _format_number(time)
+                    out_fields = _ensure_fields(out_fields, ["TIME_H"])
+                    row["TIME_H"] = str(time)
+                    if len(doses) == 1 and not row.get("PCTPTREF") and not row.get("PCRFTDTC"):
+                        dose_time = _first_dose_hours(doses, study_start)
+                        if dose_time is not None:
+                            out_fields = _ensure_fields(out_fields, ["PCELTM"])
+                            row["PCELTM"] = format_duration(time - dose_time)
+        # A retained original-only result keeps its own unit when the standard unit is absent.
         if _is_blank(row.get("PCORRESU")):
-            row["PCORRESU"] = unit or "ng/mL"
+            row["PCORRESU"] = row.get("PCSTRESU") or unit
         if _is_blank(row.get("PCSTRESU")):
-            row["PCSTRESU"] = unit or "ng/mL"
+            row["PCSTRESU"] = row["PCORRESU"]
 
     if matched == 0 and unmatched_blank:
         raise ValueError(
@@ -799,7 +884,7 @@ def _pc_concentration_warnings(clinical_rows: list[dict[str, str]], *, conc_col:
     missing = 0
     for row in clinical_rows:
         conc = _pc_conc_from_row(row, conc_col=conc_col)
-        if conc is None:
+        if conc is None and not is_censored_result(row) and _to_float(row.get("MDV") or row.get("mdv")) != 1:
             missing += 1
     if missing == 0:
         return []
@@ -852,6 +937,8 @@ def make_sdtm_like_domains(
         study_id=study_id,
         generated_ex_spec=None if ex_csv else spec,
     )
+    if len({subject["USUBJID"] for subject in subjects}) != len(subjects):
+        raise ValueError("Subject identifiers map to the same USUBJID. Supply distinct USUBJID values.")
     if strict_subject_match and warnings:
         raise ValueError("; ".join(warnings))
     warnings.extend(_pc_concentration_warnings(clinical_rows, conc_col=pc_conc_col))
@@ -959,6 +1046,7 @@ def make_sdtm_like_domains(
     else:
         pc_rows = _make_pc(
             clinical_rows,
+            ex_rows=ex_rows,
             study_id=study_id,
             study_start=start,
             conc_col=pc_conc_col,
@@ -989,7 +1077,7 @@ def make_sdtm_like_domains(
         ]
         pc_fields.extend(
             field
-            for field in ("TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSE_PHASE", "IPRED_0PLUS")
+            for field in ("TIME_H", "NOMTIME_H", "TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSE_PHASE", "IPRED_0PLUS")
             if any(field in row for row in clinical_rows)
         )
 
@@ -1090,7 +1178,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--study-start", default="2026-01-01T08:00:00", help="ISO datetime for dosing and baseline records")
     parser.add_argument("--seed", type=int, default=20260217, help="Seed for synthetic HEIGHT/SCR generation")
     parser.add_argument("--pc-conc-col", default="DV", help="Clinical sample concentration column to map to PC")
-    parser.add_argument("--pc-conc-unit", default=None, help="Optional concentration unit override for PCORRESU/PCSTRESU")
+    parser.add_argument("--pc-conc-unit", default=None, help="Concentration unit for unlabeled samples; must agree with declared sample units")
     parser.add_argument("--strict-subject-match", action="store_true", help="Fail if subjects.csv IDs and clinical_samples.csv IDs differ")
     parser.add_argument("--overwrite-existing-pc-conc", action="store_true", help="Overwrite nonblank PCORRES/PCSTRESN in --pc-csv")
     return parser

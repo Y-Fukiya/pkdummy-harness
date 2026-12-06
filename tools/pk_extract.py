@@ -48,8 +48,8 @@ CL_UNIT = r"(?:mL\s*/\s*min\s*/\s*kg|mL\s*/\s*min\s*/\s*70\s*kg|mL\s*/\s*min\s*/
 V_UNIT  = r"(?:mL\s*/\s*kg|mL\s*/\s*70\s*kg|L\s*/\s*kg|L\s*/\s*70\s*kg|L\s*/\s*1\.\s*73\s*m\s*2|L\s*/\s*m\s*2|mL(?!\s*/)|L(?!\s*/))"
 
 # keyword patterns
-CL_KW = r"(?:\bclearance\b|\bcl\b|\bcl\/f\b|\bapparent\s+clearance\b|\bsystemic\s+clearance\b|\btotal\s+clearance\b)"
-V_KW  = r"(?:\bvolume\s+of\s+distribution\b|\bvd\b|\bv\b|\bv\/f\b|\bapparent\s+volume\s+of\s+distribution\b|\bvss\b|\bvdss\b)"
+CL_KW = r"\b(?:cl\s*/\s*f|apparent\s+(?:oral\s+)?clearance|systemic\s+clearance|oral\s+clearance|total\s+(?:body\s+)?clearance|clearance|cl)\b"
+V_KW = r"\b(?:v(?:d|z|ss)?\s*/\s*f|(?:apparent\s+(?:oral\s+)?|systemic\s+)?volume\s+of\s+distribution|volume|vdss|vss|vd|vc|vp|v[12]|v)\b"
 T12_KW = r"(?:half-?life|t\s*1\s*/\s*2|t½)"
 F_KW = r"(?:bioavailability|\bF\b)"
 
@@ -86,200 +86,79 @@ class Candidate:
     pos: int
 
 
-def _extract_pkrow_segments(text: str) -> List[str]:
-    """Return list of "PKROW:" segments (rendered table rows) from text."""
-    segs: List[str] = []
-    for m in re.finditer(r"PKROW:\s*([^;\n]{1,240})", text, flags=re.I):
-        s = (m.group(1) or "").strip()
-        if s:
-            segs.append(s)
-    return segs
+# Organ-specific or intrinsic clearance cannot stand in for whole-body clearance.
+_COMPONENT_CL = re.compile(
+    r"\b(?:renal|non[- ]?renal|hepatic|biliary|metabolic|urinary|dialysis|dialyzer|"
+    r"intrinsic|creatinine)\s+(?:(?:plasma|blood|drug|apparent|systemic)\s+)*(?:cl|clearance)\b"
+    r"(?:\s*\(\s*cl(?:\s*/\s*f)?\s*\))?",
+    re.I,
+)
+_COMPARTMENT_V = re.compile(
+    r"(?:\b(?:v[12]|vc|vp)\b|"
+    r"\b(?:central|peripheral|tissue|intracellular|interstitial|compartment(?:al)?)\s+"
+    r"(?:(?:compartment(?:al)?|distribution|apparent|systemic)\s+)*(?:volume(?:\s+of\s+distribution)?|vd)\b|"
+    r"\bvolume\s+(?:of|in)\s+(?:the\s+)?(?:central|peripheral|tissue|compartment)\b)"
+    r"(?:\s*\(\s*v(?:[12]|[dcpz]|ss)?(?:\s*/\s*f)?\s*\))?",
+    re.I,
+)
+_IV_STUDY = r"(?:following|after)\s+(?:(?:a|an|single|the)\s+)*(?:IV|intravenous)\s+(?:administration|dosing|dose|bolus|infusion|injection)\b"
 
 
-def _parse_pkrow_segments(text: str, *, route: str = "oral", prefer_basis: str = "auto") -> Dict[str, Any]:
-    """Extract CL/V from 'PKROW:' segments.
-
-    This is a *fallback* path designed to handle SPL tables where our keyword-window
-    candidate finder misses values due to formatting. We parse lines like:
-
-      PKROW: Clearance 5.2 L/hr
-      PKROW: Vc 35 L
-
-    We intentionally accept more label variants (Vc, V1, central volume).
-    """
-    segs = _extract_pkrow_segments(text)
-    if not segs:
-        return {
-            "clearance": None,
-            "volume": None,
-            "clearance_basis": None,
-            "volume_basis": None,
-            "half_life_h": None,
-            "bioavailability_frac": None,
-            "evidence": [],
-            "notes": [],
-            "diagnostics": {"pkrow_segments": 0},
-        }
-
-    # Broad unit capture: stop at segment end.
-    _UNIT_TAIL = r"(?:L|mL)\s*/\s*(?:h|hr|min|day)(?:\s*/\s*(?:kg|70\s*kg|m\s*2|1\.\s*73\s*m\s*2))?|(?:L|mL)(?:\s*/\s*(?:kg|70\s*kg|m\s*2|1\.\s*73\s*m\s*2))?|%|percent"
-    pat = re.compile(rf"^(?P<label>[^\d]{{1,80}}?)\s+(?P<numexpr>{PM}|{RANGE}|{NUM})\s*(?P<unit>{_UNIT_TAIL})?\s*$", flags=re.I)
-
-    cl_cands: List[Candidate] = []
-    v_cands: List[Candidate] = []
-    ev: List[Dict[str, str]] = []
-    notes: List[str] = []
-
-    def _label_basis(kind: str, label: str, ctx: str) -> str:
-        return _infer_basis(kind, label, ctx)
-
-    for i, seg in enumerate(segs[:400]):
-        m = pat.match(seg)
-        if not m:
-            continue
-        label = (m.group("label") or "").strip()
-        numexpr = (m.group("numexpr") or "").strip()
-        unit_raw = (m.group("unit") or "").strip()
-        try:
-            val = _pick_value(numexpr)
-        except Exception:
-            continue
-
-        lab_l = label.lower()
-        ctx = f"PKROW[{i}]: {seg}"[:400]
-
-        # Clearance label heuristics
-        if any(k in lab_l for k in ["clearance", " cl", "cl/", "cl ", "total cl", "systemic cl", "oral clearance", "clt", "cltot"]):
-            basis = _label_basis("clearance", label, ctx)
-            cl_cands.append(Candidate(value=val, unit_raw=unit_raw or "", context=ctx, kw=label, basis=basis, distance=0, pos=i))
-            ev.append({"param": "clearance", "value_raw": f"{val} {unit_raw}".strip(), "context": ctx})
-            continue
-
-        # Volume label heuristics
-        if any(k in lab_l for k in ["volume", "vd", "vss", "vdss", "v/f", " v1", "v1 ", " vc", "vc ", "central volume", "peripheral volume", "v2", "vp"]):
-            basis = _label_basis("volume", label, ctx)
-            v_cands.append(Candidate(value=val, unit_raw=unit_raw or "", context=ctx, kw=label, basis=basis, distance=0, pos=i))
-            ev.append({"param": "volume", "value_raw": f"{val} {unit_raw}".strip(), "context": ctx})
-            continue
-
-        # Half-life label heuristics
-        if any(k in lab_l for k in ["half-life", "t1/2", "t 1/2", "t½"]):
-            # unit_raw could be h/hr/day/min
-            if unit_raw:
-                pq = convert_half_life_to_h(val, unit_raw)
-                notes.extend(pq.notes)
-                # Store only first for now
-                return {
-                    "clearance": None,
-                    "volume": None,
-                    "clearance_basis": None,
-                    "volume_basis": None,
-                    "half_life_h": pq.value if pq.unit == "h" else None,
-                    "bioavailability_frac": None,
-                    "evidence": ev[:6],
-                    "notes": notes,
-                    "diagnostics": {"pkrow_segments": len(segs), "pkrow_matched": i + 1},
-                }
-
-    out: Dict[str, Any] = {
-        "clearance": None,
-        "volume": None,
-        "clearance_basis": None,
-        "volume_basis": None,
-        "half_life_h": None,
-        "bioavailability_frac": None,
-        "evidence": [],
-        "notes": [],
-        "diagnostics": {"pkrow_segments": len(segs)},
-    }
-
-    if cl_cands:
-        cl = _best(cl_cands, kind="clearance", text_len=len(text), route=route, prefer_basis=prefer_basis)
-        pq = convert_clearance(cl.value, cl.unit_raw)
-        out["clearance"] = {"value": pq.value, "unit": pq.unit}
-        out["clearance_basis"] = cl.basis
-        out["notes"].extend(pq.notes)
-        out["evidence"].append({"param": "clearance", "value_raw": f"{cl.value} {cl.unit_raw}".strip(), "context": cl.context[:400]})
-
-    if v_cands:
-        v = _best(v_cands, kind="volume", text_len=len(text), route=route, prefer_basis=prefer_basis)
-        pq = convert_volume(v.value, v.unit_raw)
-        out["volume"] = {"value": pq.value, "unit": pq.unit}
-        out["volume_basis"] = v.basis
-        out["notes"].extend(pq.notes)
-        out["evidence"].append({"param": "volume", "value_raw": f"{v.value} {v.unit_raw}".strip(), "context": v.context[:400]})
-
-    if out.get("clearance") or out.get("volume"):
-        out["notes"].append("Rescue extractor used PKROW segments (table-derived lines) to recover parameters.")
-    return out
-
-def _infer_basis(kind: str, kw: str, ctx: str) -> str:
-    """Infer whether a candidate is systemic (CL, V) or apparent (CL/F, V/F)."""
-    k = (kw or "").lower()
-    c = (ctx or "").lower()
-    if "/f" in k or "cl/f" in k or "v/f" in k:
+def _infer_basis(kind: str, label: str, *, iv_study: bool = False) -> str:
+    """Use the parameter's own definition or its directly attached study qualifier."""
+    parameter = r"(?:cl|clearance)" if kind == "clearance" else r"(?:v(?:d|ss|z)?|volume(?: of distribution)?)"
+    if re.search(r"\b" + parameter + r"\s*/\s*f\b", label, re.I):
         return "apparent"
-    if "apparent" in k:
+    if re.search(r"\bapparent\s+oral\s+" + parameter + r"\b", label, re.I):
         return "apparent"
-    if "systemic" in k or "total clearance" in k:
-        return "systemic"
-    # Context hints
-    if any(t in c for t in ["cl/f", "v/f", "apparent"]):
-        return "apparent"
-    if any(t in c for t in ["systemic", "total clearance", "intravenous", "iv "]):
-        return "systemic"
-    # For volume, Vss/Vdss are typically systemic (not V/F) unless explicitly stated
-    if kind == "volume" and any(t in k for t in ["vss", "vdss"]):
+    distribution_volume = re.search(r"\b(?:volume of distribution|distribution volume|vd|vss|vdss)\b", label, re.I)
+    if re.search(r"\bsystemic\s+" + parameter + r"\b", label, re.I) or (
+        iv_study and (kind == "clearance" or distribution_volume)
+    ):
         return "systemic"
     return "unknown"
 
-def _extract_sentence(text: str, rel_start: int, rel_end: int) -> str:
-    """Extract a sentence-like window around [rel_start, rel_end) in `text`."""
-    # Look for sentence boundary punctuation.
-    left = max(text.rfind(".", 0, rel_start), text.rfind(";", 0, rel_start), text.rfind(":", 0, rel_start), text.rfind("\n", 0, rel_start))
-    right = min(
-        [p for p in [text.find(".", rel_end), text.find(";", rel_end), text.find(":", rel_end), text.find("\n", rel_end)] if p != -1]
-        + [len(text)]
-    )
-    return text[max(0, left + 1): right].strip()
 
-def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str, window: int = 280) -> List[Candidate]:
-    """Return list of candidates near each keyword occurrence."""
-    out: List[Candidate] = []
-    for m in re.finditer(kw_pattern, text, flags=re.I):
-        kw = m.group(0)
-        # Avoid the bare "v" match (too ambiguous) for volume.
-        if kw.strip().lower() == "v":
-            continue
-
-        start = max(0, m.start() - window)
-        end = min(len(text), m.end() + window)
-        chunk = text[start:end]
-
-        # Find all number+unit pairs in this window.
-        for m2 in re.finditer(rf"({PM}|{RANGE}|{NUM})\s*({unit_pattern})", chunk, flags=re.I):
-            value_raw = m2.group(1)
-            unit_raw = m2.group(m2.lastindex)
-            try:
-                val = _pick_value(value_raw)
-            except Exception:
+def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str, evidence: list) -> List[Candidate]:
+    """Keep the parameter label, number, unit and study context together."""
+    candidates = []
+    # A decimal point is part of the PK value and must not split its context.
+    for clause in re.split(r"(?<!\d)\.|\.(?!\d)|[;\n|]", text):
+        for match in re.finditer(kw_pattern, clause, re.I):
+            keyword = match.group()
+            if keyword.lower() == "v":
                 continue
-            # Distance from keyword start to this numeric match
-            kw_abs = m.start()
-            cand_abs = start + m2.start()
-            dist = abs(kw_abs - cand_abs)
-            ctx = _extract_sentence(chunk, m2.start(), m2.end()) or chunk
-            # Attach nearest section token (if any) to help scoring.
-            sec_pos = chunk.rfind("SECTION[", 0, m2.start())
-            if sec_pos != -1:
-                sec_end = chunk.find("]", sec_pos)
-                if sec_end != -1 and sec_end - sec_pos < 120:
-                    sec_tok = chunk[sec_pos:sec_end+1]
-                    if sec_tok not in ctx:
-                        ctx = (sec_tok + " " + ctx).strip()
-            basis = _infer_basis(kind, kw, ctx)
-            out.append(Candidate(value=val, unit_raw=unit_raw, context=ctx, kw=kw, basis=basis, distance=dist, pos=cand_abs))
-    return out
+            tail = clause[match.end():]
+            design = re.match(r"\)?\s+" + _IV_STUDY, tail, re.I)
+            if design:
+                tail = tail[design.end():]
+            # An intervening label takes ownership of the next number.
+            value = re.match(
+                rf"[\s():=,~-]*(?:(?:of|for)\s+[a-z][a-z-]*\s+)?"
+                rf"(?:(?:was|were|is|of|averaged|approximately|about|mean|median|estimated|at|to be)\s+)*"
+                rf"(?P<number>{PM}|{RANGE}|{NUM})\s*(?P<unit>{unit_pattern})(?![\w/]|\s*/)",
+                tail, re.I,
+            )
+            if value:
+                number = _pick_value(value.group("number"))
+                before = clause[:match.start()]
+                after = tail[value.end():]
+                component = _COMPONENT_CL if kind == "clearance" else _COMPARTMENT_V
+                if any(part.end() >= match.start() and part.start() < match.end()
+                       for part in component.finditer(clause)):
+                    evidence.append({"param": kind, "value_raw": value.group().strip(), "context": clause.strip(),
+                                     "reason": "component_clearance" if kind == "clearance" else "compartment_volume"})
+                    continue
+                iv_study = bool(
+                    design or re.search(r"(?:^|[,;]|\bwhereas|\band|\])\s*" + _IV_STUDY +
+                              r"\s*,?\s*(?:(?:the|mean|median)\s+)*$", before, re.I)
+                    or re.match(r"\s+" + _IV_STUDY, after, re.I)
+                )
+                basis = _infer_basis(kind, keyword, iv_study=iv_study)
+                candidates.append(Candidate(number, value.group("unit"), clause.strip(), keyword,
+                                            basis, value.start("number"), match.start()))
+    return candidates
+
 
 def _best(cands: List[Candidate], kind: str, text_len: int, *, route: str = "oral", prefer_basis: str = "auto") -> Optional[Candidate]:
     if not cands:
@@ -288,7 +167,7 @@ def _best(cands: List[Candidate], kind: str, text_len: int, *, route: str = "ora
     # Decide preferred basis.
     pref = (prefer_basis or "auto").lower()
     if pref == "auto":
-        pref = "apparent" if (route or "").lower().startswith("o") else "systemic"
+        pref = "any"
     if pref not in {"systemic", "apparent", "any"}:
         pref = "any"
 
@@ -344,8 +223,7 @@ def _best(cands: List[Candidate], kind: str, text_len: int, *, route: str = "ora
     return sorted(cands, key=score, reverse=True)[0]
 
 
-_PKROW_SEG = re.compile(r"PKROW:\s*([^;]{1,240})", flags=re.I)
-_UNIT_TOKEN = re.compile(r"(?i)^[a-z%][a-z0-9/\.\-\s\*]{0,24}$")
+_PKROW_SEG = re.compile(r"PKROW:\s*([^;\n]{1,240})", flags=re.I)
 
 
 def _extract_pkrow_segments(text: str) -> List[str]:
@@ -382,10 +260,11 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
 
     pref = (prefer_basis or "auto").lower()
     if pref == "auto":
-        pref = "apparent" if (route or "").lower().startswith("o") else "systemic"
+        pref = "any"
     if pref not in {"systemic", "apparent", "any"}:
         pref = "any"
 
+    unresolved = []
     # Candidate containers
     cl_cands: List[Candidate] = []
     v_cands: List[Candidate] = []
@@ -403,9 +282,10 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         label = (m.group("label") or "").strip()
         numexpr = (m.group("numexpr") or "").strip()
         unit = (m.group("unit") or "").strip()
-        # If unit looks suspiciously long, drop it (we'll still keep the numeric value).
-        if unit and (len(unit) > 32 or not _UNIT_TOKEN.match(unit.replace(" ", ""))):
-            unit = ""
+        if not unit:
+            header_unit = re.search(r"\(([^()]+)\)\s*$", label)
+            if header_unit:
+                unit = header_unit.group(1).strip()
 
         try:
             val = _pick_value(numexpr)
@@ -418,8 +298,8 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         # Half-life
         if any(k in lbl for k in ["half-life", "half life", "t1/2", "t 1/2"]):
             # If unit missing, try to infer from label.
-            u = unit or ("h" if "h" in lbl or "hr" in lbl else "")
-            if u:
+            u = unit
+            if re.fullmatch(r"h|hr|hours?|min|days?", u, re.I):
                 score = 1
                 if "terminal" in lbl or "elimination" in lbl:
                     score += 2
@@ -427,12 +307,17 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
             continue
 
         # Bioavailability
-        if "bioavailability" in lbl or re.search(r"\bf\b", lbl):
+        if "bioavailability" in lbl or lbl == "f":
+            if unit and unit.lower() not in {"%", "percent", "fraction", "unitless", "1"}:
+                unresolved.append({"param": "bioavailability", "value_raw": seg, "context": ctx,
+                                   "reason": "unsupported_bioavailability_unit"})
+                continue
+            if "absolute" not in lbl:
+                unresolved.append({"param": "bioavailability", "value_raw": seg, "context": ctx,
+                                   "reason": "absolute_bioavailability_unconfirmed"})
+                continue
             is_percent = False
             if unit.strip().startswith("%") or "percent" in unit.lower():
-                is_percent = True
-            if unit == "" and val > 1 and val <= 100:
-                # Heuristic: if 0<val<=1.5 treat as fraction, else treat as percent
                 is_percent = True
             score = 1
             if "absolute" in lbl:
@@ -465,22 +350,21 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         if not is_cl and not is_v:
             continue
 
-        basis = _infer_basis("clearance" if is_cl else "volume", label, ctx)
-        # Approx distance/pos for scoring compatibility
-        pos = i
-        dist = 0
-        if is_cl:
-            # Require a plausible unit or leave to conversion notes.
-            if unit:
-                cl_cands.append(Candidate(value=val, unit_raw=unit, context=ctx, kw=label, basis=basis, distance=dist, pos=pos))
-            else:
-                # Without unit it's risky; keep only if the label includes a unit in parentheses.
-                cl_cands.append(Candidate(value=val, unit_raw="L/h", context=ctx + " (unit defaulted to L/h)", kw=label, basis=basis, distance=dist, pos=pos))
-        elif is_v:
-            if unit:
-                v_cands.append(Candidate(value=val, unit_raw=unit, context=ctx, kw=label, basis=basis, distance=dist, pos=pos))
-            else:
-                v_cands.append(Candidate(value=val, unit_raw="L", context=ctx + " (unit defaulted to L)", kw=label, basis=basis, distance=dist, pos=pos))
+        kind = "clearance" if is_cl else "volume"
+        component = _COMPONENT_CL if is_cl else _COMPARTMENT_V
+        if component.search(label):
+            unresolved.append({"param": kind, "value_raw": seg, "context": ctx,
+                               "reason": "component_clearance" if is_cl else "compartment_volume"})
+            continue
+        expected_unit = CL_UNIT if is_cl else V_UNIT
+        if not re.fullmatch(expected_unit, unit, re.I):
+            unresolved.append({"param": kind, "value_raw": seg, "context": ctx,
+                               "reason": "missing_or_unsupported_unit"})
+            continue
+        row_iv = bool(re.search(_IV_STUDY + r"\s*$", label, re.I)) and not re.search(r"\boral\b", label, re.I)
+        basis = _infer_basis(kind, label, iv_study=row_iv)
+        candidate = Candidate(val, unit, ctx, label, basis, 0, i)
+        (cl_cands if is_cl else v_cands).append(candidate)
 
     out: Dict[str, Any] = {
         "clearance": None,
@@ -489,7 +373,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         "volume_basis": None,
         "half_life_h": None,
         "bioavailability_frac": None,
-        "evidence": [],
+        "evidence": unresolved,
         "notes": [],
         "diagnostics": {"pkrow_segments": len(segs), "clearance_candidates": len(cl_cands), "volume_candidates": len(v_cands)},
     }
@@ -522,8 +406,8 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         val, is_percent, value_raw, ctx, _ = sorted(f_cands, key=lambda x: x[4], reverse=True)[0]
         if is_percent:
             val = val / 100.0
-        if 0 < val <= 1.5:
-            out["bioavailability_frac"] = max(0.0, min(1.0, float(val)))
+        if 0 < val <= 1:
+            out["bioavailability_frac"] = float(val)
             out["evidence"].append({"param": "bioavailability", "value_raw": value_raw or str(val), "context": ctx[:400]})
 
     if out.get("clearance") or out.get("volume"):
@@ -539,12 +423,11 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
     """Extract CL, V, half-life, F from text.
 
     Args:
-      route: "oral" or "iv" (used only for basis preference when prefer_basis="auto").
+      route: the product administration route, retained for audit.
       prefer_basis: "auto" (default), "apparent", "systemic", or "any".
 
     Rationale:
-      - Oral labels often report CL/F and V/F (apparent), so default prefers apparent.
-      - IV labels typically report systemic CL and V.
+      - auto ranks candidates without using the product route to infer basis.
     """
     text = normalize_text(text)
 
@@ -568,7 +451,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
     })
 
     # Clearance
-    cl_cands = _find_candidates(text, CL_KW, CL_UNIT, kind="clearance")
+    cl_cands = _find_candidates(text, CL_KW, CL_UNIT, kind="clearance", evidence=res["evidence"])
     res["diagnostics"].update({
         "clearance_kw_hits": len(list(re.finditer(CL_KW, text, flags=re.I))),
         "clearance_candidates": len(cl_cands),
@@ -583,7 +466,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["evidence"].append({"param": "clearance", "value_raw": f"{val} {unit_raw}", "context": ctx[:400]})
 
     # Volume
-    v_cands = _find_candidates(text, V_KW, V_UNIT, kind="volume")
+    v_cands = _find_candidates(text, V_KW, V_UNIT, kind="volume", evidence=res["evidence"])
     res["diagnostics"].update({
         "volume_kw_hits": len(list(re.finditer(V_KW, text, flags=re.I))),
         "volume_candidates": len(v_cands),
@@ -601,7 +484,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
     if res.get("clearance") or res.get("volume"):
         pref = (prefer_basis or "auto").lower()
         if pref == "auto":
-            pref = "apparent" if (route or "").lower().startswith("o") else "systemic"
+            pref = "any"
         res["notes"].append(
             f"Basis preference used for extraction: prefer_basis={prefer_basis} (resolved to '{pref}' for route='{route}')."
         )
@@ -631,32 +514,37 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["notes"].extend(pq.notes)
         res["evidence"].append({"param": "half_life", "value_raw": f"{val} {unit}", "context": ctx[:400]})
 
-    # Bioavailability
-    # matches "bioavailability ... 60%" or "F = 0.6"
-    f_cands: List[Tuple[float, bool, str, str, int]] = []
-    for m in re.finditer(rf"(?P<kw>bioavailability|\\bF\\b)[^\d]{{0,90}}(?P<numexpr>{PM}|{RANGE}|{NUM})\s*(?P<pct>%|percent)?", text, flags=re.I):
-        try:
-            val = _pick_value(m.group("numexpr"))
-        except Exception:
-            continue
-        pct = (m.group("pct") or "")
-        is_percent = pct.startswith("%") or "percent" in pct.lower()
-        value_raw = (m.group("numexpr") + pct).strip()
-        ctx = text[max(0, m.start() - 140): min(len(text), m.end() + 140)]
-        s = 0
-        clx = ctx.lower()
-        if "absolute" in clx:
-            s += 2
-        if "relative" in clx:
-            s -= 1
-        f_cands.append((val, is_percent, value_raw, ctx, s))
-    if f_cands:
-        val, is_percent, value_raw, ctx, _ = sorted(f_cands, key=lambda x: x[4], reverse=True)[0]
-        if is_percent:
-            val = val / 100.0
-        if 0 < val <= 1.5:
-            res["bioavailability_frac"] = max(0.0, min(1.0, val))
-            res["evidence"].append({"param": "bioavailability", "value_raw": value_raw or str(val), "context": ctx[:400]})
+    # Only an absolute F attached to its own number can parameterize oral systemic CL.
+    # Keep other bioavailability observations visible for manual review.
+    pattern = re.compile(
+        rf"\b(?P<label>(?:(?:absolute|relative)\s+)?(?:oral\s+)?bioavailability)\b"
+        rf"\s*(?:(?:of|for)\s+[a-z][a-z-]*\s+)?(?:\(F\)\s*)?(?:was|is|of|=|:)?\s*"
+        rf"(?:(?:about|approximately|estimated at|estimated to be)\s+)?"
+        rf"(?P<number>{PM}|{RANGE}|{NUM})\s*(?P<pct>%|percent)?(?![\w%]|\.\d)",
+        re.I,
+    )
+    for match in pattern.finditer(text):
+        number = _pick_value(match.group("number"))
+        fraction = number / 100 if match.group("pct") else number
+        evidence = {"param": "bioavailability", "value_raw": match.group("number") + (match.group("pct") or ""),
+                    "context": match.group().strip()}
+        suffix = text[match.end():].lstrip()
+        # A dose (e.g. "bioavailability of 0.5 mg") is not a dimensionless fraction.
+        dimensionless = (
+            match.group("pct") or not re.match(r"[a-zµμ/]", suffix, re.I)
+            or re.match(r"(?:in|after|following|at|for|with|when|and|versus|vs)\b", suffix, re.I)
+        )
+        if not dimensionless:
+            evidence["reason"] = "unsupported_bioavailability_unit"
+        elif "absolute" not in match.group("label").lower():
+            evidence["reason"] = "absolute_bioavailability_unconfirmed"
+        elif not 0 < fraction <= 1:
+            evidence["reason"] = "outside_fraction_range"
+        else:
+            res["bioavailability_frac"] = fraction
+            res["evidence"].append(evidence)
+            break
+        res["evidence"].append(evidence)
 
     return res
 
@@ -667,17 +555,20 @@ def rescue_extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis:
     Returns the same schema as extract_pk_from_text, plus notes/diagnostics.
     """
     base = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis)
-    missing_cl = not base.get("clearance")
-    missing_v = not base.get("volume")
-    if not (missing_cl or missing_v):
+    if all(base.get(field) is not None for field in ("clearance", "volume", "half_life_h", "bioavailability_frac")):
         return base
 
     if base.get("diagnostics", {}).get("has_pkrow"):
-        pkrow = _parse_pkrow_segments(text, route=route, prefer_basis=prefer_basis)
+        pkrow = extract_pk_from_pkrow(text, route=route, prefer_basis=prefer_basis)
         # Merge, preferring base then pkrow for gaps
         merged = dict(base)
-        for k in ["clearance", "volume", "clearance_basis", "volume_basis", "half_life_h", "bioavailability_frac"]:
-            merged[k] = merged.get(k) or pkrow.get(k)
+        for field in ("clearance", "volume"):
+            if not merged.get(field):
+                merged[field] = pkrow.get(field)
+                merged[field + "_basis"] = pkrow.get(field + "_basis")
+        for field in ("half_life_h", "bioavailability_frac"):
+            if merged.get(field) is None:
+                merged[field] = pkrow.get(field)
         merged["evidence"] = (base.get("evidence") or []) + (pkrow.get("evidence") or [])
         merged["notes"] = (base.get("notes") or []) + (pkrow.get("notes") or [])
         md = dict(base.get("diagnostics") or {})

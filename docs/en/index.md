@@ -28,7 +28,7 @@ lang_pair: /
   <h2>What would you like to do?</h2>
   <div class="path-grid">
     <a class="path" href="{{ '/en/parameters/' | relative_url }}"><strong>Trace a drug’s PK inputs</strong><span>Find the source and units for CL and V, and the dose used for each of the 37 drugs.</span><b aria-hidden="true">→</b></a>
-    <a class="path" href="{{ '/samples/' | relative_url }}"><strong>Explore simulated concentrations</strong><span>View concentration–time profiles and individual samples for 50 simulated subjects per drug in Shinylive (Japanese interface).</span><b aria-hidden="true">→</b></a>
+    <a class="path" href="{{ '/samples/' | relative_url }}?lang=en"><strong>Explore simulated concentrations</strong><span>View concentration–time profiles and individual samples for 50 simulated subjects per drug in Shinylive.</span><b aria-hidden="true">→</b></a>
     <a class="path" href="{{ '/en/guide/' | relative_url }}#ai"><strong>Run a fixture with AI</strong><span>Give Codex or Claude Code a reproducible task and inspect its run record.</span><b aria-hidden="true">→</b></a>
     <a class="path" href="{{ '/en/guide/' | relative_url }}#r"><strong>Simulate concentrations in R</strong><span>Run one drug in mrgsolve and inspect its concentration CSV and settings.</span><b aria-hidden="true">→</b></a>
   </div>

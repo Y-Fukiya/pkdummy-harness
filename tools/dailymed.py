@@ -86,11 +86,9 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
 
     def _extract_unit_from_text(s: str) -> str:
         s = _clean(s)
-        m = re.search(r"\(([^\)]+)\)", s)
-        if m:
-            u = _clean(m.group(1))
-            # Keep short unit-like strings
-            if 1 <= len(u) <= 32:
+        for item in re.findall(r"\(([^)]+)\)", s):
+            u = _clean(item)
+            if _UNIT_LIKE.fullmatch(u.replace(" ", "")):
                 return u
         # Try comma-separated tail
         if "," in s:
@@ -195,7 +193,15 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
                 val_col = 1 if len(rows[0][0]) > 1 else None
 
         # Header units on value column
-        header_unit_for_val = _extract_unit_from_text(headers[val_col]) if headers and val_col is not None and val_col < len(headers) else ""
+        header_unit_for_val = ""
+        if headers and val_col is not None and val_col < len(headers):
+            header = headers[val_col]
+            header_unit_for_val = _extract_unit_from_text(header)
+            if not header_unit_for_val:
+                parenthetical = re.search(r"\(([^)]+)\)", header)
+                if parenthetical:
+                    # Preserve unrecognised units on the value column for the PK parser to reject.
+                    header_unit_for_val = parenthetical.group(1).strip()
 
         # 3) Synthesize canonical "PKROW" lines
         start_i = (header_idx + 1) if header_idx is not None else 0
@@ -208,16 +214,17 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             p = row[param_col] if param_col < len(row) else ""
             v = row[val_col] if (val_col is not None and val_col < len(row)) else ""
             u = ""
-            if unit_col is not None and unit_col < len(row) and _looks_like_unit(row[unit_col]):
+            if unit_col is not None and unit_col < len(row):
                 u = row[unit_col]
             if not u:
                 u = _extract_unit_from_text(p) or header_unit_for_val
 
             # If param cell contains both name+unit in parentheses, strip the unit part
-            if p and "(" in p and ")" in p:
-                p_clean = re.sub(r"\([^\)]+\)", "", p).strip()
-            else:
-                p_clean = p.strip()
+            p_clean = re.sub(
+                r"\(([^)]+)\)",
+                lambda m: "" if _UNIT_LIKE.fullmatch(m.group(1).replace(" ", "")) else m.group(0),
+                p,
+            ).strip()
 
             # Sometimes the value is actually in another column (e.g., 3rd column)
             if not _looks_like_number(v):

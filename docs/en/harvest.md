@@ -51,20 +51,22 @@ You may select an article with `pubmed.pmid` or specify a search query:
 
 ## Run and review exclusions
 
-Save the jobs as `jobs.yml` and run the command from a working copy. The harvester writes drug files and updates the exclusion ledger in the directory specified by `--repo`.
+Save the jobs as `jobs.yml` and run the command from a working copy. The harvester reads the registrations in the directory specified by `--repo`.
 
 ```bash
 uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
   --jobs jobs.yml --repo .
 ```
 
-Successful generation writes `drugs/<slug>/pk.yml`, `spec_*.yml` and `targets.yml`. Inspect `reports/harvest_report.json` before adopting the output. `EXCLUDED.csv` records the drug, slug, inferred route, status, missing fields, a semicolon-delimited `reason`, structured diagnostics in `reason_json` and a remediation hint. Rebuild the index with `python tools/rebuild_index.py`.
+New drugs with explicit CL and V units and compatible source definitions generate `drugs/<slug>/pk.yml`, an executable specification and `targets.yml`. For registered drugs, inspect the candidate values, sources and evidence in `reports/harvest_report.json`. The `review_only` status identifies a successfully collected candidate for a registered drug. The registered data, hold reasons and ledger entries are preserved. Review each source before incorporating a new value.
+
+Missing units or source definitions (for example, `MISSING_CLEARANCE` or `UNRESOLVED_PK_BASIS`) give exit code 2. The report records all such attempts. New unresolved drugs are also included in the exclusion ledger. `EXCLUDED.csv` records the drug, slug, inferred route, status, missing fields, a semicolon-delimited `reason`, structured diagnostics in `reason_json` and a remediation hint. Rebuild the index with `python tools/rebuild_index.py`.
 
 ## How candidate extraction works
 
-SPL extraction starts in clinical pharmacology/PK sections, then checks other sections. Row-wise table text, inferred unit headers and direct parsing of normalized `PKROW:` lines expand coverage. When a half-life and one of CL/V are available, a fallback can derive the other under the assumption that the half-life is described by a one-compartment elimination rate of ln(2)/half-life. Review this assumption, especially for oral terminal half-lives. Unit conversions to L/h, L/h/kg, L or L/kg are recorded in `derived.notes`.
+SPL extraction starts in clinical pharmacology/PK sections, then checks other sections. Row-wise table text, inferred unit headers and direct parsing of normalized `PKROW:` lines expand coverage. When a half-life and one of CL/V are available, a fallback can derive the other under the assumption that the half-life is described by a one-compartment elimination rate of ln(2)/half-life. The report records this estimate for review of the half-life and its phase. Only explicit units in the value, its row label or its column header contribute to normalized CL and V.
 
-`param_basis` ranks candidates. In `auto`, oral jobs prefer apparent values and IV jobs prefer systemic values. `apparent` or `systemic` fixes the preference. `any` ranks by text proximity and section. Confirm the actual basis from the source's study design and method. Oral product labels can report systemic values from IV studies. Oral templates using apparent values use F1=1 as a modeling convention.
+`param_basis` ranks candidates. In `auto`, candidates are ranked independently of product route. `apparent` or `systemic` fixes the preference. `any` ranks by text proximity and section. Confirm the actual basis from the source's study design and method. Oral product labels can report systemic values from IV studies. Oral and sublingual templates using explicitly apparent CL/F and V/F use F1=1. Systemic oral parameters require a source-supported F. Mixed or unknown definitions require source review. The evidence list retains organ-specific clearances and compartment volumes (peripheral Vp/V2, central Vc/V1 and tissue volumes) for review against the original model and study.
 
 If a field is missing, inspect the reason codes, try the correct formulation/SETID, look for accessible full text by PMCID or enter a reviewed source manually.
 

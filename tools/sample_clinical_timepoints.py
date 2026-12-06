@@ -21,12 +21,20 @@ from typing import Iterable, Literal
 
 
 if __package__:
+    from .assay import is_censored_result
     from .nca_units import simulation_time_hours, simulation_time_scale
+    from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 else:
+    from assay import is_censored_result
     from nca_units import simulation_time_hours, simulation_time_scale
+    from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 
 
 Method = Literal["exact", "nearest", "linear", "log-linear"]
+DISCRETE_FIELDS = {
+    "STUDYID", "SUBJID", "USUBJID", "ID", "ARM", "SEX", "SEX_CHAR",
+    "CMT", "ROW_ORDER", "EVID", "MDV", "CENS", "BLQ", "DOSE_PHASE", "TPTNUM",
+}
 
 
 @dataclass(frozen=True)
@@ -75,46 +83,47 @@ def _time_col(fieldnames: Iterable[str]) -> str:
     raise ValueError("Input CSV must contain a `time`, `TIME` or `TIME_H` column.")
 
 
-def _id_col(fieldnames: Iterable[str]) -> str:
-    fields = list(fieldnames)
-    if "ID" in fields:
-        return "ID"
-    if "USUBJID" in fields:
-        return "USUBJID"
-    raise ValueError("Input CSV must contain an `ID` or `USUBJID` column.")
-
-
-def _evid_value(row: dict[str, str]) -> float:
-    value = row.get("evid", row.get("EVID", "0"))
-    parsed = _to_float(value)
-    return 0.0 if parsed is None else parsed
-
-
-def _is_observation(row: dict[str, str]) -> bool:
-    return _evid_value(row) == 0.0
-
-
 def _default_tpt(time_h: float) -> str:
     if abs(time_h) < 1e-12:
         return "0 h"
     return f"{_format_float(time_h)} h"
 
 
-def schedule_from_times(times_h: list[float]) -> list[SchedulePoint]:
+def validate_sampling_times(times_h: list[float]) -> None:
     if not times_h:
         raise ValueError("At least one sampling time is required.")
-    sorted_times = sorted(times_h)
+    seen: set[float] = set()
+    for time in times_h:
+        if isinstance(time, bool) or not isinstance(time, (int, float)) or not math.isfinite(time) or time < 0:
+            raise ValueError(f"Sampling times must be finite non-negative numbers in hours. Got {time!r}.")
+        if time in seen:
+            raise ValueError(f"Duplicate nominal sampling time {time:g} h.")
+        seen.add(time)
+
+
+def validate_sampling_options(jitter_min: float, nearest_window_h: float | None) -> None:
+    for name, value in (("jitter_min", jitter_min), ("nearest_window_h", nearest_window_h)):
+        if name == "nearest_window_h" and value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be a finite non-negative number.")
+
+
+def schedule_from_times(times_h: list[float]) -> list[SchedulePoint]:
+    validate_sampling_times(times_h)
     return [
         SchedulePoint(nominal_time_h=t, tpt=_default_tpt(t), tptnum=i)
-        for i, t in enumerate(sorted_times, start=1)
+        for i, t in enumerate(sorted(times_h), start=1)
     ]
 
 
 def parse_times(value: str) -> list[float]:
     try:
-        return [float(part.strip()) for part in value.split(",") if part.strip()]
+        times = [float(part.strip()) for part in value.split(",") if part.strip()]
     except ValueError as exc:
         raise ValueError(f"Could not parse --times value {value!r}; expected comma-separated hours.") from exc
+    validate_sampling_times(times)
+    return times
 
 
 def load_schedule_csv(path: Path) -> list[SchedulePoint]:
@@ -162,18 +171,11 @@ def _read_sim_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
 def _group_observations(
     rows: list[dict[str, str]],
     *,
-    id_col: str,
     time_col: str,
 ) -> dict[str, list[dict[str, str]]]:
     grouped: dict[str, list[dict[str, str]]] = {}
-    for row in rows:
-        if not _is_observation(row):
-            continue
-        time = _to_float(row.get(time_col))
-        subject_id = row.get(id_col)
-        if time is None or subject_id in (None, ""):
-            continue
-        grouped.setdefault(str(subject_id), []).append(row)
+    for subject_id, _, row in simulation_observations(rows, 1.0):
+        grouped.setdefault(subject_id, []).append(row)
     for subject_rows in grouped.values():
         subject_rows.sort(key=lambda r: float(r[time_col]))
     if not grouped:
@@ -182,11 +184,17 @@ def _group_observations(
 
 
 def _find_exact(rows: list[dict[str, str]], time_col: str, target_time: float) -> dict[str, str] | None:
+    closest = None
+    closest_distance = 1e-9
     for row in rows:
-        row_time = _to_float(row.get(time_col))
-        if row_time is not None and (row_time == target_time or (min(row_time, target_time) > 0 and abs(row_time - target_time) <= 1e-9)):
+        row_time = float(row[time_col])
+        if row_time == target_time:
             return row
-    return None
+        distance = abs(row_time - target_time)
+        if min(row_time, target_time) > 0 and distance <= closest_distance:
+            if closest is None or distance < closest_distance:
+                closest, closest_distance = row, distance
+    return closest
 
 
 def _find_nearest(
@@ -242,9 +250,15 @@ def _merge_row(
 ) -> dict[str, str]:
     lower_time = float(lower[time_col])
     upper_time = float(upper[time_col])
-    if abs(upper_time - lower_time) <= 1e-12:
+    if lower is upper:
         ratio = 0.0
     else:
+        for endpoint in (lower, upper):
+            if _to_float(endpoint.get("MDV", endpoint.get("mdv"))) == 1 or is_censored_result(endpoint):
+                raise ValueError(
+                    f"Cannot interpolate at {target_time:g} h across a missing or censored observation "
+                    f"at {float(endpoint[time_col]):g} h."
+                )
         ratio = (target_time - lower_time) / (upper_time - lower_time)
     right_limit = _to_float(lower.get("IPRED_0PLUS"))
     if lower_time == 0 < target_time < upper_time and right_limit is not None:
@@ -257,6 +271,9 @@ def _merge_row(
     for field in fieldnames:
         if field == time_col:
             row[field] = _format_float(target_time)
+            continue
+        if field.upper() in DISCRETE_FIELDS:
+            row[field] = nearest.get(field, "")
             continue
         lower_value = _to_float(lower.get(field))
         upper_value = _to_float(upper.get(field))
@@ -277,9 +294,6 @@ def _merge_row(
     for evid_col in ("evid", "EVID"):
         if evid_col in row:
             row[evid_col] = "0"
-    for mdv_col in ("MDV", "mdv"):
-        if mdv_col in row:
-            row[mdv_col] = "0"
     for amount_col in ("amt", "AMT", "rate", "RATE"):
         if amount_col in row:
             row[amount_col] = "0"
@@ -362,9 +376,18 @@ def sample_clinical_timepoints(
 ) -> SamplingResult:
     sim_path = Path(sim_csv)
     out_path = Path(out_csv)
+    validate_sampling_options(jitter_min, nearest_window_h)
+    if schedule is None:
+        sampling_schedule = schedule_from_times(times_h or [])
+    else:
+        if times_h is not None:
+            raise ValueError("Choose either times_h or schedule.")
+        validate_sampling_times([point.nominal_time_h for point in schedule])
+        sampling_schedule = schedule
     fieldnames, rows = _read_sim_csv(sim_path)
     time_col = _time_col(fieldnames)
-    id_col = _id_col(fieldnames)
+    if not {"ID", "id", "USUBJID"}.intersection(fieldnames):
+        raise ValueError("Input CSV must contain an `ID`, `id`, or `USUBJID` column.")
     unit_columns = [key for key in fieldnames if key.upper() in {"TIME_UNIT", "TIMEU"}]
     scale = simulation_time_scale(rows)
     if unit_columns or "TIME_H" in fieldnames:
@@ -387,18 +410,17 @@ def sample_clinical_timepoints(
     # phase labels. Resolve an observed tie from that order, regardless of DV.
     if "DOSE_PHASE" not in fieldnames and {"ROW_ORDER", "V_I", "CL_I", "EVID"}.issubset(fieldnames):
         dose_order = {
-            (r[id_col], _to_float(r[time_col])): _to_float(r["ROW_ORDER"])
-            for r in rows if _evid_value(r) == 1
+            (simulation_subject_id(r), _to_float(r[time_col])): _to_float(r["ROW_ORDER"])
+            for r in rows if simulation_event_id(r) == 1
         }
         fieldnames.append("DOSE_PHASE")
         for row in rows:
-            tie = dose_order.get((row[id_col], _to_float(row[time_col])))
+            tie = dose_order.get((simulation_subject_id(row), _to_float(row[time_col])))
             order = _to_float(row["ROW_ORDER"])
-            if _is_observation(row) and tie is not None and order is not None and order != tie:
+            if simulation_event_id(row) == 0 and tie is not None and order is not None and order != tie:
                 row["DOSE_PHASE"] = "PREDOSE" if order < tie else "POSTDOSE"
-    grouped = _group_observations(rows, id_col=id_col, time_col=time_col)
+    grouped = _group_observations(rows, time_col=time_col)
 
-    sampling_schedule = schedule if schedule is not None else schedule_from_times(times_h or [])
     rng = random.Random(seed)
     extra_fields = ["NOMTIME_H", "TIME_H", "TPT", "TPTNUM", "SAMPLE_METHOD"]
     if predose_mdv1 and "MDV" not in fieldnames and "mdv" not in fieldnames:
@@ -409,8 +431,16 @@ def sample_clinical_timepoints(
     # Numeric-looking subject IDs sort before longer text IDs while keeping stable lexical order.
     for subject_id in sorted(grouped, key=lambda v: (len(v), v)):
         subject_rows = grouped[subject_id]
+        actual_times: set[str] = set()
         for point in sampling_schedule:
             target_time = _actual_time(point.nominal_time_h, jitter_min=jitter_min, rng=rng)
+            actual_time = _format_float(target_time)
+            if actual_time in actual_times:
+                raise ValueError(
+                    f"Duplicate actual sampling time {actual_time} h for subject {subject_id!r}. "
+                    "Check the sampling times and the jitter setting."
+                )
+            actual_times.add(actual_time)
             sampled = _sample_one(
                 subject_rows,
                 time_col=time_col,
@@ -420,7 +450,7 @@ def sample_clinical_timepoints(
                 nearest_window_h=nearest_window_h,
             )
             sampled["NOMTIME_H"] = _format_float(point.nominal_time_h)
-            sampled["TIME_H"] = _format_float(target_time)
+            sampled["TIME_H"] = actual_time
             phase = sampled.get("DOSE_PHASE")
             label = point.tpt
             declared_phase = re.search(r"\b(pre|post)[ -]?dose\b", label, re.IGNORECASE)

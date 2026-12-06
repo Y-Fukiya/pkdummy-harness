@@ -154,3 +154,31 @@ def test_run_repeated_oral_demo_mrgsolve_extracts_events_and_runs_nca(tmp_path: 
     )
     assert workflow_manifest["inputs"]["simulation_engine"] == "mrgsolve"
     assert result.files["mrgsolve_manifest"].exists()
+
+
+@pytest.mark.parametrize(("time", "end", "error"), [
+    (1, 156, "not a predose"),
+    (168, 168, "outside the observed dosing intervals"),
+    (156, 144, "outside the observed dosing intervals"),
+])
+def test_trough_must_be_an_observed_dose_interval_boundary(tmp_path, time, end, error):
+    from tools.validate_harness_config import validate_harness_config
+
+    config = yaml.safe_load((ROOT / "harness_examples/demo_repeated_oral_trough_ss_50.yml").read_text(encoding="utf-8"))
+    config["simulation"].update(t_end_h=end, n_subjects=1)
+    config["simulation"]["repeated_dosing"]["analysis_dose_number"] = 12
+    config["sampling"]["trough_times_h"] = [0, 120, 144, time]
+    assert any(error in issue for issue in validate_harness_config(config))
+    with pytest.raises(ValueError, match=error):
+        run_repeated_oral_demo(config=config, out_dir=tmp_path / "out", drugs_dir=ROOT / "drugs")
+    assert not (tmp_path / "out").exists()
+
+
+def test_repeated_evening_trough_is_labeled_with_its_collection_period(tmp_path):
+    config = yaml.safe_load((ROOT / "harness_examples/demo_repeated_oral_trough_ss_50.yml").read_text(encoding="utf-8"))
+    config["simulation"]["n_subjects"] = 1
+    config["sampling"]["trough_times_h"].append(12)
+    result = run_repeated_oral_demo(config=config, out_dir=tmp_path / "out", drugs_dir=ROOT / "drugs")
+    rows = read_csv(result.files["clinical_samples"])
+    evening = next(row for row in rows if row["TIME_H"] == "12")
+    assert (evening["TROUGHFL"], evening["TPT"]) == ("Y", "Day 1 PM trough")

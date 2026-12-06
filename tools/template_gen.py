@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -102,29 +103,30 @@ def derive_quantities(pk_parsed: Dict[str, Any], wt_kg: float = 70.0) -> Dict[st
     if cl_abs and v_abs and v_abs > 0:
         derived["ke_1_per_h"] = cl_abs / v_abs
 
-    # Interpret basis when available
-    if cl_abs is not None and v_abs is not None:
-        if cl_basis == "apparent" or v_basis == "apparent":
-            derived["CL_apparent_L_per_h_at_70kg"] = cl_abs
-            derived["V_apparent_L_at_70kg"] = v_abs
-            if f is not None:
-                # If CL/V are apparent (CL/F, V/F), systemic = apparent * F
-                derived["CL_systemic_L_per_h_at_70kg"] = cl_abs * f
-                derived["V_systemic_L_at_70kg"] = v_abs * f
-                notes.append("Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).")
-            notes.append("Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.")
-        elif cl_basis == "systemic" or v_basis == "systemic":
-            derived["CL_systemic_L_per_h_at_70kg"] = cl_abs
-            derived["V_systemic_L_at_70kg"] = v_abs
-            if f is not None and f > 0:
-                derived["CL_apparent_L_per_h_at_70kg"] = cl_abs / f
-                derived["V_apparent_L_at_70kg"] = v_abs / f
-                notes.append("Apparent CL/V were derived as (systemic CL/V) / F.")
-            notes.append("Basis detected/selected: systemic (CL, V). Oral models typically use F1=bioavailability with systemic CL/V.")
+    use_f = pk_parsed.get("bioavailability_for_basis_conversion", True)
+    if not isinstance(use_f, bool):
+        raise ValueError("bioavailability_for_basis_conversion must be true or false")
+    for parameter, units, value, basis in (
+        ("CL", "L_per_h_at_70kg", cl_abs, cl_basis),
+        ("V", "L_at_70kg", v_abs, v_basis),
+    ):
+        if value is None:
+            continue
+        if basis not in {"apparent", "systemic"}:
+            notes.append(f"{parameter} is retained as extracted. Its source basis is unconfirmed.")
+            continue
+        derived[f"{parameter}_{basis}_{units}"] = value
+        notes.append(f"Source basis for {parameter}: {basis}.")
+        if not use_f or f is None or f <= 0:
+            continue
+        if basis == "apparent":
+            derived[f"{parameter}_systemic_{units}"] = value * f
+            notes.append(f"Systemic {parameter} was calculated as apparent {parameter} × F ({f:g}).")
         else:
-            notes.append("Basis was not confidently determined (systemic vs apparent). Treat CL_abs/V_abs as 'as-extracted' and reconcile with your modeling assumptions.")
-
-    notes.append("Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters.")
+            derived[f"{parameter}_apparent_{units}"] = value / f
+            notes.append(f"Apparent {parameter} was calculated as systemic {parameter} / F ({f:g}).")
+    if not use_f:
+        notes.append("Bioavailability is retained as context only. Cross-basis conversions are withheld.")
     derived["notes"] = notes
     return derived
 
@@ -166,12 +168,14 @@ def make_targets_yml(
     half_life_h: Optional[float],
     cl_for_auc_L_per_h: float,
     *,
-    clearance_basis: str = "apparent",
+    clearance_basis: Optional[str] = None,
     bioavailability_frac: Optional[float] = None,
 ) -> Dict[str, Any]:
     route_code = normalize_route(route)
-    basis = str(clearance_basis or "apparent").strip().lower()
+    basis = str(clearance_basis or "").strip().lower()
     f = float(bioavailability_frac) if bioavailability_frac is not None else None
+    if route_code in {"po", "sl"} and basis not in {"apparent", "systemic"}:
+        raise ValueError("Oral targets require a confirmed clearance basis.")
     if route_code in {"po", "sl"} and basis == "systemic":
         if f is None or not 0 < f <= 1:
             raise ValueError("Systemic-basis oral targets require bioavailability_frac in (0, 1].")
@@ -247,10 +251,12 @@ def make_spec_oral(
     wt_kg: float = 70.0,
     subject_source: Optional[Dict[str, Any]] = None,
     *,
-    clearance_basis: str = "apparent",
+    clearance_basis: Optional[str] = None,
     bioavailability_frac: Optional[float] = None,
 ) -> Dict[str, Any]:
-    basis = str(clearance_basis or "apparent").strip().lower()
+    basis = str(clearance_basis or "").strip().lower()
+    if basis not in {"apparent", "systemic"}:
+        raise ValueError("Oral specs require a confirmed clearance basis.")
     if basis == "systemic":
         if bioavailability_frac is None or not 0 < float(bioavailability_frac) <= 1:
             raise ValueError("Systemic-basis oral specs require bioavailability_frac in (0, 1].")
@@ -319,6 +325,16 @@ def make_spec_iv(
         "meta": {"generated_by": "tools/template_gen.py"},
     }
 
+def require_matching_pk_basis(pk_parsed: dict, route: str) -> str:
+    cl_basis = pk_parsed.get("clearance_basis")
+    v_basis = pk_parsed.get("volume_basis")
+    if cl_basis not in {"systemic", "apparent"} or v_basis != cl_basis:
+        raise ValueError(f"CL/V require matching confirmed source definitions (CL: {cl_basis}, V: {v_basis}).")
+    if normalize_route(route) == "iv" and cl_basis != "systemic":
+        raise ValueError("IV generation requires systemic CL and V.")
+    return cl_basis
+
+
 def generate_drug_folder(
     out_root: Path,
     name: str,
@@ -335,7 +351,7 @@ def generate_drug_folder(
     route_code = normalize_route(route)
     slug = slugify(name)
     ddir = out_root / "drugs" / slug
-    _ensure_dir(ddir)
+    basis = require_matching_pk_basis(pk_parsed, route_code)
 
     pk_yml = make_pk_yml(
         name=name,
@@ -346,7 +362,7 @@ def generate_drug_folder(
         wt_kg=wt_kg,
     )
 
-    # Determine CL/V to use in model (default: apparent for oral)
+    # The stored CL/V pair is expressed on the confirmed source basis.
     derived = pk_yml["derived"]
     cl_L_per_h = derived["CL_abs_L_per_h_at_70kg"]
     v_L = derived["V_abs_L_at_70kg"]
@@ -361,7 +377,7 @@ def generate_drug_folder(
             dose_mg,
             wt_kg,
             subject_source,
-            clearance_basis=pk_parsed.get("clearance_basis", "apparent"),
+            clearance_basis=basis,
             bioavailability_frac=pk_parsed.get("bioavailability_frac"),
         )
         if route_code == "sl":
@@ -377,7 +393,7 @@ def generate_drug_folder(
             dose_mg=dose_mg,
             half_life_h=pk_parsed.get("half_life_h"),
             cl_for_auc_L_per_h=cl_L_per_h,
-            clearance_basis=pk_parsed.get("clearance_basis", "apparent"),
+            clearance_basis=basis,
             bioavailability_frac=pk_parsed.get("bioavailability_frac"),
         )
     else:
@@ -389,7 +405,7 @@ def generate_drug_folder(
             dose_mg=dose_mg,
             half_life_h=pk_parsed.get("half_life_h"),
             cl_for_auc_L_per_h=cl_L_per_h,
-            clearance_basis=pk_parsed.get("clearance_basis", "systemic"),
+            clearance_basis=basis,
             bioavailability_frac=pk_parsed.get("bioavailability_frac"),
         )
 
@@ -407,7 +423,14 @@ def generate_drug_folder(
         targets["scenario"]["purpose"] = "source_referenced_simulation"
         if dose_reference.get("citation_version") == 1:
             targets["scenario"]["population"]["group"] = "synthetic_adults"
-    write_yaml(ddir / "pk.yml", pk_yml)
-    write_yaml(ddir / spec_name, spec)
-    write_yaml(ddir / "targets.yml", targets)
+    if ddir.exists():
+        raise FileExistsError(f"Drug record already exists: {ddir}")
+    _ensure_dir(ddir.parent)
+    with TemporaryDirectory(dir=out_root) as temp:
+        staged = Path(temp) / slug
+        staged.mkdir()
+        write_yaml(staged / "pk.yml", pk_yml)
+        write_yaml(staged / spec_name, spec)
+        write_yaml(staged / "targets.yml", targets)
+        staged.rename(ddir)
     return ddir

@@ -52,6 +52,14 @@ drugs:
         ja: 自己誘導は、一定の投与レジメンを開始して3–5週間後に完了します。初回投与時の半減期25–65 hは、反復投与により12–17 hへ短縮します。採用した定常状態のクリアランスと半減期14.5
           hは、未治療の被験者が初回投与を受ける状態を表していません。
   clarithromycin:
+    reasons:
+    - en: The review in source_2 reports adult mean clearances of 29.2–58.1 L/h. The original
+        study and clearance definition for the upper bound remain unverified. The teaching
+        model uses 58.1 L/h with F1=1.
+      ja: source_2の総説が報告する成人の平均クリアランスの範囲は29.2–58.1 L/hです。上限値の元試験とクリアランスの定義は未確認です。教材のモデルでは58.1 L/hをF1=1と組み合わせて使用しています。
+    - en: Source_3 reports V/F of 172 L after repeated oral dosing. Combining this value
+        with the clearance from source_2 does not establish a jointly estimated parameter set.
+      ja: source_3では反復経口投与後のV/Fを172 Lと推定しています。モデルはこの値とsource_2のクリアランスを組み合わせており、両者を同じ試験で同時に推定した根拠はありません。
     fixture_limitations:
       dose_dependent_pk:
         en: The label reports mildly nonlinear kinetics, with half-life about 3-4 h at 250
@@ -142,10 +150,10 @@ drugs:
         a check-only fixture reference.
       ja: 報告されたVss 105 Lを1-コンパートメントのVとして使用しています。全身CL 41 L/hと組み合わせたこの近似では、報告された終末相半減期の範囲3–5 hを再現しません。採用した中点4
         hは、引き続き計算用fixtureの検証専用の参照値です。
-    - en: The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1.
-        The 50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent
-        concentration-time qualification.
-      ja: systemic CLと分布容積は別の原著に由来します。50 mgは成人の添付文書に基づいて選びました。Vssの対応、KA、ラグ時間、IIV、残差誤差を含め、濃度推移の独立した適格性確認が必要です。
+    - en: EMA product information (source_7, section 5.2) reports both total body CL of 41 L/h
+        and Vss of 105 L. The 50 mg dose follows the adult label. Use of Vss as the model volume,
+        KA, lag time, IIV and residual error require evaluation against independent concentration-time data.
+      ja: 採用した全身CL 41 L/hと定常状態の分布容積（Vss）105 LはいずれもEMA製品情報（source_7、第5.2節）に基づきます。50 mgは成人用の添付文書に基づく用量です。Vssをモデルの分布容積として使う仮定、KA、ラグタイム、個体間変動、残差誤差には、独立した濃度–時間データによる検証が必要です。
     correction_notes:
     - en: The earlier CL of 18.195113489698564 L/h, inferred from V and a midpoint half-life,
         was replaced with the reported systemic CL of 41 L/h in EMA source_7.
