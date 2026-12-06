@@ -27,13 +27,13 @@ import yaml
 
 try:
     from cli_output import print_cli_message
-    from assay import converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
+    from assay import BOLUS_RIGHT_LIMIT_UNIT_FIELDS, IPRED_UNIT_FIELDS, bolus_right_limit_text, converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
     from tools.cli_output import print_cli_message
-    from tools.assay import converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
+    from tools.assay import BOLUS_RIGHT_LIMIT_UNIT_FIELDS, IPRED_UNIT_FIELDS, bolus_right_limit_text, converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from tools.pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
@@ -707,6 +707,8 @@ def _make_pc(
         }
         for field in helper_fields:
             pc_row[field] = row.get(field) or ""
+        if "IPRED_0PLUS" in pc_row:
+            pc_row["IPRED_0PLUS"] = bolus_right_limit_text(row, pc_row["PCSTRESU"])
         rows.append(pc_row)
     return rows
 
@@ -804,6 +806,9 @@ def _fill_existing_pc_skeleton(
     match_map = _clinical_pc_match_map(clinical_rows, study_id=study_id)
     phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in r for r in clinical_rows)]
     out_fields = _ensure_fields(out_fields, phase_fields)
+    tag_right_limit = "IPRED_0PLUS" in phase_fields and any(f.upper() in IPRED_UNIT_FIELDS for f in out_fields)
+    if tag_right_limit:
+        out_fields = _ensure_fields(out_fields, ["IPRED_0PLUS_UNIT"])
     matched = 0
     unmatched_blank = 0
     doses_by_subject = defaultdict(list)
@@ -897,6 +902,13 @@ def _fill_existing_pc_skeleton(
             for field in phase_fields:
                 if field == "DOSE_PHASE" and dose_phase(row.get(field)):
                     row[field] = dose_phase(row[field])
+                elif field == "IPRED_0PLUS":
+                    row[field] = bolus_right_limit_text(sample, row["PCSTRESU"])
+                    if tag_right_limit:
+                        row["IPRED_0PLUS_UNIT"] = ""
+                    for key in row:
+                        if key.upper() in BOLUS_RIGHT_LIMIT_UNIT_FIELDS:
+                            row[key] = row["PCSTRESU"] if row[field] else ""
                 else:
                     row[field] = sample.get(field, "")
             if _is_blank(row.get("PCTPT")) and sample.get("TPT"):

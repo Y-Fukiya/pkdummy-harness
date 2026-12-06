@@ -19,7 +19,8 @@ from typing import Any
 import yaml
 
 try:
-    from .assay import original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from .assay import IPRED_UNIT_FIELDS, bolus_right_limit_unit, converted_concentration, original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from .cli_output import print_cli_message
     from .dose_regimen import positive_number
     from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
@@ -27,7 +28,8 @@ try:
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from .simulation_assessment import uses_held_clearance_assumption
 except ImportError:  # direct script invocation
-    from assay import original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from assay import IPRED_UNIT_FIELDS, bolus_right_limit_unit, converted_concentration, original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from cli_output import print_cli_message
     from dose_regimen import positive_number
     from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
@@ -201,12 +203,16 @@ def _row_value_case_insensitive(row: dict[str, Any], keys: list[str]) -> str:
 
 def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL") -> str:
     unit_fields = {key.lower() for key in UNIT_COLUMNS}
+    observations = [row for row in rows if simulation_event_id(row) == 0]
+    if (not any(_to_float(row.get("IPRED")) is not None for row in observations)
+            and any(_to_float(row.get("IPRED_0PLUS")) is not None for row in observations)):
+        unit_fields.difference_update(field.lower() for field in IPRED_UNIT_FIELDS)
     declared = {}
-    for row in rows:
-        if simulation_event_id(row) != 0:
-            continue
+    for row in observations:
+        right_limit_only = _to_float(row.get("IPRED")) is None and _to_float(row.get("IPRED_0PLUS")) is not None
         row_units = [str(value).strip() for field, value in row.items()
                      if field.lower() in unit_fields and value is not None and str(value).strip()
+                     and not (right_limit_only and field.upper() in IPRED_UNIT_FIELDS)
                      and not (field.upper() == "PCORRESU" and original_qualifier(row))]
         if row_units:
             declared.update(dict.fromkeys(row_units))
@@ -319,7 +325,8 @@ def compute_subject_metrics(
         if time_h == 0 and dose_phase(row.get("DOSE_PHASE")) == "PREDOSE":
             right_limit = _to_float(row.get("IPRED_0PLUS"))
             if right_limit is not None and right_limit > 0:
-                conc = right_limit
+                source_unit = bolus_right_limit_unit(row) or concentration_unit
+                conc = converted_concentration(right_limit, source_unit, concentration_unit)
         if is_censored_result(row):
             conc = None
         observations[time_h] = (conc, limit or 0.0)
@@ -1034,7 +1041,7 @@ def main(argv: list[str] | None = None) -> int:
             tolerances=tolerances,
         )
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print_cli_message(f"ERROR: {exc}", file=sys.stderr)
         return 1
     result = run.final_result
     if args.out_md:
@@ -1044,9 +1051,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Simulation validation: {result.status}")
     print(f"Validation attempts: {len(run.attempts)}/1")
     for failure in result.failures:
-        print(f"- FAIL: {failure}")
+        print_cli_message(f"- FAIL: {failure}")
     for warning in result.warnings:
-        print(f"- WARN: {warning}")
+        print_cli_message(f"- WARN: {warning}")
     return 1 if result.status == "FAILED" else 0
 
 

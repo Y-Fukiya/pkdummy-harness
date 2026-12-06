@@ -90,16 +90,79 @@ strip_first_markdown_h1 <- function(text) {
   paste(lines, collapse = "\n")
 }
 
-render_template <- function(template_path, title, report_body, reference_doc) {
-  template <- read_text(template_path)
-  reference_option <- ""
-  if (!is.null(reference_doc) && trimws(reference_doc) != "") {
-    reference_option <- paste0("    reference-doc: ", yaml_quote(normalizePath(reference_doc, mustWork = TRUE)))
+prepare_template <- function(opts, custom_template) {
+  template <- gsub("{{TITLE_YAML}}", yaml_quote(opts$title), read_text(opts$template), fixed = TRUE)
+  reference <- opts$reference_doc
+  if (!custom_template) {
+    option <- if (is.null(reference)) "" else paste0("    reference-doc: ", yaml_quote(reference))
+    return(list(text = gsub("{{REFERENCE_DOC_OPTION}}", option, template, fixed = TRUE), reference_doc = reference))
   }
-  rendered <- gsub("{{TITLE_YAML}}", yaml_quote(title), template, fixed = TRUE)
-  rendered <- gsub("{{REFERENCE_DOC_OPTION}}", reference_option, rendered, fixed = TRUE)
-  rendered <- gsub("{{REPORT_BODY}}", report_body, rendered, fixed = TRUE)
-  rendered
+
+  template <- gsub("{{REFERENCE_DOC_OPTION}}", "", template, fixed = TRUE)
+  lines <- strsplit(template, "\n", fixed = TRUE)[[1L]]
+  first <- which(nzchar(trimws(sub("^\ufeff", "", lines))))[1L]
+  last <- which(seq_along(lines) > first & grepl("^(---|\\.\\.\\.)[ \t]*$", lines))[1L]
+  has_header <- !is.na(last) && trimws(sub("^\ufeff", "", lines[[first]])) == "---" &&
+    last > first + 1L && nzchar(trimws(lines[[first + 1L]]))
+  metadata <- list()
+  if (has_header) {
+    if (!requireNamespace("yaml", quietly = TRUE)) {
+      stop("Reading a custom Quarto template requires the R package yaml.", call. = FALSE)
+    }
+    # Quarto treats true/false as booleans and keeps !expr tags as source text.
+    boolean <- function(value) {
+      if (tolower(value) %in% c("true", "false")) tolower(value) == "true" else value
+    }
+    metadata <- yaml::yaml.load(
+      paste(lines[seq.int(first + 1L, last - 1L)], collapse = "\n"), eval.expr = FALSE,
+      handlers = list("bool#yes" = boolean, "bool#no" = boolean, expr = function(x) structure(x, class = "quarto_expr"))
+    )
+    if (!is.list(metadata) || is.null(names(metadata))) {
+      stop("The custom Quarto template must have a YAML mapping as its front matter.", call. = FALSE)
+    }
+  }
+
+  format <- metadata[["format"]]
+  word <- if (is.list(format)) format[["docx"]]
+  word_reference <- if (is.list(word)) word[["reference-doc"]]
+  declared <- if (is.null(word_reference)) metadata[["reference-doc"]] else word_reference
+  if (is.null(reference) && is.null(declared)) {
+    return(list(text = template, reference_doc = NULL))
+  }
+
+  if (is.null(reference)) {
+    if (!is.character(declared) || length(declared) != 1L || is.na(declared) || !nzchar(trimws(declared)) ||
+        inherits(declared, "quarto_expr")) {
+      stop("The Word reference in the custom Quarto template must be a file path.", call. = FALSE)
+    }
+    path <- path.expand(declared)
+    absolute <- startsWith(path, "/") || startsWith(path, "\\") || grepl("^[A-Za-z]:", path)
+    candidates <- if (absolute) path else file.path(c(opts$out_dir, dirname(opts$template)), path)
+    reference <- candidates[file.exists(candidates) & !dir.exists(candidates)][1L]
+    if (is.na(reference)) {
+      stop(paste("Word reference file not found:", declared), call. = FALSE)
+    }
+    reference <- normalizePath(reference, winslash = "/", mustWork = TRUE)
+    if (identical(declared, reference)) return(list(text = template, reference_doc = reference))
+  }
+
+  # The same path must resolve during staging, after publication, and in the manifest.
+  if (is.list(word)) {
+    metadata[["format"]][["docx"]][["reference-doc"]] <- reference
+  } else {
+    metadata[["reference-doc"]] <- reference
+  }
+  body <- if (has_header) lines[seq_along(lines) > last] else c("", lines)
+  if (has_header) {
+    header <- yaml::as.yaml(metadata, precision = 17L, handlers = list(
+      logical = function(x) structure(tolower(as.character(x)), class = "verbatim"),
+      quarto_expr = function(x) structure(unclass(x), tag = "!expr")
+    ))
+    header <- sub("\n$", "", header)
+  } else {
+    header <- paste0("reference-doc: ", yaml_quote(reference))
+  }
+  list(text = paste(c("---", header, "---", body), collapse = "\n"), reference_doc = reference)
 }
 
 run_system <- function(cmd, args, log_path = NULL, cwd = NULL) {
@@ -169,8 +232,10 @@ main <- function() {
   }
   opts$template <- normalizePath(opts$template, mustWork = TRUE)
   if (!is.null(opts$reference_doc)) {
-    opts$reference_doc <- normalizePath(opts$reference_doc, mustWork = TRUE)
+    opts$reference_doc <- normalizePath(opts$reference_doc, winslash = "/", mustWork = TRUE)
   }
+  template <- prepare_template(opts, custom_template)
+  opts$reference_doc <- template$reference_doc
 
   stage <- report_stage(opts$out_dir)
   on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
@@ -191,7 +256,7 @@ main <- function() {
   manifest_path <- file.path(stage, "QUARTO_REPORT_MANIFEST.yml")
   render_log_path <- file.path(stage, "quarto_render.log")
 
-  qmd_text <- render_template(opts$template, opts$title, markdown_body, opts$reference_doc)
+  qmd_text <- gsub("{{REPORT_BODY}}", markdown_body, template$text, fixed = TRUE)
   write_text(qmd_path, qmd_text)
 
   docx_rendered <- FALSE

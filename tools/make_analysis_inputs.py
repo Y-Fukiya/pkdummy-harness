@@ -22,14 +22,14 @@ import yaml
 try:
     from cli_output import print_cli_message
     from pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
+    from assay import bolus_right_limit_text, converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
     from dose_regimen import MG_PER_UNIT
     from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
     from tools.cli_output import print_cli_message
     from tools.pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
+    from tools.assay import bolus_right_limit_text, converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
     from tools.dose_regimen import MG_PER_UNIT
     from tools.nca_units import concentration_multiplier, normalize_unit
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
@@ -383,7 +383,7 @@ def _make_adpc(
                 "TPT": _norm(pc.get("PCTPT")),
                 "TPTNUM": _norm(pc.get("PCTPTNUM")),
                 "DOSE_PHASE": _norm(pc.get("DOSE_PHASE")),
-                "IPRED_0PLUS": _norm(pc.get("IPRED_0PLUS")),
+                "IPRED_0PLUS": bolus_right_limit_text(pc, unit, inherited_field="PCSTRESN"),
                 "ADTM": _norm(pc.get("PCDTC")),
                 "MDV": "1" if aval == "" else "0",
                 "BLQ": blq,

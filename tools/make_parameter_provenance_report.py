@@ -250,7 +250,7 @@ def _pk_rows(
             "bioavailability",
             parsed.get("bioavailability_frac"),
             "fraction",
-            "pk_parsed.bioavailability_frac",
+            "bioavailability_frac",
         ),
         (
             "derived.CL_abs_L_per_h_at_70kg",
@@ -501,9 +501,10 @@ def _target_rows(*, slug: str, pk: dict[str, Any], targets: dict[str, Any], spec
             continue
         basis = _text(target.get("basis") or target.get("target_basis"))
         source_field = _text(target.get("source_value"))
-        reference_status = "derived_target" if basis == "dose_over_cl" else "target_without_source_mapping"
+        derived_auc = basis in {"dose_over_cl", "f_dose_over_cl"}
+        reference_status = "derived_target" if derived_auc else "target_without_source_mapping"
         notes = _text(target.get("summary"))
-        if basis == "dose_over_cl":
+        if derived_auc:
             notes = f"Computed target; source_value={source_field or 'not recorded'}. Not an independent literature AUC."
         rows.append(
             _row(

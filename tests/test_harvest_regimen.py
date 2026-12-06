@@ -677,6 +677,18 @@ def test_grouped_dose_cannot_supply_a_different_cl(tmp_path, monkeypatch, dose_t
     ("Dose (mg)", "10", 10, "After a dose of 10 milligrams per kilogram", "After 10,000 micrograms"),
     ("Dose (mg)", "10", 10, "After a 10 mg kg⁻¹ dose", "After a 10-mg dose"),
     ("Dose (mg)", "10", 10, "After a 10 mg kg-1 dose", "After a 10-mg dose"),
+    ("Dose (mg)", "2.4", 2.4, "After a 2.4 mg/(kg body weight) dose", "After a 2.4-mg dose"),
+    ("Dose (mg)", "2.4", 2.4, "After 75 nanograms", "After a 2.4-mg dose"),
+    ("Dose (mg)", "0.000075", 0.000075, "After a 2.4-mg dose", "After 75 nanograms"),
+    ("Dose (mg)", "2.4", 2.4, "After two 2.4 mg tablets", "After a 2.4 mg tablet"),
+    ("Dose (mg)", "2.4", 2.4, "After two 2.4 mg film-coated tablets", "After a 2.4 mg tablet"),
+    ("Dose (mg)", "2.4", 2.4, "After a 12-mg dose", "After a 2.4-mg dose, Cmax was 100 ng/mL"),
+    ("Day of study", "4", 2.4, "On Day 16", "On Day 4, 16 plasma samples were assayed"),
+    ("Day of study", "4", 2.4, "On Day 16", "On Day 4, 16 PK plasma samples were assayed"),
+    ("Dose (mg)", "2.4", 2.4, "After a 2.4 mg × kg−1 dose", "After a 2.4-mg dose"),
+    ("Dose (mg)", "2.4", 2.4, "After a 2.4 mg/(kg (actual body weight)) dose", "After a 2.4-mg dose"),
+    ("Dose (mg)", "2.4", 2.4, "After two 2.4 mg orally disintegrating tablets", "After a 2.4 mg tablet"),
+    ("Dose (mg)", "2.4", 2.4, "After 2 × 2.4 mg", "After 2.4 mg"),
     ("Day of study", "1", 10, "On Days 2 and 7", "On Day 1"),
     ("Dose (mg)", "10", 10, "Pooling the groups given 2, 5, 10 mg", "On Day 1, 10 mg was administered"),
     ("Day of study", "1", 10, "Pooling samples on Day 1 and 7", "On Day 1, 8 healthy adults were studied"),
@@ -713,6 +725,8 @@ def test_qualified_f_selects_the_applicable_source(tmp_path, monkeypatch, header
      "In this in vivo study, absolute oral bioavailability was 50% after a 5-mg dose.", True),
     ("Absolute oral bioavailability was 50% after a dose of 5 mg kg<sup>−1</sup>.",
      "Absolute oral bioavailability was 50% after a dose of 5 mg kg−1.", False),
+    ("Absolute oral bioavailability was 50% after a dose of 5 mg.kg<sup>−1</sup>.",
+     "Absolute oral bioavailability was 50% after a dose of 5 mg.kg−1.", False),
 ])
 def test_ncbi_xml_keeps_inline_dose_qualifiers(tmp_path, monkeypatch, pmc, markup, expected_text, eligible):
     xml = (f"<article><body><p>{markup}</p></body></article>" if pmc
@@ -738,12 +752,42 @@ def test_ncbi_xml_keeps_inline_dose_qualifiers(tmp_path, monkeypatch, pmc, marku
         assert code == 2 and "UNCONFIRMED_BIOAVAILABILITY" in job["reason_codes"]
         assert not (folder / "spec_pk1_oral.yml").exists()
         assert any(item.get("param") == "bioavailability" and item.get("reason") == "different_bioavailability_study_conditions"
-                   and "5 mg kg-1" in item.get("context", "") for item in job["evidence"])
+                   and "kg-1" in item.get("context", "") for item in job["evidence"])
 
 
 def test_pmc_xml_keeps_inline_text_in_its_paragraph():
     xml = "<article><body><p>At 5 mg<sup>−1</sup>.</p><p>In <italic>one</italic> group.</p></body></article>"
     assert ncbi_eutils.strip_xml_to_text(xml).splitlines() == ["At 5 mg−1.", "In one group."]
+
+
+@pytest.mark.parametrize("body_f", [None, 0.5])
+def test_pmc_reference_cannot_supply_bioavailability(tmp_path, monkeypatch, body_f):
+    result = ("Absolute oral bioavailability was 50% after a 2.4-mg dose."
+              if body_f is not None else "We did not measure absolute bioavailability.")
+    xml = (
+        '<pmc-articleset><article xmlns="urn:example:jats">'
+        f'<body><sec><title>Results</title><p>{result}</p></sec></body>'
+        '<back><ref-list><ref><element-citation publication-type="journal">'
+        '<article-title>Absolute oral bioavailability was 59% after a 2.4-mg dose.</article-title>'
+        '<pub-id pub-id-type="pmid">45681</pub-id>'
+        '</element-citation></ref></ref-list></back></article></pmc-articleset>'
+    )
+    monkeypatch.setattr(harvest, "elink_pubmed_to_pmc", lambda ids: ["4321"])
+    monkeypatch.setattr(harvest, "efetch_pmc_fulltext_xml", lambda pmcid: xml)
+    table = stratified_spl("Dose (mg)", [
+        ("Systemic clearance", "2.4", "4", "L/h"),
+        ("Systemic volume of distribution", "2.4", "18", "L"),
+    ])
+    status, job = run_spl_job(tmp_path, monkeypatch, table, pubmed={"pmid": "1234"}, dose_mg=2.4)
+    assert job["pk"]["bioavailability_frac"] == body_f
+    spec = tmp_path / "drugs/candidate/spec_pk1_oral.yml"
+    if body_f is None:
+        assert status == 2 and "UNCONFIRMED_BIOAVAILABILITY" in job["reason_codes"]
+        assert not spec.exists()
+    else:
+        assert status == 0
+        assert yaml.safe_load(spec.read_text(encoding="utf-8"))["model"]["theta"]["F1"] == body_f
+        assert job["field_sources"]["bioavailability_frac"] == "pubmed"
 
 
 @pytest.mark.parametrize("header,selected,other,condition,value", [

@@ -20,3 +20,9 @@ Rscript tools/render_pk_fixture_quarto.R \
 
 The reference DOCX controls Word styles only. Statistical logic, data selection,
 and plots remain in the harness outputs and Quarto source.
+
+A custom QMD with YAML front matter requires the R package `yaml`. Its
+`format.docx.reference-doc` can name a file relative to the output directory
+or, if missing there, relative to the template. `--reference-doc` takes
+precedence. Keep the reference file separate from `pk_fixture_report.docx`
+when rendering both in the same directory.

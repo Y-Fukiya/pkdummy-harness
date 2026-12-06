@@ -1300,3 +1300,30 @@ def test_explicit_column_must_exist_and_partial_missing_values_stay_missing(tmp_
     write_csv(samples, rows, list(rows[0]))
     pc = read_csv(make_sdtm_like_domains(**kwargs, pc_conc_col=explicit).files["PC"])
     assert (pc[0]["PCSTRESN"], pc[1]["PCSTRESN"], pc[1]["PCMDV"]) == ("66", "", "1")
+
+
+@pytest.mark.parametrize("limit_unit_field", ["IPRED_0PLUS_UNIT", "IPRED_UNIT"])
+def test_iv_bolus_right_limit_keeps_value_in_pc_and_analysis_units(tmp_path, limit_unit_field):
+    raw = tmp_path / "clinical.csv"
+    rows = [
+        {"ID": "1", "ARM": "A", "TIME_H": "0", "DV": "0", "DV_UNIT": "ng/mL",
+         "DOSE_PHASE": "PREDOSE", "IPRED_0PLUS": "0.047", limit_unit_field: "mg/L"},
+        {"ID": "1", "ARM": "A", "TIME_H": "1", "DV": "23", "DV_UNIT": "ng/mL"},
+    ]
+    write_csv(raw, rows, list(rows[0]))
+    domains = make_sdtm_like_domains(
+        clinical_samples_csv=raw, spec_yml=ROOT / "drugs/alfentanil/spec_pk1_iv.yml", out_dir=tmp_path / "domains",
+    )
+    pc = read_csv(domains.files["PC"])
+    assert (float(pc[0]["IPRED_0PLUS"]), pc[0]["PCSTRESU"]) == (47, "ng/mL")
+
+    for variant in ("generated", "imported"):
+        if variant == "imported":
+            for row in pc:
+                row[limit_unit_field] = ""
+            pc[0].update({"IPRED_0PLUS": "0.047", limit_unit_field: "mg/L"})
+            write_csv(domains.files["PC"], pc, list(pc[0]))
+        inputs = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / variant)
+        for table, unit_column in (("ADPC", "AVALU"), ("NCA_INPUT", "CONC_UNIT"), ("POPPK_INPUT", "CONC_UNIT")):
+            predose = next(row for row in read_csv(inputs.files[table]) if row["IPRED_0PLUS"])
+            assert (float(predose["IPRED_0PLUS"]), predose[unit_column]) == (47, "ng/mL")

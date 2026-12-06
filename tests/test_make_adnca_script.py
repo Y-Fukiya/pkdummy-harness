@@ -164,6 +164,36 @@ def test_mixed_adpc_and_flagged_rows_match_quantified_reference(tmp_path: Path) 
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_peak_time_respects_converted_units_and_close_measurements(tmp_path: Path) -> None:
+    adjacent = (float("9.0080000000000027"), float("9.0080000000000044"))
+    assert math.nextafter(adjacent[0], math.inf) == adjacent[1]
+    subjects = {
+        "equivalent": [("9.008", "ng/mL"), ("9.008e3", "ng/L")],
+        "distinct": [(str(conc), "ng/mL") for conc in adjacent],
+    }
+    rows = []
+    for subject, peaks in subjects.items():
+        for time, (conc, unit) in zip([0, 0.65, 2], [("0", "ng/mL"), *peaks]):
+            rows.append(dict(USUBJID=subject, TIME_H=time, AVAL=conc, AVALU=unit))
+    adpc = tmp_path / "ADPC.csv"
+    output = tmp_path / "out"
+    write_csv(adpc, rows, list(rows[0]))
+
+    result = run_adnca(["--adpc", str(adpc), "--out-dir", str(output)])
+    assert result.returncode == 0, result.stdout
+    for filename, long in (("ADNCA.csv", True), ("ADNCA_WIDE.csv", False)):
+        metrics = read_csv(output / filename)
+        if long:
+            peaks = {r["USUBJID"]: float(r["AVAL"]) for r in metrics if r["PARAMCD"] == "CMAX"}
+            times = {r["USUBJID"]: float(r["AVAL"]) for r in metrics if r["PARAMCD"] == "TMAX"}
+        else:
+            peaks = {r["USUBJID"]: float(r["CMAX"]) for r in metrics}
+            times = {r["USUBJID"]: float(r["TMAX"]) for r in metrics}
+        assert peaks == {"equivalent": 9.008, "distinct": adjacent[1]}
+        assert times == {"equivalent": 0.65, "distinct": 2.0}
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
 def test_generated_predose_mdv_input_produces_adnca(tmp_path: Path) -> None:
     demo = tmp_path / "demo"
     subprocess.run([sys.executable, "-m", "tools.pk_fixture_cli", "simulate", "--drugs", "alprazolam",
@@ -293,9 +323,24 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
     write_csv(analysis / "ADPC.csv", adpc_rows, adpc_fields)
 
     ss_fields = ["STUDYID", "USUBJID", "AUC0_4_SS", "AUC4_12_SS", "AUCTAU_SS", "CMAX_SS", "TMAX_SS_H", "CPREDOSE_SS", "CTROUGH_SS", "CMIN_SS", "CAVG_SS", "FLUCT_PCT_SS", "N_POINTS", "AUC_UNIT"]
-    ss_rows = []
-    for subject in ["S-001", "S-002"]:
-        ss_rows.append({"STUDYID": "OSP_repeat", "USUBJID": subject, "AUC0_4_SS": 30, "AUC4_12_SS": 15, "AUCTAU_SS": 45, "CMAX_SS": 20, "TMAX_SS_H": 1, "CPREDOSE_SS": 10, "CTROUGH_SS": 5, "CMIN_SS": 5, "CAVG_SS": 11.25, "FLUCT_PCT_SS": 133.3, "N_POINTS": 4, "AUC_UNIT": "ng*h/mL"})
+    # The legacy input has no 4 h sample. The 2–12 h log-down segment
+    # from 10 to 5 ng/mL is split at 4 h only to prepare the reference summary.
+    log_ratio = math.log(2)
+    concentration_at_split = 10 * math.exp(-log_ratio * 2 / 10)
+    auc_first = 15 + 10 / log_ratio + 10 * (10 - concentration_at_split) / log_ratio
+    auc_rest = 10 * (concentration_at_split - 5) / log_ratio
+    auc_total = auc_first + auc_rest
+    cavg = auc_total / 12
+    ss_rows = [
+        {
+            "STUDYID": "OSP_repeat", "USUBJID": subject,
+            "AUC0_4_SS": auc_first, "AUC4_12_SS": auc_rest, "AUCTAU_SS": auc_total,
+            "CMAX_SS": 20, "TMAX_SS_H": 1, "CPREDOSE_SS": 10, "CTROUGH_SS": 5,
+            "CMIN_SS": 5, "CAVG_SS": cavg, "FLUCT_PCT_SS": (20 - 5) / cavg * 100,
+            "N_POINTS": 4, "AUC_UNIT": "ng*h/mL",
+        }
+        for subject in ["S-001", "S-002"]
+    ]
     write_csv(analysis / "NCA_SS_SUMMARY.csv", ss_rows, ss_fields)
     write_csv(analysis / "TROUGH_SUMMARY.csv", [{"STUDYID": "OSP_repeat", "USUBJID": subject, "DV_TROUGH_0H": 0, "DV_TROUGH_24H": 5} for subject in ["S-001", "S-002"]], ["STUDYID", "USUBJID", "DV_TROUGH_0H", "DV_TROUGH_24H"])
     ss_input_fields = ["STUDYID", "USUBJID", "ABS_TIME_H", "TAD_H", "DV", "IPRED", "CONC_UNIT", "MDV", "SSNCAFL", "DOSESEQ_REF"]
@@ -321,8 +366,18 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
     assert (out_dir / "steady_state_profile_linear.png").exists()
     assert (out_dir / "steady_state_profile_log.png").exists()
 
-    for filename, expected in (("outside", "sampling schedule"), ("unobserved", "TMAX_SS_H"),
-                               ("not_at_peak", "observed maximum"), ("wrong_cmax", "observed maximum")):
+    for filename, expected in (
+        ("outside", "sampling schedule"),
+        ("unobserved", "TMAX_SS_H"),
+        ("not_at_peak", "observed maximum"),
+        ("wrong_cmax", "observed maximum"),
+        ("doubled_auc", "AUCTAU_SS does not match the quantified steady-state profile"),
+        ("same_total_wrong_partials", "AUC0_4_SS does not match the quantified steady-state profile"),
+        ("CMIN_SS", "CMIN_SS does not match the quantified steady-state profile"),
+        ("CPREDOSE_SS", "CPREDOSE_SS does not match the quantified steady-state profile"),
+        ("CTROUGH_SS", "CTROUGH_SS does not match the quantified steady-state profile"),
+        ("FLUCT_PCT_SS", "FLUCT_PCT_SS does not match the quantified steady-state profile"),
+    ):
         invalid = tmp_path / filename
         shutil.copytree(analysis, invalid)
         records = read_csv(invalid / "NCA_SS_SUMMARY.csv")
@@ -333,8 +388,15 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
                 row["TMAX_SS_H"] = "4"
             elif filename == "not_at_peak":
                 row["TMAX_SS_H"] = "2"  # Quantified, but only half the observed maximum.
-            else:
+            elif filename == "wrong_cmax":
                 row["CMAX_SS"] = "40"
+            elif filename == "doubled_auc":
+                for field in ("AUC0_4_SS", "AUC4_12_SS", "AUCTAU_SS", "CAVG_SS"):
+                    row[field] = str(2 * float(row[field]))
+            elif filename == "same_total_wrong_partials":
+                row.update(AUC0_4_SS=str(auc_first + 5), AUC4_12_SS=str(auc_rest - 5))
+            else:
+                row[filename] = str(2 * float(row[filename]))
         write_csv(invalid / "NCA_SS_SUMMARY.csv", records, list(records[0]))
         result = run_adnca(["--analysis-dir", str(invalid), "--out-dir", str(invalid / "out")])
         assert result.returncode != 0 and expected in result.stdout
@@ -432,7 +494,7 @@ def test_repeated_adnca_reports_quantifiable_points_and_preserves_previous_outpu
     clinical = tmp_path / "clinical.csv"
     out = tmp_path / "reports"
     samples, adpc = [], []
-    for sid, observed in [("A", {0, 1, 2}), ("B", {1}), ("C", set())]:
+    for sid, observed in [("A", {0, 1, 2}), ("B", {1}), ("C", set()), ("D", {0, 1, 2, 4})]:
         for time in (0, 120, 144, 145, 146, 148):
             tad = time - 144
             unavailable = time == 120 or (time >= 144 and tad not in observed)
@@ -467,6 +529,19 @@ def test_repeated_adnca_reports_quantifiable_points_and_preserves_previous_outpu
     (out / "my-notes.txt").write_text("preserve me")
     baseline = {f.name: f.read_bytes() for f in out.iterdir()}
 
+    summary_path = analysis / "NCA_SS_SUMMARY.csv"
+    summary_backup = summary_path.read_bytes()
+    summary = read_csv(summary_path)
+    complete_profile = next(r for r in summary if r["USUBJID"] == "D")
+    assert metrics["D", "AUCTAUSS"] == ("8", "Y")
+    for field in ("AUC0_2_SS", "AUC2_4_SS", "AUCTAU_SS", "CAVG_SS"):
+        complete_profile[field] = str(2 * float(complete_profile[field]))
+    write_csv(summary_path, summary, list(complete_profile))
+    failed = run_adnca(args)
+    assert failed.returncode != 0 and "does not match the quantified steady-state profile" in failed.stdout
+    assert {f.name: f.read_bytes() for f in out.iterdir()} == baseline
+    summary_path.write_bytes(summary_backup)
+
     if has_yaml:
         settings_path = analysis / "REPEATED_NCA_MANIFEST.yml"
         original = settings_path.read_bytes()
@@ -496,7 +571,7 @@ def test_repeated_adnca_reports_quantifiable_points_and_preserves_previous_outpu
     assert (out / "my-notes.txt").read_text() == "preserve me"
     manifest = yaml.safe_load((out / "ADNCA_MANIFEST.yml").read_text())
     assert manifest["outputs"]["steady_state_profile_linear_png"] is None
-    assert manifest["counts"]["subjects"] == 3
+    assert manifest["counts"]["subjects"] == 4
 
     manual_plot = out / "steady_state_profile_linear.png"
     manual_plot.write_bytes(b"a manually placed figure")

@@ -35,11 +35,12 @@ def write_demo_adpc(path: Path) -> None:
     )
 
 
-def has_ggplot2() -> bool:
+def has_r_packages(*packages: str) -> bool:
     if shutil.which("Rscript") is None:
         return False
+    checks = " && ".join(f"requireNamespace('{package}', quietly = TRUE)" for package in packages)
     completed = subprocess.run(
-        ["Rscript", "-e", "quit(status = ifelse(requireNamespace('ggplot2', quietly = TRUE), 0, 1))"],
+        ["Rscript", "-e", f"quit(status = if ({checks}) 0 else 1)"],
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -48,7 +49,7 @@ def has_ggplot2() -> bool:
     return completed.returncode == 0
 
 
-@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+@pytest.mark.skipif(not has_r_packages("ggplot2"), reason="Rscript with ggplot2 is required")
 def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: Path) -> None:
     checkout = tmp_path / "レポート checkout"
     for relpath in (
@@ -113,7 +114,7 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
     assert Path(manifest["outputs"]["qmd"]) == out_dir.resolve() / "pk_fixture_report.qmd"
 
 
-@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+@pytest.mark.skipif(not has_r_packages("ggplot2"), reason="Rscript with ggplot2 is required")
 def test_render_pk_fixture_quarto_can_render_docx_when_quarto_is_available(tmp_path: Path) -> None:
     if shutil.which("quarto") is None:
         pytest.skip("Quarto CLI is not available")
@@ -173,7 +174,7 @@ def fake_quarto(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
 
 
-@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+@pytest.mark.skipif(not has_r_packages("ggplot2"), reason="Rscript with ggplot2 is required")
 def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs(tmp_path, monkeypatch, fake_quarto):
     adpc = tmp_path / "input" / "ADPC.csv"
     write_demo_adpc(adpc)
@@ -232,7 +233,7 @@ def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs
     assert (out / "quarto_render.log").read_bytes() == old_log
 
 
-@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+@pytest.mark.skipif(not has_r_packages("ggplot2", "yaml"), reason="Rscript with ggplot2 and yaml is required")
 def test_quarto_protects_current_inputs_and_retires_moved_outputs(tmp_path, fake_quarto):
     adpc = tmp_path / "ADPC.csv"
     write_demo_adpc(adpc)
@@ -260,3 +261,60 @@ def test_quarto_protects_current_inputs_and_retires_moved_outputs(tmp_path, fake
     moved.rename(original)
     subprocess.run(cmd + [str(original), "--no-render"], check=True, capture_output=True)
     assert not (original / word.name).exists() and not (original / "quarto_render.log").exists()
+
+
+@pytest.mark.skipif(not has_r_packages("ggplot2", "yaml"), reason="Rscript with ggplot2 and yaml is required")
+@pytest.mark.parametrize("reference_style", ["absolute", "relative"])
+def test_quarto_protects_reference_declared_in_custom_qmd(tmp_path, fake_quarto, reference_style):
+    adpc = tmp_path / "ADPC.csv"
+    write_demo_adpc(adpc)
+    out = tmp_path / "Word reports [A]"
+    cmd = ["Rscript", str(ROOT / "tools/render_pk_fixture_quarto.R"), "--adpc", str(adpc), "--out-dir", str(out)]
+    subprocess.run(cmd, check=True, capture_output=True)
+    word = out / "pk_fixture_report.docx"
+    template = tmp_path / "custom report.qmd"
+    reference = word.name if reference_style == "relative" else word.as_posix()
+    content = (ROOT / "templates/pk_fixture_report.qmd").read_text(encoding="utf-8")
+    template.write_text(content.replace("{{REFERENCE_DOC_OPTION}}", f"    reference-doc: '{reference}'"), encoding="utf-8")
+    custom_cmd = [*cmd, "--template", str(template)]
+
+    before = {file.name: file.read_bytes() for file in out.iterdir()}
+    result = subprocess.run(custom_cmd, text=True, capture_output=True)
+    assert result.returncode != 0 and "overwrite an input" in result.stderr
+    assert {file.name: file.read_bytes() for file in out.iterdir()} == before
+
+    subprocess.run([*custom_cmd, "--no-render"], check=True, capture_output=True)
+    assert word.read_bytes() == before[word.name]
+    receipt = yaml.safe_load((out / "QUARTO_REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
+    assert Path(receipt["inputs"]["reference_doc"]) == word.resolve()
+    assert receipt["outputs"]["docx"] is None
+    qmd = (out / "pk_fixture_report.qmd").read_text(encoding="utf-8")
+    options = yaml.safe_load(qmd.split("---", 2)[1])["format"]["docx"]
+    assert options["toc"] is True
+    assert (out / options["reference-doc"]).resolve() == word.resolve()
+
+
+@pytest.mark.skipif(not has_r_packages("ggplot2", "yaml"), reason="Rscript with ggplot2 and yaml is required")
+def test_quarto_cli_reference_overrides_custom_yaml_reference(tmp_path, fake_quarto):
+    adpc = tmp_path / "ADPC.csv"
+    write_demo_adpc(adpc)
+    out = tmp_path / "report"
+    template = tmp_path / "custom.qmd"
+    template.write_text(
+        "---\ntitle: {{TITLE_YAML}}\nformat: {docx: {toc: true, reference-doc: missing.docx}}\n"
+        "params: {threshold: 0.12345678901234567}\n---\n\n{{REPORT_BODY}}\n",
+        encoding="utf-8",
+    )
+    reference = ROOT / "templates/pk_fixture_reference.docx"
+    result = subprocess.run(
+        ["Rscript", str(ROOT / "tools/render_pk_fixture_quarto.R"), "--adpc", str(adpc), "--out-dir", str(out),
+         "--template", str(template), "--reference-doc", str(reference)],
+        text=True, capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+    receipt = yaml.safe_load((out / "QUARTO_REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
+    qmd = (out / "pk_fixture_report.qmd").read_text(encoding="utf-8")
+    options = yaml.safe_load(qmd.split("---", 2)[1])["format"]["docx"]
+    assert Path(options["reference-doc"]) == Path(receipt["inputs"]["reference_doc"]) == reference.resolve()
+    assert yaml.safe_load(qmd.split("---", 2)[1])["params"]["threshold"] == 0.12345678901234567
+    assert options["toc"] is True

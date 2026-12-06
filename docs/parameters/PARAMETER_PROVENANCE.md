@@ -29,42 +29,42 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | Drug | Route | Spec | Source URLs | Parameter rows | Checked source-mapping rows | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
 | `abciximab` | iv | `spec_pk1_iv.yml` | 7 | 17 | 7 | source_urls_present |
-| `aciclovir` | po | `spec_pk1_oral.yml` | 5 | 21 | 7 | source_urls_present |
+| `aciclovir` | po | `spec_pk1_oral.yml` | 5 | 21 | 8 | source_urls_present |
 | `albuterol` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
 | `alfentanil` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
 | `alprazolam` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
 | `amikacin` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
-| `apixaban` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
+| `apixaban` | po | `spec_pk1_oral.yml` | 1 | 21 | 8 | source_urls_present |
 | `atazanavir` | po | `spec_pk1_oral.yml` | 2 | 18 | 7 | source_urls_present |
 | `buprenorphine` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
 | `carbamazepine` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
 | `cda1` | iv | `spec_pk1_iv.yml` | 2 | 17 | 7 | source_urls_present |
-| `cimetidine` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
+| `cimetidine` | po | `spec_pk1_oral.yml` | 2 | 21 | 8 | source_urls_present |
 | `clarithromycin` | po | `spec_pk1_oral.yml` | 3 | 19 | 7 | source_urls_present |
-| `dapagliflozin` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
+| `dapagliflozin` | po | `spec_pk1_oral.yml` | 1 | 21 | 8 | source_urls_present |
 | `efavirenz` | po | `spec_pk1_oral.yml` | 2 | 18 | 7 | source_urls_present |
 | `erythromycin` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
 | `ethinylestradiol` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
-| `felodipine` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
+| `felodipine` | po | `spec_pk1_oral.yml` | 2 | 21 | 8 | source_urls_present |
 | `fluconazole` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
 | `fluvoxamine` | po | `spec_pk1_oral.yml` | 8 | 21 | 7 | source_urls_present |
 | `inulin` | iv | `spec_pk1_iv.yml` | 3 | 17 | 7 | source_urls_present |
-| `itraconazole` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
+| `itraconazole` | po | `spec_pk1_oral.yml` | 1 | 21 | 8 | source_urls_present |
 | `mefenamic_acid` | po | `spec_pk1_oral.yml` | 2 | 18 | 7 | source_urls_present |
-| `metoprolol` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
+| `metoprolol` | po | `spec_pk1_oral.yml` | 2 | 21 | 8 | source_urls_present |
 | `mexiletine` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
-| `moclobemide` | po | `spec_pk1_oral.yml` | 5 | 21 | 7 | source_urls_present |
-| `montelukast` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
+| `moclobemide` | po | `spec_pk1_oral.yml` | 5 | 21 | 8 | source_urls_present |
+| `montelukast` | po | `spec_pk1_oral.yml` | 1 | 21 | 8 | source_urls_present |
 | `motavizumab_medi_524` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
 | `motavizumab_yte` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
-| `omeprazole` | po | `spec_pk1_oral.yml` | 4 | 21 | 7 | source_urls_present |
+| `omeprazole` | po | `spec_pk1_oral.yml` | 4 | 21 | 8 | source_urls_present |
 | `raltegravir` | po | `spec_pk1_oral.yml` | 2 | 21 | 7 | source_urls_present |
-| `sildenafil` | po | `spec_pk1_oral.yml` | 7 | 21 | 7 | source_urls_present |
-| `sufentanil` | sl | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
+| `sildenafil` | po | `spec_pk1_oral.yml` | 7 | 21 | 8 | source_urls_present |
+| `sufentanil` | sl | `spec_pk1_oral.yml` | 1 | 21 | 8 | source_urls_present |
 | `tefibazumab` | iv | `spec_pk1_iv.yml` | 1 | 17 | 7 | source_urls_present |
-| `tizanidine` | po | `spec_pk1_oral.yml` | 1 | 21 | 7 | source_urls_present |
+| `tizanidine` | po | `spec_pk1_oral.yml` | 1 | 21 | 8 | source_urls_present |
 | `triazolam` | po | `spec_pk1_oral.yml` | 4 | 21 | 7 | source_urls_present |
-| `verapamil` | po | `spec_pk1_oral.yml` | 4 | 21 | 7 | source_urls_present |
+| `verapamil` | po | `spec_pk1_oral.yml` | 4 | 21 | 8 | source_urls_present |
 
 ## 値単位の確認一覧
 
@@ -92,12 +92,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `aciclovir` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 19.62 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `aciclovir` | pk_parameter | `V_abs_L_at_70kg` | 46.666666666666664 L | 46.666666666666664 L | literature_reported | source_5 | checked |
 | `aciclovir` | pk_parameter | `V_systemic_L_at_70kg` | 46.666666666666664 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `aciclovir` | pk_parameter | `bioavailability` | 0.1 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `aciclovir` | pk_parameter | `bioavailability` | 0.1 fraction | 0.1 fraction | derived_from_reported | source_1 | checked |
 | `aciclovir` | pk_parameter | `clearance` | 19.62 L/h | 19.62 L/h | label_reported | source_4 | checked |
 | `aciclovir` | pk_parameter | `ke_1_per_h` | 0.4204285714285715 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `aciclovir` | pk_parameter | `t_half_h` | 2.5 h | 2.5 h | derived_from_reported | source_1 | checked |
 | `aciclovir` | pk_parameter | `volume` | 0.6666666666666666 L/kg | 0.6666666666666666 L/kg | literature_reported | source_5 | checked |
-| `aciclovir` | target | `targets.auc` | 1019.367991845056 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `aciclovir` | target | `targets.auc` | 1019.367991845056 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `aciclovir` | target | `targets.t_half` | 2.5 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `albuterol` | model_parameter | `model.theta.CL` | 28.8  | 28.8 L/h | derived_from_reported | source_1 | checked |
 | `albuterol` | model_parameter | `model.theta.V` | 160.38152230554428  | 160.38152230554428 L | derived_from_reported | source_1 | checked |
@@ -163,12 +163,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `apixaban` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 3.3 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `apixaban` | pk_parameter | `V_abs_L_at_70kg` | 21.0 L | 21.0 L | label_reported | source_1 | checked |
 | `apixaban` | pk_parameter | `V_systemic_L_at_70kg` | 21.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `apixaban` | pk_parameter | `bioavailability` | 0.5 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `apixaban` | pk_parameter | `bioavailability` | 0.5 fraction | 0.5 fraction | label_reported | source_1 | checked |
 | `apixaban` | pk_parameter | `clearance` | 3.3 L/h | 3.3 L/h | label_reported | source_1 | checked |
 | `apixaban` | pk_parameter | `ke_1_per_h` | 0.15714285714285714 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `apixaban` | pk_parameter | `t_half_h` | 12.0 h | 12.0 h | label_reported | source_1 | checked |
 | `apixaban` | pk_parameter | `volume` | 21.0 L | 21.0 L | label_reported | source_1 | checked |
-| `apixaban` | target | `targets.auc` | 1515.1515151515152 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `apixaban` | target | `targets.auc` | 1515.1515151515152 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `apixaban` | target | `targets.t_half` | 12.0 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `atazanavir` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `atazanavir` | model_parameter | `model.theta.CL` | 12.9  | 12.9 L/h | derived_from_reported | source_2 | checked |
@@ -234,12 +234,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `cimetidine` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 29.7 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `cimetidine` | pk_parameter | `V_abs_L_at_70kg` | 56.0 L | 56.0 L | literature_reported | source_2 | checked |
 | `cimetidine` | pk_parameter | `V_systemic_L_at_70kg` | 56.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `cimetidine` | pk_parameter | `bioavailability` | 0.6 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `cimetidine` | pk_parameter | `bioavailability` | 0.6 fraction | 0.6 fraction | literature_reported | source_2 | checked |
 | `cimetidine` | pk_parameter | `clearance` | 29.7 L/h | 29.7 L/h | literature_reported | source_2 | checked |
 | `cimetidine` | pk_parameter | `ke_1_per_h` | 0.5303571428571429 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `cimetidine` | pk_parameter | `t_half_h` | 2.0 h | 2.0 h | label_reported | source_1 | checked |
 | `cimetidine` | pk_parameter | `volume` | 0.8 L/kg | 0.8 L/kg | literature_reported | source_2 | checked |
-| `cimetidine` | target | `targets.auc` | 4040.4040404040406 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `cimetidine` | target | `targets.auc` | 4040.4040404040406 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `cimetidine` | target | `targets.t_half` | 2.0 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `clarithromycin` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `clarithromycin` | model_parameter | `model.theta.CL` | 58.1  | 58.1 L/h | derived_from_reported | source_2 | checked |
@@ -264,12 +264,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `dapagliflozin` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 12.42 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `dapagliflozin` | pk_parameter | `V_abs_L_at_70kg` | 118.0 L | 118.0 L | literature_reported | source_1 | checked |
 | `dapagliflozin` | pk_parameter | `V_systemic_L_at_70kg` | 118.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `dapagliflozin` | pk_parameter | `bioavailability` | 0.78 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `dapagliflozin` | pk_parameter | `bioavailability` | 0.78 fraction | 0.78 fraction | literature_reported | source_1 | checked |
 | `dapagliflozin` | pk_parameter | `clearance` | 12.42 L/h | 12.42 L/h | literature_reported | source_1 | checked |
 | `dapagliflozin` | pk_parameter | `ke_1_per_h` | 0.1052542372881356 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `dapagliflozin` | pk_parameter | `t_half_h` | 12.9 h | 12.9 h | label_reported | source_1 | checked |
 | `dapagliflozin` | pk_parameter | `volume` | 118.0 L | 118.0 L | literature_reported | source_1 | checked |
-| `dapagliflozin` | target | `targets.auc` | 628.0193236714975 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `dapagliflozin` | target | `targets.auc` | 628.0193236714975 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `dapagliflozin` | target | `targets.t_half` | 12.9 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `efavirenz` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `efavirenz` | model_parameter | `model.theta.CL` | 13.9  | 13.9 L/h | derived_from_reported | source_2 | checked |
@@ -322,12 +322,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `felodipine` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 90.0 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `felodipine` | pk_parameter | `V_abs_L_at_70kg` | 700.0 L | 700.0 L | derived_from_reported | source_2 | checked |
 | `felodipine` | pk_parameter | `V_systemic_L_at_70kg` | 700.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `felodipine` | pk_parameter | `bioavailability` | 0.15 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `felodipine` | pk_parameter | `bioavailability` | 0.15 fraction | 0.15 fraction | literature_reported | source_2 | checked |
 | `felodipine` | pk_parameter | `clearance` | 90.0 L/h | 90.0 L/h | derived_from_reported | source_2 | checked |
 | `felodipine` | pk_parameter | `ke_1_per_h` | 0.12857142857142856 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `felodipine` | pk_parameter | `t_half_h` | 24.5 h | 24.5 h | derived_from_reported | source_2 | checked |
 | `felodipine` | pk_parameter | `volume` | 10.0 L/kg | 10.0 L/kg | derived_from_reported | source_2 | checked |
-| `felodipine` | target | `targets.auc` | 8.333333333333332 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `felodipine` | target | `targets.auc` | 8.333333333333332 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `felodipine` | target | `targets.t_half` | 24.5 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `fluconazole` | model_parameter | `model.theta.CL` | 0.966  | 0.966 L/h | derived_from_reported | source_1 | checked |
 | `fluconazole` | model_parameter | `model.theta.V` | 41.80930228496216  | 41.80930228496216 L | derived_from_reported | source_1 | checked |
@@ -380,12 +380,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `itraconazole` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 16.68 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `itraconazole` | pk_parameter | `V_abs_L_at_70kg` | 700.0 L | 700.0 L | derived_from_reported | source_1 | checked |
 | `itraconazole` | pk_parameter | `V_systemic_L_at_70kg` | 700.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `itraconazole` | pk_parameter | `bioavailability` | 0.55 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `itraconazole` | pk_parameter | `bioavailability` | 0.55 fraction | 0.55 fraction | literature_reported | source_1 | checked |
 | `itraconazole` | pk_parameter | `clearance` | 16.68 L/h | 16.68 L/h | label_reported | source_1 | checked |
 | `itraconazole` | pk_parameter | `ke_1_per_h` | 0.023828571428571428 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `itraconazole` | pk_parameter | `t_half_h` | 22.0 h | 22.0 h | derived_from_reported | source_1 | checked |
 | `itraconazole` | pk_parameter | `volume` | 700.0 L | 700.0 L | derived_from_reported | source_1 | checked |
-| `itraconazole` | target | `targets.auc` | 6594.7242206235005 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `itraconazole` | target | `targets.auc` | 6594.7242206235005 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `itraconazole` | target | `targets.t_half` | 22.0 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `mefenamic_acid` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `mefenamic_acid` | model_parameter | `model.theta.CL` | 21.13  | 21.13 L/h | derived_from_reported | source_1 | checked |
@@ -409,12 +409,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `metoprolol` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 48.0 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `metoprolol` | pk_parameter | `V_abs_L_at_70kg` | 346.2468098133512 L | 346.2468098133512 L | derived_from_reported | source_1 | checked |
 | `metoprolol` | pk_parameter | `V_systemic_L_at_70kg` | 346.2468098133512 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `metoprolol` | pk_parameter | `bioavailability` | 0.5 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `metoprolol` | pk_parameter | `bioavailability` | 0.5 fraction | 0.5 fraction | literature_reported | source_1 | checked |
 | `metoprolol` | pk_parameter | `clearance` | 48.0 L/h | 48.0 L/h | literature_reported | source_2 | checked |
 | `metoprolol` | pk_parameter | `ke_1_per_h` | 0.13862943611198908 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `metoprolol` | pk_parameter | `t_half_h` | 5.0 h | 5.0 h | derived_from_reported | source_1 | checked |
 | `metoprolol` | pk_parameter | `volume` | 346.2468098133512 L | 346.2468098133512 L | derived_from_reported | source_1 | checked |
-| `metoprolol` | target | `targets.auc` | 1041.6666666666667 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `metoprolol` | target | `targets.auc` | 1041.6666666666667 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `metoprolol` | target | `targets.t_half` | 5.0 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `mexiletine` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `mexiletine` | model_parameter | `model.theta.CL` | 30.87655622494302  | 30.87655622494302 L/h | derived_from_reported | source_1 | checked |
@@ -441,12 +441,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `moclobemide` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 39.4 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `moclobemide` | pk_parameter | `V_abs_L_at_70kg` | 84.3 L | 84.3 L | literature_reported | source_5 | checked |
 | `moclobemide` | pk_parameter | `V_systemic_L_at_70kg` | 84.3 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `moclobemide` | pk_parameter | `bioavailability` | 0.56 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `moclobemide` | pk_parameter | `bioavailability` | 0.56 fraction | 0.56 fraction | literature_reported | source_5 | checked |
 | `moclobemide` | pk_parameter | `clearance` | 39.4 L/h | 39.4 L/h | derived_from_reported | source_5 | checked |
 | `moclobemide` | pk_parameter | `ke_1_per_h` | 0.46737841043890865 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `moclobemide` | pk_parameter | `t_half_h` | 1.6 h | 1.6 h | literature_reported | source_5 | checked |
 | `moclobemide` | pk_parameter | `volume` | 84.3 L | 84.3 L | literature_reported | source_5 | checked |
-| `moclobemide` | target | `targets.auc` | 1421.3197969543148 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `moclobemide` | target | `targets.auc` | 1421.3197969543148 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `moclobemide` | target | `targets.t_half` | 1.6 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `montelukast` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `montelukast` | model_parameter | `model.theta.CL` | 1.8479999999999999  | 1.8479999999999999 L/h | derived_from_reported | source_1 | checked |
@@ -457,12 +457,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `montelukast` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 1.8479999999999999 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `montelukast` | pk_parameter | `V_abs_L_at_70kg` | 9.7 L | 9.7 L | literature_reported | source_1 | checked |
 | `montelukast` | pk_parameter | `V_systemic_L_at_70kg` | 9.7 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `montelukast` | pk_parameter | `bioavailability` | 0.61 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `montelukast` | pk_parameter | `bioavailability` | 0.61 fraction | 0.61 fraction | literature_reported | source_1 | checked |
 | `montelukast` | pk_parameter | `clearance` | 1.8479999999999999 L/h | 1.8479999999999999 L/h | literature_reported | source_1 | checked |
 | `montelukast` | pk_parameter | `ke_1_per_h` | 0.19051546391752577 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `montelukast` | pk_parameter | `t_half_h` | 6.7 h | 6.7 h | literature_reported | source_1 | checked |
 | `montelukast` | pk_parameter | `volume` | 9.7 L | 9.7 L | literature_reported | source_1 | checked |
-| `montelukast` | target | `targets.auc` | 3300.8658008658012 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `montelukast` | target | `targets.auc` | 3300.8658008658012 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `montelukast` | target | `targets.t_half` | 6.7 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `motavizumab_medi_524` | model_parameter | `model.theta.CL` | 0.010229166666666666  | 0.010229166666666666 L/h | derived_from_reported | source_1 | checked |
 | `motavizumab_medi_524` | model_parameter | `model.theta.V` | 7.35  | 7.35 L | derived_from_reported | source_1 | checked |
@@ -499,12 +499,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `omeprazole` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 37.44 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `omeprazole` | pk_parameter | `V_abs_L_at_70kg` | 16.1 L | 16.1 L | literature_reported | source_4 | checked |
 | `omeprazole` | pk_parameter | `V_systemic_L_at_70kg` | 16.1 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `omeprazole` | pk_parameter | `bioavailability` | 0.35 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `omeprazole` | pk_parameter | `bioavailability` | 0.35 fraction | 0.35 fraction | derived_from_reported | source_2 | checked |
 | `omeprazole` | pk_parameter | `clearance` | 37.44 L/h | 37.44 L/h | literature_reported | source_4 | checked |
 | `omeprazole` | pk_parameter | `ke_1_per_h` | 2.3254658385093165 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `omeprazole` | pk_parameter | `t_half_h` | 0.75 h | 0.75 h | derived_from_reported | source_2 | checked |
 | `omeprazole` | pk_parameter | `volume` | 0.23 L/kg | 0.23 L/kg | literature_reported | source_4 | checked |
-| `omeprazole` | target | `targets.auc` | 186.96581196581198 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `omeprazole` | target | `targets.auc` | 186.96581196581198 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `omeprazole` | target | `targets.t_half` | 0.75 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `raltegravir` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `raltegravir` | model_parameter | `model.theta.CL` | 60.2  | 60.2 L/h | derived_from_reported | source_1 | checked |
@@ -531,12 +531,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `sildenafil` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 41.0 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `sildenafil` | pk_parameter | `V_abs_L_at_70kg` | 105.0 L | 105.0 L | label_reported | source_7 | checked |
 | `sildenafil` | pk_parameter | `V_systemic_L_at_70kg` | 105.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `sildenafil` | pk_parameter | `bioavailability` | 0.41 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `sildenafil` | pk_parameter | `bioavailability` | 0.41 fraction | 0.41 fraction | label_reported | source_7 | checked |
 | `sildenafil` | pk_parameter | `clearance` | 41.0 L/h | 41.0 L/h | label_reported | source_7 | checked |
 | `sildenafil` | pk_parameter | `ke_1_per_h` | 0.3904761904761905 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `sildenafil` | pk_parameter | `t_half_h` | 4.0 h | 4.0 h | derived_from_reported | source_7 | checked |
 | `sildenafil` | pk_parameter | `volume` | 105.0 L | 105.0 L | label_reported | source_7 | checked |
-| `sildenafil` | target | `targets.auc` | 500.0 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `sildenafil` | target | `targets.auc` | 500.0 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `sildenafil` | target | `targets.t_half` | 4.0 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `sufentanil` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `sufentanil` | model_parameter | `model.theta.CL` | 108.0  | 108.0 L/h | derived_from_reported | source_1 | checked |
@@ -547,7 +547,7 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `sufentanil` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 57.24 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `sufentanil` | pk_parameter | `V_abs_L_at_70kg` | 2087.868263174508 L | 2087.868263174508 L | fixture_derived | source_1 | checked |
 | `sufentanil` | pk_parameter | `V_systemic_L_at_70kg` | 1106.5701794824893 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `sufentanil` | pk_parameter | `bioavailability` | 0.53 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `sufentanil` | pk_parameter | `bioavailability` | 0.53 fraction | 0.53 fraction | label_reported | source_1 | checked |
 | `sufentanil` | pk_parameter | `clearance` | 108.0 L/h | 108.0 L/h | label_reported | source_1 | checked |
 | `sufentanil` | pk_parameter | `ke_1_per_h` | 0.05172740153432428 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `sufentanil` | pk_parameter | `t_half_h` | 13.4 h | 13.4 h | label_reported | source_1 | checked |
@@ -576,12 +576,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `tizanidine` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 46.579490533628324 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `tizanidine` | pk_parameter | `V_abs_L_at_70kg` | 168.0 L | 168.0 L | literature_reported | source_1 | checked |
 | `tizanidine` | pk_parameter | `V_systemic_L_at_70kg` | 168.0 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `tizanidine` | pk_parameter | `bioavailability` | 0.4 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `tizanidine` | pk_parameter | `bioavailability` | 0.4 fraction | 0.4 fraction | literature_reported | source_1 | checked |
 | `tizanidine` | pk_parameter | `clearance` | 46.579490533628324 L/h | 46.579490533628324 L/h | derived_from_reported | source_1 | checked |
 | `tizanidine` | pk_parameter | `ke_1_per_h` | 0.2772588722239781 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `tizanidine` | pk_parameter | `t_half_h` | 2.5 h | 2.5 h | label_reported | source_1 | checked |
 | `tizanidine` | pk_parameter | `volume` | 2.4 L/kg | 2.4 L/kg | literature_reported | source_1 | checked |
-| `tizanidine` | target | `targets.auc` | 17.174940962963852 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `tizanidine` | target | `targets.auc` | 17.174940962963852 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `tizanidine` | target | `targets.t_half` | 2.5 h |   | unknown_needs_review | - | target_without_source_mapping |
 | `triazolam` | model_parameter | `model.theta.ALAG1` | 0.5  |   | fixture_policy | - | fixture_policy_no_external_source |
 | `triazolam` | model_parameter | `model.theta.CL` | 31.560000000000002  | 31.560000000000002 L/h | derived_from_reported | source_3 | checked |
@@ -608,12 +608,12 @@ CSVの全行は `PARAMETER_PROVENANCE.csv`、URLの全件は `SOURCES.csv` に�
 | `verapamil` | pk_parameter | `CL_systemic_L_per_h_at_70kg` | 30.0384 L/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `verapamil` | pk_parameter | `V_abs_L_at_70kg` | 175.7 L | 175.7 L | literature_reported | source_3 | checked |
 | `verapamil` | pk_parameter | `V_systemic_L_at_70kg` | 175.7 L |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
-| `verapamil` | pk_parameter | `bioavailability` | 0.2247 fraction |   | - | - | source_url_present_not_parameter_mapped |
+| `verapamil` | pk_parameter | `bioavailability` | 0.2247 fraction | 0.2247 fraction | literature_reported | source_3 | checked |
 | `verapamil` | pk_parameter | `clearance` | 30.0384 L/h | 30.0384 L/h | literature_reported | source_3 | checked |
 | `verapamil` | pk_parameter | `ke_1_per_h` | 0.17096414342629482 1/h |   | derived_from_reported | - | derived_from_pk_yml_source_fields |
 | `verapamil` | pk_parameter | `t_half_h` | 5.1 h | 5.1 h | derived_from_reported | source_1 | checked |
 | `verapamil` | pk_parameter | `volume` | 175.7 L | 175.7 L | literature_reported | source_3 | checked |
-| `verapamil` | target | `targets.auc` | 897.6510067114095 ng*h/mL |   | f_dose_over_cl | - | target_without_source_mapping |
+| `verapamil` | target | `targets.auc` | 897.6510067114095 ng*h/mL |   | f_dose_over_cl | - | derived_target |
 | `verapamil` | target | `targets.t_half` | 5.1 h |   | unknown_needs_review | - | target_without_source_mapping |
 
 ## ソースURL

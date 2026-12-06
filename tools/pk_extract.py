@@ -44,7 +44,7 @@ def normalize_text(text: str) -> str:
 # numeric patterns
 NUM = r"(?:\d+(?:\.\d+)?|\d*\.\d+)(?:e[-+]?\d+)?"
 RANGE = rf"(?P<lo>{NUM})\s*(?:-|to)\s*(?P<hi>{NUM})"
-MASS_UNIT = r"(?:mg|mcg|[µμu]g|g|milligrams?|micrograms?|grams?)"
+MASS_UNIT = r"(?:mg|mcg|[µμu]g|ng|g|milligrams?|micrograms?|nanograms?|grams?)"
 _DOSE_TO_MG = {
     "g": Decimal(1000),
     "gram": Decimal(1000),
@@ -54,6 +54,8 @@ _DOSE_TO_MG = {
     "ug": Decimal("0.001"),
     "μg": Decimal("0.001"),
     "microgram": Decimal("0.001"),
+    "ng": Decimal("0.000001"),
+    "nanogram": Decimal("0.000001"),
 }
 # Capture the whole numerical token before validating grouping. A suffix
 # of a malformed dose must never be interpreted as a smaller valid dose.
@@ -61,10 +63,17 @@ _DOSE_DIGITS = rf"\d{{1,3}}(?: \d{{3}})+|\d(?:[\d,]|{_HORIZONTAL_GROUP_SPACE}(?=
 _DOSE_LITERAL = rf"(?:(?:{_DOSE_DIGITS})(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?"
 _GROUPED_DOSE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:e[-+]?\d+)?", re.I)
 _DOSE_AMOUNT = rf"(?:{_DOSE_LITERAL})?[\u00bc-\u00be\u2150-\u215e]|{_DOSE_LITERAL}"
-_DOSE_SEPARATOR = r"(?:[/⁄-]|,\s+(?:(?:and|or)\b)?|(?:-\s*)?(?:to|or|and)\b)"
-_DOSE_DENOMINATOR = (r"(?:(?:/|per\s+)\s*[a-z0-9]+|[·*]?\s*(?:kg|kilograms?|g|m)"
-                     r"\s*(?:\^|\*\*)?\s*[-⁻]\s*[12¹²])")
-_DOSE_SUFFIX = rf"\s*(?:{_DOSE_DENOMINATOR}|\(\s*{_DOSE_DENOMINATOR}\b[^()]*\))"
+_DOSE_SEPARATOR = r"(?:[/⁄x*-]|,\s+(?:(?:and|or)\b)?|(?:-\s*)?(?:to|or|and)\b)"
+_INVERSE_DOSE_UNIT = r"(?:kg|kilograms?|g|m)\s*(?:\^|\*\*)?\s*[-⁻]\s*[12¹²]"
+_DOSE_DENOMINATOR = (
+    rf"(?:(?:[/⁄]|per\s+)\s*(?:\(\s*)*[a-z0-9]+|[.·x*]?\s*{_INVERSE_DOSE_UNIT})"
+)
+_DOSE_SUFFIX = rf"\s*(?:\(\s*)?{_DOSE_DENOMINATOR}"
+_PLURAL_DOSE_FORM = (
+    r"\s*(?:\)\s*)?(?:(?:oral|orally disintegrating|[a-z]+[- ](?:coated|release))\s+)*(?:tablets|capsules)\b"
+)
+_CONCENTRATION_LABEL = re.compile(r"\b(?:cmax|cmin|concentrations?)\)?\s*(?:was|were|of|=|:)?\s*$", re.I)
+_VOLUME_DENOMINATOR = re.compile(r"\s*(?:[/⁄]|per\s+)\s*(?:[dmu]?l|(?:deci|milli|micro)?lit(?:er|re)s?)", re.I)
 _COUNT_OR_AGE = re.compile(r"\b(?:n\s*[:=]|aged?|ages)\s*$", re.I)
 _OCCASION_NUMBER = r"([+-]?\d+(?:\.\d+)?)\b(?!\.\d)"
 _STUDY_OCCASION = re.compile(rf"\b(days?|visits?|periods?)\s*[:#]?\s*{_OCCASION_NUMBER}", re.I)
@@ -73,10 +82,11 @@ _COUNTED_SUBJECTS = (
     r"(?:(?:healthy|adult|male|female|evaluable|enrolled|treated)\s+)*"
     r"(?:adults?|children|subjects?|patients?|participants?|volunteers?|men|women|males?|females?)"
 )
+_COUNTED_SAMPLES = r"(?:(?:serial|pk|pharmacokinetic|blood|plasma|serum|urine|saliva)\s+)*(?:samples?|specimens?|aliquots?)"
 _NEXT_OCCASION = re.compile(
     rf"\s*(?P<separator>,\s*(?:(?:and|or)\b)?|(?:and|or|to)\b|-)\s*{_OCCASION_NUMBER}"
     rf"(?!\s*(?:[/⁄%]|-?\s*(?:{MASS_UNIT}|kg|h(?:rs?|ours?)?|min(?:utes?)?|seconds?"
-    rf"|{_COUNTED_SUBJECTS}|tablets?|capsules?)\b))",
+    rf"|{_COUNTED_SUBJECTS}|{_COUNTED_SAMPLES}|tablets?|capsules?)\b))",
     re.I,
 )
 _IMPLICIT_SUBJECT_COUNT = re.compile(r"\s+(?:were|was|had|completed|received|underwent)\b", re.I)
@@ -143,16 +153,20 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
         terms.append(("sex", {"m": "male", "f": "female"}[cell.casefold()]))
     # An unlabeled mass (e.g. 10 mg), unlike a bare 10, carries its own units.
     # A hyphen may join a mass to its unit (10-mg tablet). Ranges and weight-normalized
-    # doses still cannot supply a single absolute dose.
+    # doses still cannot supply a single absolute dose. A strength for
+    # multiple dosage units is also insufficient without an explicit total.
     doses = set()
     for mass in re.finditer(
         rf"(?<![\w.])(?:(?P<leading>{_DOSE_AMOUNT})\s*{_DOSE_SEPARATOR}\s*)?"
         rf"(?P<amount>{_DOSE_AMOUNT})\s*-?\s*(?P<unit>{MASS_UNIT})\b"
-        rf"(?P<denominator>{_DOSE_SUFFIX})?", text, re.I
+        rf"(?P<qualifier>{_DOSE_SUFFIX}|{_PLURAL_DOSE_FORM})?", text, re.I
     ):
+        qualifier = mass["qualifier"] or ""
+        if _VOLUME_DENOMINATOR.fullmatch(qualifier) and _CONCENTRATION_LABEL.search(text, 0, mass.start()):
+            continue
         leading = mass.start("leading")
         multiple = leading >= 0 and leading not in occasion_numbers and not _COUNT_OR_AGE.search(text, 0, leading)
-        if multiple or mass["denominator"]:
+        if multiple or qualifier:
             doses.add(None)
         else:
             doses.add(source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}"))
@@ -260,7 +274,7 @@ _COMPARTMENT_V = re.compile(
 _IV_STUDY = r"(?:following|after)\s+(?:(?:a|an|single|the)\s+)*(?:IV|intravenous)\s+(?:administration|dosing|dose|bolus|infusion|injection)\b"
 
 
-_CLAUSE_END = re.compile(r"\.(?!\d)|[;\n|]")
+_CLAUSE_END = re.compile(rf"\.(?!\d|\s*{_INVERSE_DOSE_UNIT})|[;\n|]", re.I)
 _OTHER_ANALYTE = re.compile(r"\b(?:metabolites?|metabolic products?|probe drugs?|comparator drugs?|(?-i:M[1-9]\d*))\b", re.I)
 _OTHER_POPULATION = re.compile(
     r"\b(?:p(?:a?e)diatric|children|child|adolescents?|neonates?|newborns?|infants?|"

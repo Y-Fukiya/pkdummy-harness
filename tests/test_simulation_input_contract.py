@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 
 import pytest
@@ -53,14 +54,19 @@ def test_exact_sampling_prefers_an_exact_time_over_a_nearby_row(tmp_path):
 @pytest.mark.parametrize(("method", "time_h", "expected"), [
     ("exact", 1, "1.0000000000005e-15"),
     ("nearest", 1.25, "1.0000000000005e-15"),
-    ("linear", 1.5, "2e-15"),
+    ("linear", 1.5, "2.00000000000025e-15"),
 ])
 def test_sampling_preserves_small_quantifiable_values(tmp_path, method, time_h, expected):
     sim = tmp_path / "sim.csv"
     sim.write_text("ID,time,EVID,CP\n1,1,0,1.0000000000005e-15\n1,2,0,3e-15\n", encoding="utf-8")
     out = tmp_path / "samples.csv"
     sample_clinical_timepoints(sim, out, times_h=[time_h], method=method)
-    assert read_csv_rows(out)[0]["CP"] == expected
+    value = read_csv_rows(out)[0]["CP"]
+    if method == "linear":
+        midpoint = float(expected)
+        assert float(value) == pytest.approx(midpoint, rel=0, abs=math.ulp(midpoint))
+    else:
+        assert value == expected
 
 
 @pytest.mark.parametrize("times", ["1,1,2", "1,1.00", "1,nan", "1,inf", "-1,1"])

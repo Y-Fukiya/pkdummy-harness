@@ -654,3 +654,17 @@ def test_interpolation_requires_two_known_units_or_two_unlabelled_values(tmp_pat
     for method, times in [("exact", [1, 2]), ("nearest", [1.25, 1.75])]:
         sample_clinical_timepoints(raw, out, times_h=times, method=method)
         assert [(r["DV"], r["DV_UNIT"]) for r in read_csv(out)] == [("2", unit1), ("4", unit2)]
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear"])
+def test_interpolation_preserves_concentration_just_below_lloq(tmp_path, method):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    concentration = "5.999999999999999"
+    raw.write_text(
+        f"ID,time,DV,DV_UNIT,PCLLOQ\n1,1,{concentration},ng/mL,6\n1,3,{concentration},ng/mL,6\n",
+        encoding="utf-8",
+    )
+    sample_clinical_timepoints(raw, out, times_h=[2], method=method)
+    sample = read_csv(out)[0]
+    assert float(sample["DV"]) == float(concentration)
+    assert float(sample["DV"]) < float(sample["PCLLOQ"])

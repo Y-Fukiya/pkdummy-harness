@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -800,3 +801,36 @@ def test_solver_floor_requires_a_multiplier_matching_the_manifest_unit():
     manifest["units"]["concentration_multiplier"] = 1
     with pytest.raises(ValueError, match="concentration_multiplier=1 is inconsistent with ng/mL"):
         validate_simulation_rows(rows, {}, targets, spec={}, manifest=manifest)
+
+
+@pytest.mark.parametrize(("limit_unit_field", "filled_unit_column"), [
+    ("IPRED_0PLUS_UNIT", False), ("IPRED_0PLUSU", False), ("IPRED_UNIT", False), ("IPRED_UNIT", True),
+])
+def test_iv_bolus_right_limit_uses_its_own_concentration_unit(limit_unit_field, filled_unit_column):
+    rows = [
+        {"ID": "1", "TIME": t, "DV": c, "DV_UNIT": "ng/mL"}
+        for t, c in enumerate([0, 23, 12, 6])
+    ]
+    rows[0].update(DOSE_PHASE="PREDOSE", IPRED_0PLUS="47", IPRED_0PLUS_UNIT="ng/mL")
+    expected = compute_subject_metrics(rows)["1"]
+    rows[0].pop("IPRED_0PLUS_UNIT")
+    rows[0].update({"IPRED_0PLUS": "0.047", limit_unit_field: "mg/L"})
+    if filled_unit_column:
+        for row in rows[1:]:
+            row[limit_unit_field] = "mg/L"
+    assert compute_subject_metrics(rows)["1"] == expected
+    assert (expected.cmax, expected.tmax_h) == (47, 0)
+
+
+def test_cli_preserves_terminal_fit_warning_on_cp932(tmp_path):
+    sim, pk, targets, report = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml", "report.md")]
+    sim.write_text("ID,time,DV\n1,0,0\n1,1,12\n1,2,9\n1,3,8.8\n1,4,0.5\n", encoding="utf-8")
+    write_yaml(pk, {})
+    write_yaml(targets, {})
+    command = [sys.executable, "-m", "tools.pk_fixture_cli", "validate-simulation", str(sim),
+               "--pk", str(pk), "--targets", str(targets), "--out-md", str(report)]
+    environment = {**os.environ, "PYTHONIOENCODING": "cp932"}
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, encoding="cp932", env=environment)
+    assert result.returncode == 0, result.stderr
+    assert "Terminal-fit" in result.stdout
+    assert "Terminal-fit adjusted R²" in report.read_text(encoding="utf-8")

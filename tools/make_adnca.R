@@ -96,7 +96,8 @@ safe_read_csv <- function(path, as_text = FALSE) {
   # IDs are character fields: "001", "1", and "NA" can identify different subjects.
   data <- read.csv(path, colClasses = "character", check.names = FALSE, na.strings = "")
   if (as_text) return(data)
-  other <- !names(data) %in% c("ID", "USUBJID", "SUBJID", "STUDYID")
+  # Keep AVAL as text until concentration units and peak order are resolved.
+  other <- !names(data) %in% c("ID", "USUBJID", "SUBJID", "STUDYID", "AVAL")
   data[other] <- lapply(data[other], type.convert, as.is = TRUE, na.strings = c("", "NA"))
   data
 }
@@ -132,7 +133,38 @@ auc_unit <- function(conc_unit) {
   paste0(unit, "*h")
 }
 
-profile_concentrations <- function(values, units, fallback_unit, unit_column) {
+decimal_concentrations <- function(values, shifts) {
+  text <- trimws(values)
+  decimal <- grepl("^[+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?$", text, perl = TRUE)
+  ranks <- rep(NA_integer_, length(values))
+  if (!any(decimal)) return(list(text = text, rank = ranks, decimal = decimal))
+
+  tokens <- sub("^\\+", "", text[decimal])
+  mantissa <- sub("[eE].*$", "", tokens)
+  exponent <- as_num(ifelse(tokens == mantissa, "0", sub("^.*[eE]", "", tokens)))
+  before_point <- nchar(sub("\\..*$", "", mantissa))
+  raw_digits <- sub(".", "", mantissa, fixed = TRUE)
+  trimmed <- sub("^0+", "", raw_digits)
+  digits <- sub("0+$", "", trimmed)
+  order_exponent <- exponent + shifts[decimal] + before_point - (nchar(raw_digits) - nchar(trimmed)) - 1
+  order_exponent[digits == ""] <- -Inf
+  canonical <- ifelse(digits == "", "0", paste0(digits, "e", sprintf("%.0f", order_exponent - nchar(digits) + 1)))
+  text[decimal] <- canonical
+  ranks[decimal] <- match(canonical, unique(canonical[order(order_exponent, digits, method = "radix")]))
+  list(text = text, rank = ranks, decimal = decimal)
+}
+
+peak_rows <- function(values, decimal_rank) {
+  if (!length(values)) return(integer())
+  # Some R platforms round distinct decimal strings to the same double.
+  # Original decimal order is exact for measured rows, including converted units.
+  if (all(!is.na(decimal_rank))) return(which(decimal_rank == max(decimal_rank)))
+  candidates <- which(values == max(values))
+  ranks <- decimal_rank[candidates]
+  if (anyNA(ranks)) candidates else candidates[ranks == max(ranks)]
+}
+
+profile_concentrations <- function(values, units, fallback_unit, unit_column, target_unit = NULL) {
   units <- trimws(as.character(units))
   missing_unit <- is.na(units) | !nzchar(units)
   if (all(missing_unit)) {
@@ -143,10 +175,18 @@ profile_concentrations <- function(values, units, fallback_unit, unit_column) {
   labels <- unique(units)
   scales <- setNames(concentration_scale(labels), labels)
   if (anyNA(scales)) stop(paste("Unsupported concentration unit:", paste(labels[is.na(scales)], collapse = ", ")), call. = FALSE)
-  if (length(labels) == 1L) return(list(values = values, unit = labels[[1L]]))
-  values <- values * (concentration_scale("ng/mL") / unname(scales[units]))
-  if (any(!is.finite(values))) stop(paste("Unit conversion produced a non-finite concentration using", unit_column), call. = FALSE)
-  list(values = values, unit = "ng/mL")
+  if (is.null(target_unit)) target_unit <- if (length(labels) == 1L) labels[[1L]] else "ng/mL"
+  factors <- concentration_scale(target_unit) / unname(scales[units])
+  # Metric concentration conversions are powers of ten. Shift the reported
+  # decimal exponent before the binary conversion so equivalent readings tie.
+  normalized <- decimal_concentrations(values, round(log10(factors)))
+  original <- as_num(values)
+  converted <- as_num(normalized$text)
+  converted[!normalized$decimal] <- original[!normalized$decimal] * factors[!normalized$decimal]
+  if (any(!is.finite(converted) | (converted == 0 & original != 0))) {
+    stop(paste("Unit conversion produced an unrepresentable concentration using", unit_column), call. = FALSE)
+  }
+  list(values = converted, unit = target_unit, decimal_rank = normalized$rank)
 }
 
 read_adpc_records <- function(path) {
@@ -173,15 +213,19 @@ profile_from_adpc <- function(d) {
   }
   if (any(d$CONC_NUM < 0)) stop("ADPC.csv contains negative concentrations after MDV/BLQ filtering.", call. = FALSE)
   if (nrow(d) == 0) stop("No usable concentration rows in ADPC.csv.", call. = FALSE)
-  profile <- profile_concentrations(d$CONC_NUM, coalesce_col(d, "AVALU", ""), "ng/mL", "AVALU")
+  profile <- profile_concentrations(d$AVAL, coalesce_col(d, "AVALU", ""), "ng/mL", "AVALU")
   d$CONC_NUM <- profile$values
+  d$CONC_RANK <- profile$decimal_rank
   d$AVALU <- profile$unit
   # Multiple records at the same nominal time are reduced to their arithmetic
   # mean before NCA.  The original ADPC rows remain untouched on disk.
   pieces <- split(d, paste(d$USUBJID, sprintf("%.17g", d$TIME_H_NUM + 0), sep = "\r"))
   reduced <- lapply(pieces, function(x) {
     first <- x[1, , drop = FALSE]
-    first$CONC_NUM <- mean(x$CONC_NUM, na.rm = TRUE)
+    if (nrow(x) > 1L) {
+      first$CONC_NUM <- mean(x$CONC_NUM)
+      first$CONC_RANK <- NA_integer_
+    }
     first
   })
   out <- do.call(rbind, reduced)
@@ -206,6 +250,29 @@ auc_profile <- function(time, conc) {
   sum(vapply(seq_len(length(time) - 1), function(i) {
     log_down_trap(time[[i]], conc[[i]], time[[i + 1]], conc[[i + 1]])
   }, numeric(1)))
+}
+
+auc_between_bounds <- function(time, conc, bounds) {
+  edges <- vapply(bounds, function(bound) which.min(abs(time - bound)), integer(1))
+  sampled <- abs(time[edges] - bounds) <= 1e-9
+  edge_times <- ifelse(sampled, time[edges], bounds)
+  edge_values <- conc[edges]
+  for (i in which(!sampled)) {
+    # Availability has already excluded scheduled but missing boundaries.
+    left <- findInterval(bounds[i], time)
+    right <- left + 1L
+    fraction <- (bounds[i] - time[left]) / (time[right] - time[left])
+    c1 <- conc[left]
+    c2 <- conc[right]
+    edge_values[i] <- if (0 < c2 && c2 < c1) {
+      c1^(1 - fraction) * c2^fraction
+    } else {
+      c1 + fraction * (c2 - c1)
+    }
+  }
+  interior <- time > edge_times[1L] & time < edge_times[2L]
+  auc_profile(c(edge_times[1L], time[interior], edge_times[2L]),
+              c(edge_values[1L], conc[interior], edge_values[2L]))
 }
 
 terminal_fit <- function(time, conc, min_points = 3) {
@@ -253,7 +320,8 @@ single_nca <- function(adpc, covs) {
     at_or_after_dose <- d$TIME_H_NUM >= 0
     time <- d$TIME_H_NUM[at_or_after_dose]
     conc <- d$CONC_NUM[at_or_after_dose]
-    cmax_idx <- which.max(conc)
+    peak <- peak_rows(conc, d$CONC_RANK[at_or_after_dose])
+    cmax_idx <- head(peak, 1L)
     terminal <- terminal_fit(time, conc)
     last_idx <- tail(which(conc > 0), 1)
     clast <- if (length(last_idx)) conc[[last_idx]] else NA_real_
@@ -392,6 +460,17 @@ read_steady_state <- function(path) {
   d
 }
 
+exposure_matches <- function(reported, calculated) {
+  # Python and legacy summaries can round AUC before writing it to CSV.
+  scale <- pmax(abs(reported), abs(calculated))
+  is.finite(calculated) & abs(reported - calculated) <= 1e-8 * scale
+}
+
+concentration_matches <- function(reported, measured) {
+  # Earlier Python fixtures printed their summaries with 12 significant digits.
+  abs(reported - measured) <= 5e-12 * measured
+}
+
 repeated_nca <- function(analysis_dir, scheduled, covs, manifest_path, adpc_unit) {
   summary_path <- file.path(analysis_dir, "NCA_SS_SUMMARY.csv")
   trough_path <- file.path(analysis_dir, "TROUGH_SUMMARY.csv")
@@ -455,32 +534,62 @@ repeated_nca <- function(analysis_dir, scheduled, covs, manifest_path, adpc_unit
   if (any(n_points > 0 & !mapply(boundary_available, schedules, ss$TMAX_SS_H))) {
     stop("TMAX_SS_H must match a quantified steady-state observation time.", call. = FALSE)
   }
-  for (i in which(n_points > 0)) {
-    d <- schedules[[i]][!schedules[[i]]$excluded, , drop = FALSE]
-    units <- coalesce_col(d, "CONC_UNIT", "")
-    profile <- profile_concentrations(d$CONC_NUM, units, adpc_unit, "CONC_UNIT")
-    peak <- max(profile$values)
-    selected <- order(abs(d$TAD_H_NUM - ss$TMAX_SS_H[i]), d$TAD_H_NUM)[1L]
-    # An older rounded export can tie distinct concentrations at their printed maximum.
-    at_peak <- profile$values[selected] == peak
-    # Unit conversion can put equivalent decimals one binary rounding step apart.
-    if (!at_peak && length(unique(concentration_scale(units))) > 1L) {
-      largest <- which.max(profile$values)
-      at_peak <- concentration_scale(units[selected]) != concentration_scale(units[largest]) &&
-        (peak - profile$values[selected]) <= 2 * .Machine$double.eps * peak
-    }
-    measured <- peak * (concentration_scale(concentration_unit) / concentration_scale(profile$unit))
-    # Earlier Python fixtures printed their summaries with 12 significant digits.
-    if (!at_peak || !is.finite(measured) || (measured == 0 && peak > 0) ||
-        abs(ss$CMAX_SS[i] - measured) > 5e-12 * measured) {
-      stop("CMAX_SS and TMAX_SS_H must describe the observed maximum concentration.", call. = FALSE)
-    }
-  }
   auc_sum <- rowSums(ss[auc_sources])[full_auc]
   auc_total <- ss$AUCTAU_SS[full_auc]
-  auc_scale <- pmax(abs(auc_total), abs(auc_sum))
-  if (any(!is.finite(auc_sum) | abs(auc_total - auc_sum) > 1e-8 * auc_scale)) {
+  if (any(!exposure_matches(auc_total, auc_sum))) {
     stop("NCA_SS_SUMMARY.csv AUCTAU_SS does not equal the sum of its partial-AUC columns.", call. = FALSE)
+  }
+  if (any(!exposure_matches(ss$CAVG_SS[full_auc], auc_total / interval$tau))) {
+    stop("NCA_SS_SUMMARY.csv CAVG_SS does not equal AUCTAU_SS divided by the interval.", call. = FALSE)
+  }
+
+  # The observed full interval can confirm total AUC in a legacy import even
+  # when an interior partial-AUC boundary was not sampled.
+  check_fields <- if (interval$has_manifest) auc_sources else c("AUCTAU_SS", auc_sources)
+  check_bounds <- if (interval$has_manifest) interval$bounds else rbind(c(0, interval$tau), interval$bounds)
+  for (i in which(n_points > 0)) {
+    d <- schedules[[i]][!schedules[[i]]$excluded, , drop = FALSE]
+    d <- d[order(d$TAD_H_NUM), , drop = FALSE]
+    time <- d$TAD_H_NUM
+    profile <- profile_concentrations(d$DV, coalesce_col(d, "CONC_UNIT", ""), adpc_unit,
+                                     "CONC_UNIT", target_unit = concentration_unit)
+    conc <- profile$values
+    peaks <- peak_rows(conc, profile$decimal_rank)
+    selected <- which.min(abs(time - ss$TMAX_SS_H[i]))
+    measured <- conc[peaks[1L]]
+    if (!(selected %in% peaks) || !concentration_matches(ss$CMAX_SS[i], measured)) {
+      stop("CMAX_SS and TMAX_SS_H must describe the observed maximum concentration.", call. = FALSE)
+    }
+    expected <- c(CMIN_SS = min(conc))
+    if (available$CPREDOSE_SS[i]) expected["CPREDOSE_SS"] <- conc[which.min(abs(time))]
+    if (available$CTROUGH_SS[i]) expected["CTROUGH_SS"] <- conc[which.min(abs(time - interval$tau))]
+    for (field in names(expected)) {
+      if (!concentration_matches(ss[[field]][i], expected[[field]])) {
+        stop(paste("NCA_SS_SUMMARY.csv", field, "does not match the quantified steady-state profile for", ss_ids[i]),
+             call. = FALSE)
+      }
+    }
+    for (j in seq_along(check_fields)) {
+      field <- check_fields[j]
+      if (!available[[field]][i]) next
+      expected_auc <- auc_between_bounds(time, conc, check_bounds[j, ])
+      if (!exposure_matches(ss[[field]][i], expected_auc)) {
+        stop(paste("NCA_SS_SUMMARY.csv", field, "does not match the quantified steady-state profile for", ss_ids[i]),
+             call. = FALSE)
+      }
+    }
+    if (available$FLUCT_PCT_SS[i]) {
+      variation <- measured - expected[["CMIN_SS"]]
+      fluctuation <- ss$FLUCT_PCT_SS[i]
+      implied_range <- (fluctuation / 100) * ss$CAVG_SS[i]
+      # Comparing the implied concentration difference avoids spurious errors
+      # when the extrema almost coincide and R rounds them to the same double.
+      tolerance <- 1e-8 * variation + 8 * .Machine$double.eps * measured
+      if (fluctuation < 0 || !is.finite(implied_range) || abs(implied_range - variation) > tolerance) {
+        stop(paste("NCA_SS_SUMMARY.csv FLUCT_PCT_SS does not match the quantified steady-state profile for", ss_ids[i]),
+             call. = FALSE)
+      }
+    }
   }
   rows <- list()
   for (i in seq_len(nrow(ss))) {
@@ -707,7 +816,7 @@ main <- function() {
   steady_log <- NULL
   if (mode == "repeated" && any(!scheduled$excluded)) {
     ss <- scheduled[!scheduled$excluded, , drop = FALSE]
-    ss_profile <- profile_concentrations(ss$CONC_NUM, coalesce_col(ss, "CONC_UNIT", ""), plot_unit, "CONC_UNIT")
+    ss_profile <- profile_concentrations(ss$DV, coalesce_col(ss, "CONC_UNIT", ""), plot_unit, "CONC_UNIT")
     ss$CONC_NUM <- ss_profile$values
     steady_paths <- plot_profile(ss, stage, prefix = "steady_state_profile", x_col = "TAD_H_NUM", y_col = "CONC_NUM", title_suffix = "(repeated dose steady-state interval)", concentration_unit = ss_profile$unit)
     steady_linear <- unname(steady_paths[["linear"]])

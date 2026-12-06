@@ -11,12 +11,15 @@ import requests
 
 EUTILS_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 
-_BLOCK_TAGS = {"abstract", "caption", "list-item", "p", "ref", "sec", "td", "th", "title", "tr"}
+_BLOCK_TAGS = {"abstract", "caption", "list-item", "p", "sec", "td", "th", "title", "tr"}
 
 
 def _text_from_xml_element(element: ET.Element) -> str:
     def fragments(node: ET.Element) -> Iterator[str]:
-        is_block = node.tag.rsplit("}", 1)[-1] in _BLOCK_TAGS
+        tag = node.tag.rsplit("}", 1)[-1]
+        if tag in {"ref-list", "ref"}:
+            return
+        is_block = tag in _BLOCK_TAGS
         if is_block:
             yield "\n"
         if node.text:
@@ -73,9 +76,14 @@ def efetch_pmc_fulltext_xml(pmcid: str) -> str:
     return r.text
 
 def strip_xml_to_text(xml_text: str) -> str:
-    # very lightweight xml->text for PMC NXML
+    """Read the primary PMC article's abstract and body as text."""
     try:
         root = ET.fromstring(xml_text)
-    except Exception:
-        return xml_text
-    return _text_from_xml_element(root)
+    except ET.ParseError:
+        return ""
+    articles = [root] if root.tag.rsplit("}", 1)[-1] == "article" else root.findall("./{*}article")
+    if len(articles) != 1:
+        return ""
+    article = articles[0]
+    sections = article.findall("./{*}front/{*}article-meta/{*}abstract") + article.findall("./{*}body")
+    return "\n".join(text for section in sections if (text := _text_from_xml_element(section)))

@@ -155,6 +155,32 @@ def pc_result_unit(row: dict[str, Any], field: str | None) -> str:
     return ""
 
 
+BOLUS_RIGHT_LIMIT_UNIT_FIELDS = ("IPRED_0PLUS_UNIT", "IPRED_0PLUSU")
+IPRED_UNIT_FIELDS = ("IPRED_UNIT", "IPREDU")
+
+
+def bolus_right_limit_unit(row: dict[str, Any], *, inherited_field: str = "IPRED") -> str:
+    """Use an explicit C(0+) unit before the surrounding concentration unit."""
+    for fields in (BOLUS_RIGHT_LIMIT_UNIT_FIELDS, IPRED_UNIT_FIELDS):
+        units = [value for field in fields for value in _column_texts(row, field)]
+        if units:
+            if any(not same_concentration_scale(unit, units[0]) for unit in units[1:]):
+                raise ValueError(f"Conflicting {fields[0]} units: {units}")
+            return units[0]
+    return pc_result_unit(row, inherited_field)
+
+
+def bolus_right_limit_text(row: dict[str, Any], unit: str, *, inherited_field: str = "IPRED") -> str:
+    """Express the optional C(0+) value in the result column's unit."""
+    values = _column_texts(row, "IPRED_0PLUS")
+    if not values or values[0].upper() in {"NA", "NAN", "NULL", "."}:
+        return ""
+    source = bolus_right_limit_unit(row, inherited_field=inherited_field)
+    if source and unit and not same_concentration_scale(source, unit):
+        return measurement_text(converted_concentration(float(values[0]), source, unit))
+    return values[0]
+
+
 def measurement_text(value: float) -> str:
     """Write a finite observation using its shortest round-trip decimal representation."""
     if not math.isfinite(value):

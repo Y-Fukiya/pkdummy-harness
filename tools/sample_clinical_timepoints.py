@@ -23,13 +23,13 @@ from typing import Iterable, Literal
 
 if __package__:
     from .cli_output import print_cli_message
-    from .assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_result_unit
+    from .assay import bolus_right_limit_unit, converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_result_unit
     from .nca_units import simulation_time_hours, simulation_time_scale
     from .pc_timing import dose_phase
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 else:
     from cli_output import print_cli_message
-    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_result_unit
+    from assay import bolus_right_limit_unit, converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_result_unit
     from nca_units import simulation_time_hours, simulation_time_scale
     from pc_timing import dose_phase
     from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
@@ -376,13 +376,7 @@ def _merge_row(
                 )
         ratio = (target_time - lower_time) / (upper_time - lower_time)
     right_limit = _to_float(lower.get("IPRED_0PLUS")) if lower_time == 0 < target_time < upper_time else None
-    limit_unit = ""
-    if right_limit is not None:
-        # The runner computes C(0+) in the IPRED unit. An imported right-limit
-        # column can also declare its own unit.
-        has_limit_unit = any(key.upper() in {"IPRED_0PLUS_UNIT", "IPRED_0PLUSU"} and value.strip()
-                             for key, value in lower.items() if value)
-        limit_unit = pc_result_unit(lower, "IPRED_0PLUS" if has_limit_unit else "IPRED")
+    limit_unit = bolus_right_limit_unit(lower) if right_limit is not None else ""
     nearest = lower if abs(target_time - lower_time) <= abs(upper_time - target_time) else upper
 
     row: dict[str, str] = {}
@@ -408,10 +402,13 @@ def _merge_row(
             upper_value = _to_float(upper.get(field))
         if lower_value is not None and upper_value is not None:
             if method == "log-linear" and is_concentration and lower_value > 0 and upper_value > 0:
-                interpolated = math.exp(math.log(lower_value) + ratio * (math.log(upper_value) - math.log(lower_value)))
+                interpolated = lower_value ** (1 - ratio) * upper_value ** ratio
+                # Floating-point interpolation must stay within its measured endpoints.
+                lower_bound, upper_bound = sorted((lower_value, upper_value))
+                interpolated = min(upper_bound, max(lower_bound, interpolated))
             else:
                 interpolated = lower_value + ratio * (upper_value - lower_value)
-            row[field] = f"{interpolated:.12g}" if is_concentration else _format_float(interpolated)
+            row[field] = measurement_text(interpolated) if is_concentration else _format_float(interpolated)
         else:
             row[field] = nearest.get(field, "")
 
