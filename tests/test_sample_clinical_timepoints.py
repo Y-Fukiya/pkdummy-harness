@@ -672,16 +672,19 @@ def test_interpolation_preserves_concentration_just_below_lloq(tmp_path, method)
     assert float(sample["DV"]) < float(sample["PCLLOQ"])
 
 
-def test_log_linear_interpolation_below_lloq_remains_censored_in_poppk(tmp_path):
+@pytest.mark.parametrize(("lower", "upper", "limit", "time"), [
+    ("5.999999999999997", "6.000000000000002", "6.000000000000001", 1.6875),
+    ("9.999999999999996", "10.000000000000002", "10", 1.5),
+])
+def test_log_linear_interpolation_below_lloq_remains_censored_in_poppk(tmp_path, lower, upper, limit, time):
     raw, samples = tmp_path / "raw.csv", tmp_path / "samples.csv"
-    limit = "6.000000000000001"
     raw.write_text(
         "ID,ARM,time,DV,DV_UNIT,PCLLOQ\n"
-        f"1,A,1,5.999999999999997,ng/mL,{limit}\n"
-        f"1,A,2,6.000000000000002,ng/mL,{limit}\n",
+        f"1,A,1,{lower},ng/mL,{limit}\n"
+        f"1,A,2,{upper},ng/mL,{limit}\n",
         encoding="utf-8",
     )
-    sample_clinical_timepoints(raw, samples, times_h=[1.6875], method="log-linear")
+    sample_clinical_timepoints(raw, samples, times_h=[time], method="log-linear")
     domains = make_sdtm_like_domains(
         clinical_samples_csv=samples, spec_yml=ROOT / "drugs/alfentanil/spec_pk1_iv.yml",
         out_dir=tmp_path / "domains",

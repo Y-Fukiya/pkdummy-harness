@@ -5,6 +5,7 @@ import math
 import shutil
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -606,6 +607,25 @@ def test_replicate_peaks_keep_decimal_order(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_signed_zero_replicate_has_the_same_peak_as_zero(tmp_path: Path) -> None:
+    rows = [
+        dict(USUBJID=subject, TIME_H=time, AVAL=value, AVALU=unit)
+        for subject, zero in [("positive", "0.0"), ("negative", "-0.0")]
+        for time, value, unit in [(0, "0", "ng/mL"), (1, zero, "ng/mL"),
+                                  (1, "0.20000000000000001", "ng/mL"), (2, "100.00000000000001", "ng/L")]
+    ]
+    adpc = tmp_path / "ADPC.csv"
+    write_csv(adpc, rows, list(rows[0]))
+    result = run_adnca(["--adpc", str(adpc), "--out-dir", str(tmp_path)])
+    assert result.returncode == 0, result.stdout
+    wide = read_csv(tmp_path / "ADNCA_WIDE.csv")
+    peak = Decimal("0.10000000000000001")
+    assert {r["USUBJID"]: (float(r["TMAX"]), Decimal(r["CMAX"])) for r in wide} == {
+        "positive": (2, peak), "negative": (2, peak),
+    }
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
 def test_legacy_auc_split_on_linear_decline_to_zero(tmp_path: Path) -> None:
     adpc = [dict(USUBJID="A", TIME_H=t, AVAL=v, AVALU="ng/mL") for t, v in [(0, 10), (4, 0)]]
     ss = [dict(USUBJID="A", TAD_H=t, DV=v, CONC_UNIT="ng/mL") for t, v in [(0, 10), (4, 0)]]
@@ -664,3 +684,23 @@ def test_fluctuation_after_legacy_measurement_rounding(tmp_path: Path) -> None:
     write_csv(tmp_path / "NCA_SS_SUMMARY.csv", [summary], list(summary))
     result = run_adnca(args)
     assert result.returncode != 0 and "FLUCT_PCT_SS does not match" in result.stdout
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+@pytest.mark.parametrize(("fluctuation", "admissible"), [("4e-10", True), ("8e-10", False)])
+def test_legacy_fluctuation_rounding_bounds_at_a_power_of_ten(tmp_path: Path, fluctuation, admissible) -> None:
+    adpc = [dict(USUBJID="A", TIME_H=t, AVAL=1, AVALU="ng/mL") for t in (0, 4)]
+    ss = [dict(USUBJID="A", TAD_H=t, DV=1, CONC_UNIT="ng/mL") for t in (0, 4)]
+    summary = dict(USUBJID="A", AUC0_2_SS=2, AUC2_4_SS=2, AUCTAU_SS=4, CMAX_SS=1, TMAX_SS_H=0,
+                   CPREDOSE_SS=1, CTROUGH_SS=1, CMIN_SS=1, CAVG_SS=1, FLUCT_PCT_SS=fluctuation,
+                   N_POINTS=2, AUC_UNIT="ng*h/mL")
+    for filename, data in [("ADPC.csv", adpc), ("NCA_SS_INPUT.csv", ss), ("NCA_SS_SUMMARY.csv", [summary]),
+                           ("TROUGH_SUMMARY.csv", [dict(USUBJID="A", DV_TROUGH_0H=0)])]:
+        write_csv(tmp_path / filename, data, list(data[0]))
+    out = tmp_path / "out"
+    result = run_adnca(["--analysis-dir", str(tmp_path), "--out-dir", str(out)])
+    if admissible:
+        assert result.returncode == 0, result.stdout
+        assert float(read_csv(out / "ADNCA_WIDE.csv")[0]["FLUCTSS"]) == float(fluctuation)
+    else:
+        assert result.returncode != 0 and "FLUCT_PCT_SS does not match" in result.stdout

@@ -1078,6 +1078,32 @@ def test_filling_minute_precision_pc_preserves_subminute_analysis_time(tmp_path,
     assert next(row for row in read_csv(analysis.files["POPPK_INPUT"]) if row["DOSE_PHASE"] == "POSTDOSE")["TIME"] == "0.01"
 
 
+def test_pc_fill_does_not_pair_incompatible_timestamp_and_exposure_clocks(tmp_path):
+    samples, pc, ex = [tmp_path / name for name in ("samples.csv", "PC.csv", "EX.csv")]
+    samples.write_text(
+        "STUDYID,USUBJID,ID,ARM,TIME_H,TPT,TPTNUM,DV,DV_UNIT,DOSE_PHASE\n"
+        "TEST,TEST-001,1,A,0.01,Early Post-dose,1,47,ng/mL,POSTDOSE\n",
+        encoding="utf-8",
+    )
+    pc.write_text(
+        "STUDYID,USUBJID,PCTPTNUM,PCDTC,PCELTM\n"
+        "TEST,TEST-001,1,2026-01-01T08:00Z,PT0.01H\n",
+        encoding="utf-8",
+    )
+    ex.write_text(
+        "STUDYID,USUBJID,EXSEQ,EXTRT,EXDOSE,EXDOSU,EXROUTE,EXSTDTC,EXTIME_H\n"
+        "TEST,TEST-001,1,ALFENTANIL,0.35,mg,INTRAVENOUS,2026-01-01T08:00:00,0\n",
+        encoding="utf-8",
+    )
+    domains = make_sdtm_like_domains(
+        clinical_samples_csv=samples, spec_yml=ROOT / "drugs/alfentanil/spec_pk1_iv.yml",
+        pc_csv=pc, ex_csv=ex, out_dir=tmp_path / "domains",
+    )
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    adpc, = read_csv(analysis.files["ADPC"])
+    assert (adpc["ADTM"], adpc["TIME_H"], adpc["AVAL"]) == ("2026-01-01T08:00Z", "0.01", "47")
+
+
 @pytest.mark.parametrize(("elapsed", "expect_error"), [("PT1H", False), ("PT90H", True)])
 @pytest.mark.parametrize("reference", ["PCRFTDTC", "DOSESEQ_REF"])
 def test_skeleton_fill_compares_elapsed_from_the_named_repeated_dose(tmp_path, elapsed, expect_error, reference):
