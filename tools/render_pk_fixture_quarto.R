@@ -90,6 +90,59 @@ strip_first_markdown_h1 <- function(text) {
   paste(lines, collapse = "\n")
 }
 
+read_quarto_metadata <- function(text) {
+  if (!requireNamespace("yaml", quietly = TRUE)) {
+    stop("Reading a custom Quarto template requires the R package yaml.", call. = FALSE)
+  }
+  # Quarto treats true/false as booleans and keeps !expr tags as source text.
+  boolean <- function(value) {
+    if (tolower(value) %in% c("true", "false")) tolower(value) == "true" else value
+  }
+  yaml::yaml.load(text, eval.expr = FALSE, handlers = list(
+    "bool#yes" = boolean, "bool#no" = boolean, seq = identity,
+    expr = function(x) structure(x, class = "quarto_expr")
+  ))
+}
+
+is_quarto_path <- function(path) {
+  is.character(path) && length(path) == 1L && !is.na(path) && nzchar(trimws(path)) &&
+    !inherits(path, "quarto_expr")
+}
+
+is_absolute_path <- function(path) {
+  startsWith(path, "/") || startsWith(path, "\\") || grepl("^[A-Za-z]:", path)
+}
+
+word_references <- function(metadata) {
+  key <- "reference-doc"
+  format <- metadata[["format"]]
+  word <- if (is.list(format)) format[["docx"]]
+  refs <- list()
+  if (key %in% names(metadata)) refs["global"] <- metadata[key]
+  if (key %in% names(word)) refs["docx"] <- word[key]
+  refs
+}
+
+word_reference <- function(refs) {
+  if (is.null(refs[["docx"]])) refs[["global"]] else refs[["docx"]]
+}
+
+resolve_word_reference <- function(declared, directories, required = TRUE) {
+  if (is.null(declared)) return(NULL)
+  if (!is_quarto_path(declared)) {
+    if (!required) return(NULL)
+    stop("The Word reference in the custom Quarto template must be a file path.", call. = FALSE)
+  }
+  path <- path.expand(declared)
+  candidates <- if (is_absolute_path(path)) path else file.path(directories, path)
+  reference <- candidates[file.exists(candidates) & !dir.exists(candidates)][1L]
+  if (is.na(reference)) {
+    if (!required) return(NULL)
+    stop(paste("Word reference file not found:", declared), call. = FALSE)
+  }
+  normalizePath(reference, winslash = "/", mustWork = TRUE)
+}
+
 prepare_template <- function(opts, custom_template) {
   template <- gsub("{{TITLE_YAML}}", yaml_quote(opts$title), read_text(opts$template), fixed = TRUE)
   reference <- opts$reference_doc
@@ -106,63 +159,73 @@ prepare_template <- function(opts, custom_template) {
     last > first + 1L && nzchar(trimws(lines[[first + 1L]]))
   metadata <- list()
   if (has_header) {
-    if (!requireNamespace("yaml", quietly = TRUE)) {
-      stop("Reading a custom Quarto template requires the R package yaml.", call. = FALSE)
-    }
-    # Quarto treats true/false as booleans and keeps !expr tags as source text.
-    boolean <- function(value) {
-      if (tolower(value) %in% c("true", "false")) tolower(value) == "true" else value
-    }
-    metadata <- yaml::yaml.load(
-      paste(lines[seq.int(first + 1L, last - 1L)], collapse = "\n"), eval.expr = FALSE,
-      handlers = list("bool#yes" = boolean, "bool#no" = boolean, expr = function(x) structure(x, class = "quarto_expr"))
-    )
+    metadata <- read_quarto_metadata(paste(lines[seq.int(first + 1L, last - 1L)], collapse = "\n"))
     if (!is.list(metadata) || is.null(names(metadata))) {
       stop("The custom Quarto template must have a YAML mapping as its front matter.", call. = FALSE)
     }
   }
 
-  format <- metadata[["format"]]
-  word <- if (is.list(format)) format[["docx"]]
-  word_reference <- if (is.list(word)) word[["reference-doc"]]
-  declared <- if (is.null(word_reference)) metadata[["reference-doc"]] else word_reference
-  if (is.null(reference) && is.null(declared)) {
-    return(list(text = template, reference_doc = NULL))
+  # Quarto reads metadata-file followed by metadata-files, relative to the QMD.
+  single <- metadata[["metadata-file"]]
+  multiple <- metadata[["metadata-files"]]
+  if (!is.list(multiple) || !is.null(names(multiple))) multiple <- list()
+  relative_include <- function(path) is_quarto_path(path) && !is_absolute_path(path)
+  includes <- Filter(relative_include, c(list(single), multiple))
+  include_files <- file.path(opts$out_dir, unlist(includes, use.names = FALSE))
+  include_files <- include_files[file_test("-f", include_files)]
+  included <- list()
+  for (path in include_files) {
+    config <- read_quarto_metadata(read_text(path))
+    if (is.list(config)) {
+      keys <- intersect(c("format", "reference-doc"), names(config))
+      included <- utils::modifyList(included, config[keys], keep.null = TRUE)
+    }
   }
 
+  declared <- word_reference(word_references(metadata))
+  rewrite_reference <- !is.null(reference)
   if (is.null(reference)) {
-    if (!is.character(declared) || length(declared) != 1L || is.na(declared) || !nzchar(trimws(declared)) ||
-        inherits(declared, "quarto_expr")) {
-      stop("The Word reference in the custom Quarto template must be a file path.", call. = FALSE)
-    }
-    path <- path.expand(declared)
-    absolute <- startsWith(path, "/") || startsWith(path, "\\") || grepl("^[A-Za-z]:", path)
-    candidates <- if (absolute) path else file.path(c(opts$out_dir, dirname(opts$template)), path)
-    reference <- candidates[file.exists(candidates) & !dir.exists(candidates)][1L]
-    if (is.na(reference)) {
-      stop(paste("Word reference file not found:", declared), call. = FALSE)
-    }
-    reference <- normalizePath(reference, winslash = "/", mustWork = TRUE)
-    if (identical(declared, reference)) return(list(text = template, reference_doc = reference))
+    reference <- resolve_word_reference(declared, c(opts$out_dir, dirname(opts$template)))
+    rewrite_reference <- !identical(declared, reference)
   }
 
-  # The same path must resolve during staging, after publication, and in the manifest.
-  if (is.list(word)) {
-    metadata[["format"]][["docx"]][["reference-doc"]] <- reference
-  } else {
-    metadata[["reference-doc"]] <- reference
+  if (rewrite_reference) {
+    format <- metadata[["format"]]
+    if (is.list(format) && is.list(format[["docx"]])) {
+      metadata[["format"]][["docx"]][["reference-doc"]] <- reference
+    } else {
+      metadata[["reference-doc"]] <- reference
+    }
   }
-  body <- if (has_header) lines[seq_along(lines) > last] else c("", lines)
-  if (has_header) {
-    header <- yaml::as.yaml(metadata, precision = 17L, handlers = list(
-      logical = function(x) structure(tolower(as.character(x)), class = "verbatim"),
-      quarto_expr = function(x) structure(unclass(x), tag = "!expr")
-    ))
-    header <- sub("\n$", "", header)
-  } else {
-    header <- paste0("reference-doc: ", yaml_quote(reference))
+  # Native Quarto can take a different reference from the includes when the
+  # published document is rendered manually without the wrapper's CLI override.
+  published <- utils::modifyList(word_references(metadata), word_references(included), keep.null = TRUE)
+  published_reference <- resolve_word_reference(word_reference(published), opts$out_dir, required = FALSE)
+  if (is.null(reference)) reference <- published_reference
+
+  render_template <- function(config) {
+    body <- if (has_header) lines[seq_along(lines) > last] else c("", lines)
+    header <- if (has_header) {
+      yaml::as.yaml(config, precision = 17L, handlers = list(
+        logical = function(x) structure(tolower(as.character(x)), class = "verbatim"),
+        quarto_expr = function(x) structure(unclass(x), tag = "!expr")
+      ))
+    } else {
+      paste0("reference-doc: ", yaml_quote(reference))
+    }
+    paste(c("---", sub("\n$", "", header), "---", body), collapse = "\n")
   }
-  list(text = paste(c("---", header, "---", body), collapse = "\n"), reference_doc = reference)
+  published_text <- if (rewrite_reference) render_template(metadata) else template
+  staged_text <- NULL
+  if (opts$render && length(include_files)) {
+    # The staging directory is a child of the final QMD's directory.
+    rebase <- function(path) if (relative_include(path)) file.path("..", path) else path
+    if (!is.null(single)) metadata[["metadata-file"]] <- rebase(single)
+    if (length(multiple)) metadata[["metadata-files"]] <- lapply(multiple, rebase)
+    staged_text <- render_template(metadata)
+  }
+  list(text = published_text, staged_text = staged_text, reference_doc = reference,
+       inputs = unique(c(include_files, published_reference)))
 }
 
 run_system <- function(cmd, args, log_path = NULL, cwd = NULL) {
@@ -257,7 +320,9 @@ main <- function() {
   render_log_path <- file.path(stage, "quarto_render.log")
 
   qmd_text <- gsub("{{REPORT_BODY}}", markdown_body, template$text, fixed = TRUE)
-  write_text(qmd_path, qmd_text)
+  staged_text <- if (is.null(template$staged_text)) qmd_text else
+    gsub("{{REPORT_BODY}}", markdown_body, template$staged_text, fixed = TRUE)
+  write_text(qmd_path, staged_text)
 
   docx_rendered <- FALSE
   quarto_status <- NULL
@@ -270,6 +335,9 @@ main <- function() {
     if (custom_template) {
       # A custom template can reference images beside the final report.
       render_args <- c(render_args, "--resource-path", paste(".", opts$out_dir, sep = .Platform$path.sep))
+    }
+    if (!is.null(template$staged_text) && !is.null(opts$reference_doc)) {
+      render_args <- c(render_args, "--reference-doc", opts$reference_doc)
     }
     render_run <- run_system(
       quarto,
@@ -285,6 +353,7 @@ main <- function() {
     if (!docx_rendered) {
       stop("Quarto reported success but pk_fixture_report.docx was not created.", call. = FALSE)
     }
+    if (!is.null(template$staged_text)) write_text(qmd_path, qmd_text)
   }
 
   # The lightweight CLI ran in staging. Its output paths must resolve after publication.
@@ -315,7 +384,7 @@ main <- function() {
                  "concentration_profile_linear.png", "concentration_profile_log.png",
                  basename(unlist(files, use.names = FALSE)), basename(manifest_path))
   publish_report(stage, opts$out_dir, generated, basename(manifest_path), "pk_fixture_quarto_docx_report",
-                 if (!docx_rendered) optional, inputs = c(opts$adpc, opts$template, opts$reference_doc))
+                 if (!docx_rendered) optional, inputs = c(opts$adpc, opts$template, opts$reference_doc, template$inputs))
 
   cat("Quarto PK fixture report prepared: OK\n")
   cat(paste0("qmd: ", outputs$qmd, "\n"))
