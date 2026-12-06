@@ -72,14 +72,22 @@ _DOSE_SUFFIX = rf"\s*(?:\(\s*)?{_DOSE_DENOMINATOR}"
 _PLURAL_DOSE_FORM = (
     r"\s*(?:\)\s*)?(?:(?:oral|orally disintegrating|[a-z]+[- ](?:coated|release))\s+)*(?:tablets|capsules)\b"
 )
-_CONCENTRATION_LABEL = re.compile(
-    r"\b(?:cmax|cmin|concentrations?|(?:peak\s+)?(?:plasma|serum|blood)\s+levels?)"
-    r"\)?\s*(?:was|were|of|=|:)?\s*$", re.I
+_CONCENTRATION_UNIT = (
+    rf"{MASS_UNIT}\s*(?:[/⁄]|per\s+)\s*(?:[dmu]?l|(?:deci|milli|micro)?lit(?:er|re)s?)\b"
+)
+_REPORTED_CONCENTRATION = re.compile(
+    rf"\b(?:cmax|cmin|concentrations?|(?:peak\s+)?(?:plasma|serum|blood)\s+levels?)"
+    rf"\)?\s*(?:was|were|of|=|:)?\s*"
+    rf"(?:(?:{_DOSE_AMOUNT})(?:\s*{_CONCENTRATION_UNIT})?\s*(?:[-–]|to)\s*)?"
+    rf"(?:{_DOSE_AMOUNT})\s*{_CONCENTRATION_UNIT}", re.I
 )
 _COUNTED_UNIT_STRENGTH = re.compile(
-    r"\b(?P<count>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
+    r"(?<![\w.,])(?P<count>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+    r"|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
     r"(?:(?:oral|orally disintegrating|[a-z]+[- ](?:coated|release))\s+)*"
-    r"(?:tablets?|capsules?)\s+(?:each\s+)?(?:containing(?:\s+approximately)?|of)\s*$", re.I
+    r"(?:tablets?|capsules?)\b\s*[,(]?\s*"
+    r"(?:(?:each(?:\s+of\s+which)?\s+)?(?:contain(?:s|ed|ing)?(?:\s+approximately)?|of)"
+    r"|(?:with\s+)?(?:a\s+)?(?:unit\s+)?strength\s*(?:of|[:=])|each)?\s*$", re.I
 )
 _COUNT_WORDS = {word: count for count, word in enumerate(
     ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), 1
@@ -88,7 +96,6 @@ _EXPLICIT_TOTAL_DOSE = re.compile(
     rf"\s*\(\s*total\s+dose\s+of\s+(?P<amount>{_DOSE_LITERAL})\s*-?\s*"
     rf"(?P<unit>{MASS_UNIT})\s*\)", re.I
 )
-_VOLUME_DENOMINATOR = re.compile(r"\s*(?:[/⁄]|per\s+)\s*(?:[dmu]?l|(?:deci|milli|micro)?lit(?:er|re)s?)", re.I)
 _COUNT_OR_AGE = re.compile(r"\b(?:n\s*[:=]|aged?|ages)\s*$", re.I)
 _OCCASION_NUMBER = r"([+-]?\d+(?:\.\d+)?)\b(?!\.\d)"
 _STUDY_OCCASION = re.compile(rf"\b(days?|visits?|periods?)\s*[:#]?\s*{_OCCASION_NUMBER}", re.I)
@@ -171,27 +178,28 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
     # doses still cannot supply a single absolute dose. A strength for
     # multiple dosage units is also insufficient without an explicit total.
     doses = set()
+    concentration_spans = [match.span() for match in _REPORTED_CONCENTRATION.finditer(text)]
     for mass in re.finditer(
         rf"(?<![\w.])(?:(?P<leading>{_DOSE_AMOUNT})\s*{_DOSE_SEPARATOR}\s*)?"
         rf"(?P<amount>{_DOSE_AMOUNT})\s*-?\s*(?P<unit>{MASS_UNIT})\b"
         rf"(?P<qualifier>{_DOSE_SUFFIX}|{_PLURAL_DOSE_FORM})?", text, re.I
     ):
         qualifier = mass["qualifier"] or ""
-        if _VOLUME_DENOMINATOR.fullmatch(qualifier) and _CONCENTRATION_LABEL.search(text, 0, mass.start()):
+        if any(start <= mass.start() and mass.end() <= end for start, end in concentration_spans):
             continue
         leading = mass.start("leading")
         multiple = leading >= 0 and leading not in occasion_numbers and not _COUNT_OR_AGE.search(text, 0, leading)
         counted = _COUNTED_UNIT_STRENGTH.search(text, 0, mass.start())
         if counted and not multiple and not qualifier:
             count_text = counted["count"].casefold()
-            count = int(count_text) if count_text.isdigit() else _COUNT_WORDS[count_text]
+            count = _COUNT_WORDS[count_text] if count_text in _COUNT_WORDS else Decimal(count_text.replace(",", ""))
             if count == 1:
                 doses.add(source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}"))
                 continue
             total = _EXPLICIT_TOTAL_DOSE.match(text, mass.end())
             unit_dose = source_dose_mg("Dose", f"{mass['amount']} {mass['unit']}")
             total_dose = source_dose_mg("Dose", f"{total['amount']} {total['unit']}") if total else None
-            if count > 1 and unit_dose is not None and total_dose == count * unit_dose:
+            if count > 0 and unit_dose is not None and total_dose == count * unit_dose:
                 # The following separately parsed mass is the explicit total;
                 # the per-unit strength is not another administered dose.
                 continue
@@ -378,9 +386,10 @@ def _f_context_reason(context: str, route: str, multiple_populations: bool) -> O
         return "ambiguous_bioavailability_context"
     # A labeled confidence interval describes the preceding estimate. Retain the full source in evidence.
     context = _POINT_ESTIMATE_CI.sub("", context)
-    percentages = re.findall(rf"{NUM}\s*(?:%|percent\b)", context, re.I)
-    if (len(percentages) > 1 or re.search(rf"{NUM}\s*%?\s*(?:[-–]|to|or|versus|vs\.?)\s*{NUM}", context, re.I)
-            or re.search(r"\b(?:and|whereas|versus|or)\s+(?:was\s+)?0?\.\d+", context, re.I)):
+    estimates = _REPORTED_CONCENTRATION.sub(" ", context)
+    percentages = re.findall(rf"{NUM}\s*(?:%|percent\b)", estimates, re.I)
+    if (len(percentages) > 1 or re.search(rf"{NUM}\s*%?\s*(?:[-–]|to|or|versus|vs\.?)\s*{NUM}", estimates, re.I)
+            or re.search(r"\b(?:and|whereas|versus|or)\s+(?:was\s+)?0?\.\d+", estimates, re.I)):
         return "multiple_bioavailability_estimates"
     if _F_CHANGE.search(context):
         return "relative_bioavailability_change"

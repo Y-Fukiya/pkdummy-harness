@@ -16,7 +16,7 @@ import sys
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -402,13 +402,14 @@ def _merge_row(
             upper_value = _to_float(upper.get(field))
         if lower_value is not None and upper_value is not None:
             if method == "log-linear" and is_concentration and lower_value > 0 and upper_value > 0:
-                change = upper_value - lower_value
-                if abs(change) <= lower_value / 2:
-                    # Work with the relative change to retain nearly equal endpoints.
-                    log_change = math.log1p(change / lower_value)
-                    interpolated = lower_value + lower_value * math.expm1(ratio * log_change)
-                else:
-                    interpolated = lower_value ** (1 - ratio) * upper_value ** ratio
+                # Round once, after interpolation. Intermediate rounding can cross an assay limit.
+                with localcontext() as context:
+                    context.prec = 50
+                    start = Decimal(str(lower_time))
+                    weight = (Decimal(str(target_time)) - start) / (Decimal(str(upper_time)) - start)
+                    left_log = Decimal(str(lower_value)).ln()
+                    right_log = Decimal(str(upper_value)).ln()
+                    interpolated = float((left_log + weight * (right_log - left_log)).exp())
                 # Floating-point interpolation must stay within its measured endpoints.
                 lower_bound, upper_bound = sorted((lower_value, upper_value))
                 interpolated = min(upper_bound, max(lower_bound, interpolated))

@@ -929,7 +929,9 @@ def _fill_existing_pc_skeleton(
             if all(_is_blank(row.get(field)) for field in ("TIME_H", "TIME", "time")):
                 # Preserve the verified sample hour even when PCDTC has a coarser precision.
                 time = finite_hours(sample.get("TIME_H") or sample.get("time") or sample.get("TIME"))
-                if time is not None:
+                instant = timestamp(row.get("PCDTC"))
+                same_clock = instant is None or (instant.tzinfo is None) == (study_start.tzinfo is None)
+                if time is not None and same_clock:
                     out_fields = _ensure_fields(out_fields, ["TIME_H"])
                     row["TIME_H"] = str(time)
                     if len(doses) == 1 and all(

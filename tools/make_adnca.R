@@ -137,7 +137,7 @@ auc_unit <- function(conc_unit) {
 }
 
 decimal_concentrations <- function(values, shifts) {
-  text <- trimws(values)
+  text <- sub("^-(?:0+\\.?0*|\\.0+)(?:[eE][-+]?[0-9]+)?$", "0", trimws(values), perl = TRUE)
   decimal <- grepl("^[+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?$", text, perl = TRUE)
   ranks <- rep(NA_integer_, length(values))
   if (!any(decimal)) return(list(text = text, rank = ranks, decimal = decimal))
@@ -661,17 +661,23 @@ repeated_nca <- function(analysis_dir, scheduled, covs, manifest_path, adpc_unit
       implied_range <- (fluctuation / 100) * ss$CAVG_SS[i]
       # Comparing the implied concentration difference avoids spurious errors
       # when the extrema almost coincide and R rounds them to the same double.
-      tolerance <- 1e-8 * variation + 8 * .Machine$double.eps * measured
+      range_below <- range_above <- 1e-8 * variation + 8 * .Machine$double.eps * measured
       # The legacy Python writer rounded each DV independently to 12
       # significant digits after computing the summary. Each extreme can
       # differ from its stored value by half of its twelfth significant place.
       tokens <- profile$decimal_text
       if (all(!is.na(tokens) & nchar(sub("e.*", "", tokens)) <= 12L)) {
-        extrema <- c(measured, expected[["CMIN_SS"]])
-        rounding <- 0.5 * 10^(floor(log10(extrema)) - 11)
-        tolerance <- tolerance + sum(rounding)
+        extrema <- tokens[c(peaks[1L], which.min(profile$decimal_rank))]
+        digits <- sub("e.*", "", extrema)
+        order <- as_num(sub("^.*e", "", extrema)) + nchar(digits) - 1L
+        up <- ifelse(extrema == "0", 0, 0.5 * 10^(order - 11))
+        # The preceding number at a power of ten has a finer twelfth place.
+        down <- ifelse(digits == "1", up / 10, up)
+        range_below <- range_below + down[1L] + up[2L]
+        range_above <- range_above + up[1L] + down[2L]
       }
-      if (fluctuation < 0 || !is.finite(implied_range) || abs(implied_range - variation) > tolerance) {
+      difference <- implied_range - variation
+      if (fluctuation < 0 || !is.finite(implied_range) || difference < -range_below || difference > range_above) {
         stop(paste("NCA_SS_SUMMARY.csv FLUCT_PCT_SS does not match the quantified steady-state profile for", ss_ids[i]),
              call. = FALSE)
       }
