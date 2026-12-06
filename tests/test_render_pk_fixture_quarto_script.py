@@ -162,10 +162,8 @@ def test_render_pk_fixture_quarto_can_render_docx_when_quarto_is_available(tmp_p
     assert log_path.is_file()
 
 
-@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
-def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs(tmp_path, monkeypatch):
-    adpc = tmp_path / "input" / "ADPC.csv"
-    write_demo_adpc(adpc)
+@pytest.fixture
+def fake_quarto(tmp_path, monkeypatch):
     renderer = tmp_path / ("quarto.bat" if os.name == "nt" else "quarto")
     if os.name == "nt":
         renderer.write_text('@echo off\nif "%FAIL_RENDER%"=="yes" exit /b 1\necho docx>"%~6"\n')
@@ -173,6 +171,12 @@ def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs
         renderer.write_text('#!/bin/sh\n[ "$FAIL_RENDER" != yes ] || exit 1\necho docx > "$6"\n')
         renderer.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs(tmp_path, monkeypatch, fake_quarto):
+    adpc = tmp_path / "input" / "ADPC.csv"
+    write_demo_adpc(adpc)
     out = tmp_path / "report [A]"
     other_lock = tmp_path / "report A" / ".pk-report-publish"
     other_lock.mkdir(parents=True)
@@ -226,3 +230,33 @@ def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs
     subprocess.run(cmd + ["--no-render"], cwd=tmp_path, check=True, capture_output=True)
     assert (out / "pk_fixture_report.docx").read_bytes() == b"replacement after older render"
     assert (out / "quarto_render.log").read_bytes() == old_log
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_quarto_protects_current_inputs_and_retires_moved_outputs(tmp_path, fake_quarto):
+    adpc = tmp_path / "ADPC.csv"
+    write_demo_adpc(adpc)
+    original = tmp_path / "first result"
+    cmd = ["Rscript", str(ROOT / "tools/render_pk_fixture_quarto.R"), "--adpc", str(adpc), "--out-dir"]
+    subprocess.run(cmd + [str(original)], check=True, capture_output=True)
+    moved = tmp_path / "moved [report]"
+    original.rename(moved)
+    word = moved / "pk_fixture_report.docx"
+    before = {f.name: f.read_bytes() for f in moved.iterdir()}
+    for extra in (["--reference-doc", str(word)], ["--no-render", "--template", str(moved / "pk_fixture_report.qmd")]):
+        result = subprocess.run(cmd + [str(moved), *extra], text=True, capture_output=True)
+        assert result.returncode != 0 and "overwrite an input" in result.stderr
+        assert {f.name: f.read_bytes() for f in moved.iterdir()} == before
+
+    for _ in range(2):
+        subprocess.run(cmd + [str(moved), "--no-render", "--reference-doc", str(word)],
+                       check=True, capture_output=True)
+        receipt = yaml.safe_load((moved / "QUARTO_REPORT_MANIFEST.yml").read_text())
+        assert Path(receipt["inputs"]["reference_doc"]) == word.resolve()
+        assert receipt["outputs"]["docx"] is None and word.read_bytes() == before[word.name]
+        assert not (moved / "quarto_render.log").exists()
+
+    subprocess.run(cmd + [str(moved)], check=True, capture_output=True)
+    moved.rename(original)
+    subprocess.run(cmd + [str(original), "--no-render"], check=True, capture_output=True)
+    assert not (original / word.name).exists() and not (original / "quarto_render.log").exists()

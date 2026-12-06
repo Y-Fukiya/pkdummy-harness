@@ -94,14 +94,15 @@ def nca_concentration(row: dict[str, Any], field: str) -> str:
     return row.get(field, "")
 
 
-def pc_concentration(row: dict[str, Any], *, preferred: str | None = None) -> tuple[str | None, float | None]:
-    """Return the source field and value, keeping empty measurement columns missing."""
-    fields = ("PCSTRESN", "PCSTRESC", "PCORRES", "DV")
-    if preferred is not None and preferred in row:
-        if preferred == "DV":
-            fields = ("DV", "PCSTRESN", "PCSTRESC", "PCORRES")
-        else:
-            fields = (preferred,)
+def pc_concentration(
+    row: dict[str, Any], *, preferred: str | None = None, prefer_dv: bool = False,
+) -> tuple[str | None, float | None]:
+    """Return the chosen measurement and field. An explicit selector must exist."""
+    fields = ("DV", "PCSTRESN", "PCSTRESC", "PCORRES") if prefer_dv else ("PCSTRESN", "PCSTRESC", "PCORRES", "DV")
+    if preferred is not None:
+        if preferred not in row:
+            raise ValueError(f"Selected PC concentration column {preferred!r} is missing from the clinical samples.")
+        fields = (preferred,)
     elif not any(field in row for field in fields):
         fields = ("CP", "IPRED")  # Legacy model-only CSV.
     for field in fields:
@@ -176,11 +177,12 @@ def converted_concentration(value: float, source: str, target: str) -> float:
 
 def pc_limit(
     row: dict[str, Any], unit: str, *, assay_limit: float | None = None, result_field: str | None = None,
+    planned_limit: bool = False,
 ) -> float | None:
     """Reconcile sample limits and qualifiers in the reported concentration unit."""
     limits = []
     for key in ("PCLLOQ", "LLOQ", "LIMIT"):
-        if key == "LIMIT" and not is_censored_result(row):
+        if key == "LIMIT" and not (planned_limit or is_censored_result(row)):
             continue
         for value in _column_texts(row, key):
             if key != "PCLLOQ" and re.fullmatch(r"\+?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?", value, re.I):

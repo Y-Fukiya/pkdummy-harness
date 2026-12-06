@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
-from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, is_reference_population, normalize_text, source_dose_mg, study_conditions
+from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, collapse_source_whitespace, is_reference_population, normalize_text, source_dose_mg, study_conditions
 
 import requests
 from lxml import etree
@@ -108,7 +108,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
     root = etree.fromstring(xml_bytes)
 
     def _clean(s: str) -> str:
-        return re.sub(r"\s+", " ", (s or "").strip())
+        return collapse_source_whitespace(s or "")
 
     _UNIT_LIKE = re.compile(rf"(?:{CL_UNIT}|{V_UNIT}|%|percent|h|hr|hours|min|day|days|ng/mL|mg/L|1/h)", re.I)
 

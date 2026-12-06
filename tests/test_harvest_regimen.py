@@ -3,6 +3,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -12,6 +13,7 @@ from tools.template_gen import normalize_route, slugify
 pytest.importorskip("requests")
 pytest.importorskip("lxml")
 from tools import harvest_and_generate as harvest
+from tools import ncbi_eutils
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -665,6 +667,14 @@ def test_grouped_dose_cannot_supply_a_different_cl(tmp_path, monkeypatch, dose_t
 
 @pytest.mark.parametrize("header,cell,job_dose,wrong,right", [
     ("Dose (mg)", "250", 250, "After a 1,250-mg dose", "After a 250-mg dose"),
+    ("Dose (mg)", "250", 250, "After a 1 250-mg dose", "After a 250-mg dose"),
+    ("Dose (mg)", "250", 250, "After a 1 250-mg dose", "After a 250-mg dose"),
+    ("Dose (mg)", "250", 250, "After a 1 250-mg dose", "After a 250-mg dose"),
+    ("Dose (mg)", "250", 250, "After a 1 250-mg dose", "After a 250-mg dose"),
+    ("Dose (milligrams)", "1 250", 1250, "After a 250-mg dose", "After 1 250 milligrams"),
+    ("Dose (mg)", "25", 25, "After a 1 25-mg dose", "After a 25-mg dose"),
+    ("Dose (mg)", "250", 250, "After a dose of 500 milligrams", "After a quarter-dose of 0.25 grams"),
+    ("Dose (mg)", "10", 10, "After a dose of 10 milligrams per kilogram", "After 10,000 micrograms"),
     ("Dose (mg)", "10", 10, "After a 10 mg kg⁻¹ dose", "After a 10-mg dose"),
     ("Dose (mg)", "10", 10, "After a 10 mg kg-1 dose", "After a 10-mg dose"),
     ("Day of study", "1", 10, "On Days 2 and 7", "On Day 1"),
@@ -672,6 +682,8 @@ def test_grouped_dose_cannot_supply_a_different_cl(tmp_path, monkeypatch, dose_t
     ("Day of study", "1", 10, "Pooling samples on Day 1 and 7", "On Day 1, 8 healthy adults were studied"),
     ("Day of study", "1", 10, "On Day 7", "On Day 1, 8 of 10 evaluable healthy adults had complete profiles"),
     ("Day of study", "1", 10, "On Day 7", "On Day 1, 8 out of the 10 enrolled subjects completed follow-up"),
+    ("Day of study", "1", 10, "Days 1, 7 were sampled", "On Day 1, 8 were sampled for pharmacokinetics"),
+    ("Day of study", "1", 10, "Day 1, 7, and 10 were sampled", "On Day 1, 8 completed the study"),
     ("Day of study", "1", 10, "On Day 1.5", "On Day 1.0"),
     ("Dose (mg)", "10", 10, "After a 10 mg (per kg body weight) dose", "After a 10-mg dose (2 tablets)"),
     ("Dose (mg)", "10", 10, "Dose (mg): 2, 5, 10", "Dose (mg): 10"),
@@ -691,6 +703,47 @@ def test_qualified_f_selects_the_applicable_source(tmp_path, monkeypatch, header
     assert yaml.safe_load((folder / "spec_pk1_oral.yml").read_text(encoding="utf-8"))["model"]["theta"]["F1"] == 0.5
     assert pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == "pubmed"
     assert wrong in pk["pk_raw"]["text"]
+
+
+@pytest.mark.parametrize("pmc", [False, True])
+@pytest.mark.parametrize(("markup", "expected_text", "eligible"), [
+    ("<i>Absolute oral</i> bioavailability was 50% after a 5-mg dose.",
+     "Absolute oral bioavailability was 50% after a 5-mg dose.", True),
+    ("In this <italic>in vivo</italic> study, absolute oral bioavailability was 50% after a 5-mg dose.",
+     "In this in vivo study, absolute oral bioavailability was 50% after a 5-mg dose.", True),
+    ("Absolute oral bioavailability was 50% after a dose of 5 mg kg<sup>−1</sup>.",
+     "Absolute oral bioavailability was 50% after a dose of 5 mg kg−1.", False),
+])
+def test_ncbi_xml_keeps_inline_dose_qualifiers(tmp_path, monkeypatch, pmc, markup, expected_text, eligible):
+    xml = (f"<article><body><p>{markup}</p></body></article>" if pmc
+           else f"<PubmedArticle><Abstract><AbstractText>{markup}</AbstractText></Abstract></PubmedArticle>")
+
+    def fetch(url, timeout):
+        assert "efetch.fcgi" in url and f"db={'pmc' if pmc else 'pubmed'}" in url
+        return SimpleNamespace(text=xml, raise_for_status=lambda: None)
+
+    monkeypatch.setattr(ncbi_eutils.requests, "get", fetch)
+    monkeypatch.setattr(harvest, "elink_pubmed_to_pmc", lambda ids: ["4321"] if pmc else [])
+    text = ncbi_eutils.strip_xml_to_text(ncbi_eutils.efetch_pmc_fulltext_xml("4321")) if pmc else ncbi_eutils.efetch_pubmed_abstract("1234")
+    assert text == expected_text
+    table = stratified_spl("Dose (mg)", [("Systemic clearance", "5", "4", "L/h"), ("Systemic volume of distribution", "5", "18", "L")])
+    code, job = run_spl_job(tmp_path, monkeypatch, table, pubmed={"pmid": "1234"}, dose_mg=5)
+    folder = tmp_path / "drugs/candidate"
+    if eligible:
+        assert code == 0 and job["pk"]["bioavailability_frac"] == 0.5
+        pk = yaml.safe_load((folder / "pk.yml").read_text(encoding="utf-8"))
+        assert expected_text in pk["pk_raw"]["text"]
+        assert pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == "pubmed"
+    else:
+        assert code == 2 and "UNCONFIRMED_BIOAVAILABILITY" in job["reason_codes"]
+        assert not (folder / "spec_pk1_oral.yml").exists()
+        assert any(item.get("param") == "bioavailability" and item.get("reason") == "different_bioavailability_study_conditions"
+                   and "5 mg kg-1" in item.get("context", "") for item in job["evidence"])
+
+
+def test_pmc_xml_keeps_inline_text_in_its_paragraph():
+    xml = "<article><body><p>At 5 mg<sup>−1</sup>.</p><p>In <italic>one</italic> group.</p></body></article>"
+    assert ncbi_eutils.strip_xml_to_text(xml).splitlines() == ["At 5 mg−1.", "In one group."]
 
 
 @pytest.mark.parametrize("header,selected,other,condition,value", [

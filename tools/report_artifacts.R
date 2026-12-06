@@ -67,6 +67,17 @@ retirable_outputs <- function(out_dir, manifest, purpose, optional) {
   if (!identical(lines[startsWith(lines, "purpose:")], paste0("purpose: ", purpose)) ||
       !identical(lines[startsWith(lines, "status:")], "status: OK")) return(character())
   canonical <- normalizePath(out_dir, winslash = "/", mustWork = TRUE)
+  # A moved report still carries its old directory in every output entry.
+  # Confirm this against a required sibling, independently of the optional file.
+  required <- switch(purpose, pk_fixture_quarto_docx_report = c(qmd = "pk_fixture_report.qmd"),
+                     adam_nca_fixture_with_concentration_plots = c(adnca_csv = "ADNCA.csv"))
+  anchor <- if (length(required)) manifest_scalar(lines, "outputs", names(required))
+  moved_from <- NULL
+  if (!is.null(anchor) && basename(anchor) == required[[1L]] && !file.exists(anchor)) {
+    local_anchor <- file.path(out_dir, required[[1L]])
+    link <- Sys.readlink(local_anchor)
+    if (file_test("-f", local_anchor) && (is.na(link) || !nzchar(link))) moved_from <- dirname(anchor)
+  }
   owned <- vapply(names(optional), function(key) {
     name <- unname(optional[[key]])
     actual <- file.path(out_dir, name)
@@ -75,7 +86,8 @@ retirable_outputs <- function(out_dir, manifest, purpose, optional) {
     link <- Sys.readlink(actual)
     if (!is.na(link) && nzchar(link)) return(FALSE)
     expected <- manifest_scalar(lines, "output_md5", key)
-    !is.null(expected) && matches_report_directory(dirname(declared), canonical) &&
+    local <- matches_report_directory(dirname(declared), canonical) || identical(dirname(declared), moved_from)
+    !is.null(expected) && local &&
       identical(expected, unname(tools::md5sum(actual)))
   }, logical(1))
   unname(optional[owned])
@@ -90,11 +102,23 @@ output_digest_lines <- function(stage, optional) {
 
 # Install only the files owned by this report. Keep the previous generation
 # for rollback until its replacement, including the final manifest, is complete.
-publish_report <- function(stage, out_dir, files, manifest = NULL, purpose = NULL, optional = character()) {
+publish_report <- function(stage, out_dir, files, manifest = NULL, purpose = NULL, optional = character(), inputs = character()) {
   targets <- file.path(out_dir, files)
   available <- file.path(stage, files)
   if (!all(file.exists(available)) || any(dir.exists(targets))) {
     stop("Missing report output or a destination is a directory.", call. = FALSE)
+  }
+  # Inputs can be an earlier Word output, a template, or another generated file.
+  # Resolve symbolic links as well as relative paths before replacing directory entries.
+  sources <- normalizePath(inputs, winslash = "/", mustWork = TRUE)
+  is_input <- function(paths) {
+    present <- file.exists(paths)
+    present[present] <- normalizePath(paths[present], winslash = "/", mustWork = TRUE) %in% sources
+    present
+  }
+  overlap <- targets[is_input(targets)]
+  if (length(overlap)) {
+    stop(paste("A report output would overwrite an input:", overlap[[1L]]), call. = FALSE)
   }
   backup <- file.path(out_dir, ".pk-report-publish")
   if (!dir.create(backup, showWarnings = FALSE)) {
@@ -114,7 +138,10 @@ publish_report <- function(stage, out_dir, files, manifest = NULL, purpose = NUL
   })
   if (length(optional)) {
     obsolete <- retirable_outputs(out_dir, manifest, purpose, optional)
-    if (length(obsolete)) targets <- c(targets, file.path(out_dir, obsolete))
+    if (length(obsolete)) {
+      retired <- file.path(out_dir, obsolete)
+      targets <- c(targets, retired[!is_input(retired)])
+    }
   }
   previous <- targets[file.exists(targets)]
   mode <- as.integer(file.info(previous)$mode)

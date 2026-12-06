@@ -26,11 +26,13 @@ from typing import Any
 import yaml
 
 try:
+    from cli_output import print_cli_message
     from assay import converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
+    from tools.cli_output import print_cli_message
     from tools.assay import converted_concentration, original_qualifier, pc_result_unit, same_concentration_scale, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from tools.pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
@@ -214,9 +216,28 @@ def _is_predose(row: dict[str, Any]) -> bool:
     return phase == "PREDOSE"
 
 
+def _specimen_limit(
+    sample: dict[str, str], unit: str, selected: str, skeleton: dict[str, str] | None, *, empty_skeleton: bool,
+) -> float | None:
+    limit = pc_limit(sample, unit, result_field=selected)
+    if skeleton is None:
+        return limit
+    # A blank skeleton may inherit the unit of the selected clinical result.
+    source_column = {"PCSTRESN": "PCSTRESU", "PCSTRESC": "PCSTRESU", "PCORRES": "PCORRESU"}.get(
+        selected, f"{selected}_UNIT")
+    if not _row_value_case_insensitive(skeleton, [source_column, f"{selected}U", "CONC_UNIT", "CONCU", "UNIT"]):
+        skeleton = {**skeleton, source_column: pc_result_unit(sample, selected) or unit}
+    planned = pc_limit(skeleton, unit, result_field=selected, planned_limit=empty_skeleton)
+    if planned is None:
+        return limit
+    if limit is not None and not math.isclose(limit, planned, rel_tol=1e-12, abs_tol=0):
+        raise ValueError(f"Conflicting sample and skeleton censoring limits: {limit:g} and {planned:g} {unit}")
+    return planned
+
+
 def _pc_result(
     conc: float | None, unit: str, lloq: tuple[float, str] | None, *, sample: dict[str, str] | None = None,
-    field: str | None = None,
+    field: str | None = None, skeleton: dict[str, str] | None = None, empty_skeleton: bool = False,
 ) -> dict[str, str]:
     row = sample or {}
     clinical_result = field in {None, "PCORRES", "PCSTRESN", "PCSTRESC", "DV"}
@@ -236,7 +257,10 @@ def _pc_result(
         if conc is not None:
             conc = converted_concentration(conc, unit, standard)
         unit = standard
-    limit = pc_limit(row, unit, assay_limit=lloq_for_unit(lloq, unit), result_field=field or "DV")
+    default_limit = lloq_for_unit(lloq, unit)
+    limit = _specimen_limit(row, unit, field or "DV", skeleton, empty_skeleton=empty_skeleton)
+    if limit is None:
+        limit = default_limit
     threshold = measurement_text(limit) if limit is not None else ""
     blq = censored or (conc is not None and limit is not None and conc < limit)
     value = "" if conc is None else measurement_text(conc)
@@ -643,7 +667,7 @@ def _make_pc(
     study_id: str,
     study_start: datetime,
     ex_rows: list[dict],
-    conc_col: str,
+    conc_col: str | None,
     conc_unit: str | None,
     default_unit: str = "ng/mL",
     lloq: tuple[float, str] | None = None,
@@ -664,8 +688,8 @@ def _make_pc(
         usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
         subject_pc_seq[usubjid] = subject_pc_seq.get(usubjid, 0) + 1
         time_h = _to_float(row.get("TIME_H") or row.get("time") or row.get("TIME"))
-        field, conc = pc_concentration(row, preferred=conc_col)
-        field = field or (conc_col if conc_col != "DV" else None)
+        field, conc = pc_concentration(row, preferred=conc_col, prefer_dv=True)
+        field = field or conc_col
         unit = _pc_conc_unit_from_row(row, conc_col=field, conc_unit=conc_unit, default_unit=default_unit)
         dose_time = first_dose_hours.get(usubjid)
         pc_row = {
@@ -768,7 +792,7 @@ def _fill_existing_pc_skeleton(
     ex_rows: list[dict],
     clinical_rows: list[dict[str, str]],
     study_id: str,
-    conc_col: str,
+    conc_col: str | None,
     conc_unit: str | None,
     default_unit: str = "ng/mL",
     overwrite_existing_pc_conc: bool,
@@ -840,14 +864,12 @@ def _fill_existing_pc_skeleton(
                 unmatched_blank += 1
             continue
         matched += 1
-        field, conc = pc_concentration(sample, preferred=conc_col)
-        field = field or (conc_col if conc_col != "DV" else None)
+        field, conc = pc_concentration(sample, preferred=conc_col, prefer_dv=True)
+        field = field or conc_col
         unit = _pc_conc_unit_from_row(sample, conc_col=field, conc_unit=conc_unit, default_unit=default_unit)
         if overwrite_existing_pc_conc or not has_existing:
-            effective_lloq = lloq
-            if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
-                effective_lloq = (positive_number(row["PCLLOQ"], "PCLLOQ"), row.get("PCSTRESU") or unit)
-            result = _pc_result(conc, unit, effective_lloq, sample=sample, field=field)
+            result = _pc_result(conc, unit, lloq, sample=sample, field=field,
+                                skeleton=row, empty_skeleton=not has_existing)
             for unit_field in ("PCORRESU", "PCSTRESU"):
                 existing_unit = str(row.get(unit_field) or "").strip()
                 if existing_unit:
@@ -861,8 +883,17 @@ def _fill_existing_pc_skeleton(
                         row[field] = "1" if is_censored_result(result) else "0"
                     elif field.upper() == "MDV":
                         row[field] = row["PCMDV"]
-                    elif field.upper() in {"LIMIT", "LLOQ"}:
-                        row[field] = result["PCLLOQ"]
+            # LLOQ/LIMIT follows the selected field in the filled PC record;
+            # its unit may differ from the unit on the empty skeleton.
+            for key in row:
+                if key.upper() not in {"LIMIT", "LLOQ"} or not (overwrite_existing_pc_conc or _to_float(row[key])):
+                    continue
+                limit_text = result["PCLLOQ"]
+                if limit_text:
+                    measured_field, _ = pc_concentration(row)
+                    legacy_unit = pc_result_unit(row, measured_field or "DV") or result["PCSTRESU"]
+                    limit_text = measurement_text(converted_concentration(float(limit_text), result["PCSTRESU"], legacy_unit))
+                row[key] = limit_text
             for field in phase_fields:
                 if field == "DOSE_PHASE" and dose_phase(row.get(field)):
                     row[field] = dose_phase(row[field])
@@ -902,10 +933,10 @@ def _fill_existing_pc_skeleton(
     return out_fields, pc_rows, warnings
 
 
-def _pc_concentration_warnings(clinical_rows: list[dict[str, str]], *, conc_col: str) -> list[str]:
+def _pc_concentration_warnings(clinical_rows: list[dict[str, str]], *, conc_col: str | None) -> list[str]:
     missing = 0
     for row in clinical_rows:
-        _, conc = pc_concentration(row, preferred=conc_col)
+        _, conc = pc_concentration(row, preferred=conc_col, prefer_dv=True)
         if conc is None and not is_censored_result(row) and not is_missing_observation(row):
             missing += 1
     if missing == 0:
@@ -913,7 +944,7 @@ def _pc_concentration_warnings(clinical_rows: list[dict[str, str]], *, conc_col:
     if missing == len(clinical_rows):
         raise ValueError(
             "No usable PC concentration values found in clinical_samples.csv. "
-            f"Check the selected {conc_col} column and the recorded measurement fields."
+            f"Check the selected {conc_col or 'DV'} column and the recorded measurement fields."
         )
     return [
         f"PC concentration missing for {missing}/{len(clinical_rows)} rows; "
@@ -934,7 +965,7 @@ def make_sdtm_like_domains(
     pc_csv: Path | str | None = None,
     study_start: str = "2026-01-01T08:00:00",
     seed: int = 20260217,
-    pc_conc_col: str = "DV",
+    pc_conc_col: str | None = None,
     pc_conc_unit: str | None = None,
     strict_subject_match: bool = False,
     overwrite_existing_pc_conc: bool = False,
@@ -1199,7 +1230,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pc-csv", type=Path, default=None, help="Optional existing PC skeleton CSV to fill with concentrations")
     parser.add_argument("--study-start", default="2026-01-01T08:00:00", help="ISO datetime for dosing and baseline records")
     parser.add_argument("--seed", type=int, default=20260217, help="Seed for synthetic HEIGHT/SCR generation")
-    parser.add_argument("--pc-conc-col", default="DV", help="Clinical sample concentration column to map to PC")
+    parser.add_argument("--pc-conc-col", help="Use only this clinical sample column. By default, use DV or a recorded PC result.")
     parser.add_argument("--pc-conc-unit", default=None, help="Concentration unit for unlabeled samples; must agree with declared sample units")
     parser.add_argument("--strict-subject-match", action="store_true", help="Fail if subjects.csv IDs and clinical_samples.csv IDs differ")
     parser.add_argument("--overwrite-existing-pc-conc", action="store_true", help="Overwrite nonblank PCORRES/PCSTRESN in --pc-csv")
@@ -1228,15 +1259,15 @@ def main(argv: list[str] | None = None) -> int:
             overwrite_existing_pc_conc=args.overwrite_existing_pc_conc,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print_cli_message(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print(f"SDTM-like domains written: {result.out_dir}")
+    print_cli_message(f"SDTM-like domains written: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for domain in ["DM", "VS", "LB", "EX", "PC"]:
-        print(f"{domain}: {result.counts[domain]} rows -> {result.files[domain]}")
-    print(f"MANIFEST: {result.files['MANIFEST']}")
+        print_cli_message(f"{domain}: {result.counts[domain]} rows -> {result.files[domain]}")
+    print_cli_message(f"MANIFEST: {result.files['MANIFEST']}")
     return 0
 
 

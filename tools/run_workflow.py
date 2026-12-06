@@ -35,6 +35,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.cli_output import print_cli_message
 from tools.run_directory import reserve_run_directory
 from tools.make_analysis_inputs import add_poppk_cmt_arguments, make_analysis_inputs
 from tools.make_sdtm_like_domains import make_sdtm_like_domains
@@ -222,7 +223,7 @@ def run_workflow(
     seed: int = 20260217,
     predose_mdv1: bool = False,
     study_start: str = "2026-01-01T08:00:00",
-    pc_conc_col: str = "DV",
+    pc_conc_col: str | None = None,
     pc_conc_unit: str | None = None,
     dose_cmt: str = "1",
     observation_cmt: str = "2",
@@ -527,7 +528,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--predose-mdv1", action="store_true", help="Mark nominal predose samples as MDV=1 in downstream PopPK fixtures.")
     parser.add_argument("--seed", type=int, default=20260217)
     parser.add_argument("--study-start", default="2026-01-01T08:00:00")
-    parser.add_argument("--pc-conc-col", default="DV")
+    parser.add_argument("--pc-conc-col")
     parser.add_argument("--pc-conc-unit", default=None, help="Optional concentration unit override for generated PC units")
     add_poppk_cmt_arguments(parser)
     parser.add_argument("--strict-subject-match", action="store_true")
@@ -581,16 +582,16 @@ def main(argv: list[str] | None = None) -> int:
             reproducible=args.reproducible,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Workflow: {result.status}")
-    print(f"Validation: {result.validation_status}")
-    print(f"Output directory: {result.out_dir}")
+    print_cli_message(f"Workflow: {result.status}")
+    print_cli_message(f"Validation: {result.validation_status}")
+    print_cli_message(f"Output directory: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for key in sorted(result.files):
-        print(f"{key}: {result.files[key]}")
+        print_cli_message(f"{key}: {result.files[key]}")
     return 1 if result.status == "FAILED" else 0
 
 

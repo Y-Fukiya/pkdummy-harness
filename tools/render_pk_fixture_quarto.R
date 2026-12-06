@@ -250,7 +250,7 @@ main <- function() {
                  "concentration_profile_linear.png", "concentration_profile_log.png",
                  basename(unlist(files, use.names = FALSE)), basename(manifest_path))
   publish_report(stage, opts$out_dir, generated, basename(manifest_path), "pk_fixture_quarto_docx_report",
-                 if (!docx_rendered) optional)
+                 if (!docx_rendered) optional, inputs = c(opts$adpc, opts$template, opts$reference_doc))
 
   cat("Quarto PK fixture report prepared: OK\n")
   cat(paste0("qmd: ", outputs$qmd, "\n"))

@@ -417,7 +417,8 @@ main <- function() {
     concentration_summary_rows = nrow(conc_summary)
   )
   write_manifest(manifest_path, opts$title, opts$adpc, report_paths(outputs, opts$out_dir), counts)
-  publish_report(stage, opts$out_dir, c(basename(unlist(outputs, use.names = FALSE)), basename(manifest_path)))
+  publish_report(stage, opts$out_dir, c(basename(unlist(outputs, use.names = FALSE)), basename(manifest_path)),
+                 inputs = opts$adpc)
   cat("PK fixture report written: OK\n")
   cat(paste0("out_dir: ", opts$out_dir, "\n"))
 }

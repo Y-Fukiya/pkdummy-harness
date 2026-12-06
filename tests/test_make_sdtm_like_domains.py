@@ -720,7 +720,7 @@ def test_make_sdtm_like_domains_can_fail_on_subject_mismatch(tmp_path: Path) -> 
         )
 
 
-@pytest.mark.parametrize(("selected", "value", "unit"), [("DV", "0.012", "µg/mL"), ("IPRED", "999", "ng/mL")])
+@pytest.mark.parametrize(("selected", "value", "unit"), [(None, "0.012", "µg/mL"), ("IPRED", "999", "ng/mL")])
 def test_pc_uses_units_of_the_selected_result(tmp_path: Path, selected, value, unit):
     samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
     write_clinical_samples(samples)
@@ -1174,8 +1174,8 @@ def test_excluded_predose_does_not_substitute_a_model_zero_for_missing_measureme
 
 
 @pytest.mark.parametrize(("selected", "override", "shell"), [
-    ("DV", "ug/mL", False), ("DV", "mg/L", False),
-    ("PCORRES", "ng/mL", False), ("DV", None, True),
+    (None, "ug/mL", False), (None, "mg/L", False),
+    ("PCORRES", "ng/mL", False), (None, None, True),
 ])
 def test_original_and_standard_results_keep_their_units_and_sample_limit(tmp_path, selected, override, shell):
     samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
@@ -1235,3 +1235,68 @@ def test_skeleton_keeps_the_time_of_a_missing_measurement_and_distinguishes_unma
     write_csv(skeleton, visits, list(visits[2]))
     with pytest.raises(ValueError, match="Existing PC keys conflict"):
         make_sdtm_like_domains(**kwargs)
+
+
+@pytest.mark.parametrize(("value", "clinical_limit", "shell_limits", "expected"), [
+    ("13", "", {"PCLLOQ": ".020"}, ""),
+    ("13", "", {"LLOQ": "20"}, ""),
+    ("13", "", {"LIMIT": "20"}, ""),
+    ("13", "20", {"PCLLOQ": ".020", "LLOQ": "20"}, ""),
+    ("20", "20", {"PCLLOQ": ".020", "LLOQ": "20", "DV_UNIT": "ng/mL"}, "0.02"),
+    ("21", "20", {"PCLLOQ": ".020", "LLOQ": ".020", "DV_UNIT": "ug/mL"}, "0.021"),
+    ("", "20", {"PCLLOQ": ".020", "LLOQ": "20"}, ""),
+    ("13", "10", {"PCLLOQ": ".020"}, None),
+    ("13", "", {"PCLLOQ": ".010", "LLOQ": "20"}, None),
+])
+def test_fill_reconciles_sample_and_skeleton_limits_before_the_study_default(tmp_path, value, clinical_limit, shell_limits, expected):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "skeleton.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    study = yaml.safe_load(spec.read_text(encoding="utf-8"))
+    study["assay"] = {"lloq": {"value": 5, "unit": "ng/mL"}}
+    spec.write_text(yaml.safe_dump(study), encoding="utf-8")
+    rows = read_csv(samples)[:2]
+    for row in rows:
+        row.update(DV_UNIT="ng/mL", PCSTRESU="µg/mL", PCORRESU="ng/mL", LLOQ="")
+    rows[1].update(DV=value, LLOQ=clinical_limit)
+    write_csv(samples, rows, list(rows[0]))
+    visits = [{"USUBJID": rows[0]["USUBJID"], "PCTPTNUM": t, "PCSTRESU": "ug/mL"} for t in ("1", "2")]
+    visits[1].update(shell_limits)
+    write_csv(skeleton, visits, list(visits[1]))
+    kwargs = dict(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton, out_dir=tmp_path / "sdtm")
+    if expected is None:
+        with pytest.raises(ValueError, match="Conflicting .*censoring limits"):
+            make_sdtm_like_domains(**kwargs)
+        return
+    domains = make_sdtm_like_domains(**kwargs)
+    pc = read_csv(domains.files["PC"])[1]
+    assert (pc["PCSTRESN"], pc["PCLLOQ"]) == (expected, "0.02")
+    if value == "13":
+        assert (pc["PCORRES"], pc["PCORRESU"], pc["PCSTRESC"], pc["PCSTRESU"]) == ("<20", "ng/mL", "<0.02", "ug/mL")
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    adpc = read_csv(analysis.files["ADPC"])[1]
+    pop = next(r for r in read_csv(analysis.files["POPPK_INPUT"]) if r["EVID"] == "0" and r["TIME"] == "1")
+    blq = "1" if value == "13" else "0"
+    mdv = "1" if expected == "" else "0"
+    assert (adpc["AVAL"], adpc["LLOQ"], adpc["BLQ"], adpc["MDV"]) == (expected, "0.02", blq, mdv)
+    assert (pop["DV"], pop["LIMIT"], pop["CENS"], pop["MDV"]) == (expected, "0.02", blq, mdv)
+
+
+@pytest.mark.parametrize("explicit", ["DV", "IPRED", "CUSTOM"])
+def test_explicit_column_must_exist_and_partial_missing_values_stay_missing(tmp_path, explicit):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)[:2]
+    for row in rows:
+        del row["DV"]
+        row.update(PCSTRESN="71", PCSTRESU="ng/mL", CP="77")
+    write_csv(samples, rows, list(rows[0]))
+    kwargs = dict(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm")
+    assert read_csv(make_sdtm_like_domains(**kwargs).files["PC"])[1]["PCSTRESN"] == "71"
+    with pytest.raises(ValueError, match=explicit):
+        make_sdtm_like_domains(**kwargs, pc_conc_col=explicit)
+    rows[0][explicit], rows[1][explicit] = "66", ""
+    write_csv(samples, rows, list(rows[0]))
+    pc = read_csv(make_sdtm_like_domains(**kwargs, pc_conc_col=explicit).files["PC"])
+    assert (pc[0]["PCSTRESN"], pc[1]["PCSTRESN"], pc[1]["PCMDV"]) == ("66", "", "1")

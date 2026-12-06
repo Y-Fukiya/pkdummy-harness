@@ -564,3 +564,93 @@ def test_minute_conversion_preserves_distinct_observations_on_either_side_of_an_
     raw.write_text("ID,TIME,TIME_UNIT,EVID,DV\n001,110.999999999994,min,0,7\n001,111,min,1,\n")
     with pytest.raises(ValueError, match="No exact"):
         sample_clinical_timepoints(raw, out, times_h=times[1:], method="exact")
+
+
+@pytest.mark.parametrize(("method", "midpoint"), [("linear", 4), ("log-linear", 12 ** 0.5)])
+def test_bolus_right_limit_uses_each_recorded_concentration_unit(tmp_path, method, midpoint):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    # Same physical observations in model, standardized and originally reported units.
+    raw.write_text("ID,time,DV,DV_UNIT,PCSTRESN,PCSTRESC,PCSTRESU,PCORRES,PCORRESU,IPRED,IPRED_UNIT,"
+                   "IPRED_0PLUS,DOSE_PHASE\n"
+                   "1,0,,ng/mL,.1,.1,mg/L,100000,ng/L,100,ng/mL,6,PREDOSE\n"
+                   "1,0.5,2,ng/mL,.002,.002,mg/L,2000,ng/L,2,ng/mL,,POSTDOSE\n")
+    sample_clinical_timepoints(raw, out, times_h=[0, 0.25, 0.5], method=method)
+    zero, middle, end = read_csv(out)
+    assert (zero["PCSTRESC"], end["PCSTRESN"]) == (".1", ".002")
+    assert middle["DV"] == ""
+    assert float(middle["IPRED"]) == pytest.approx(midpoint)
+    assert float(middle["PCSTRESN"]) == float(middle["PCSTRESC"]) == pytest.approx(midpoint / 1000)
+    assert float(middle["PCORRES"]) == pytest.approx(1000 * midpoint)
+
+
+@pytest.mark.parametrize(("second_event", "route", "unknown_nearest"), [
+    (4, "ORAL", "4"), (4, "IV_BOLUS", "4"), (1, "IV_BOLUS", "4"), (1, "ORAL", "90"),
+])
+def test_partially_ordered_simultaneous_administrations(tmp_path, second_event, route, unknown_nearest):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+
+    def profile(first_order, second_order, phase=""):
+        raw.write_text("ID,time,EVID,ROW_ORDER,ROUTE,DOSE_PHASE,DV\n"
+                       f"1,0.5,0,,{route},,180\n1,1,1,{first_order},{route},DOSE,\n"
+                       f"1,1,{second_event},{second_order},{route},DOSE,\n"
+                       f"1,1,0,12,{route},{phase},90\n1,1.5,0,,{route},,4\n")
+
+    for missing in (("", 10), (10, "")):
+        profile(*missing)
+        sample_clinical_timepoints(raw, out, times_h=[1, 1.1], method="nearest")
+        exact, later = read_csv(out)
+        assert (exact["DV"], exact["DOSE_PHASE"]) == ("90", "")
+        assert later["DV"] == unknown_nearest
+        if unknown_nearest == "4":
+            for method in ("linear", "log-linear"):
+                with pytest.raises(ValueError, match="same side|unknown event order"):
+                    sample_clinical_timepoints(raw, out, times_h=[1.1], method=method)
+    profile(9, 10)
+    sample_clinical_timepoints(raw, out, times_h=[1, 1.1], method="nearest")
+    assert [(r["DV"], r["DOSE_PHASE"]) for r in read_csv(out)] == [("90", "POSTDOSE")] * 2
+    profile(13, 14)
+    sample_clinical_timepoints(raw, out, times_h=[1, 1.1], method="nearest")
+    assert [(r["DV"], r["DOSE_PHASE"]) for r in read_csv(out)] == [("90", "PREDOSE"), ("4", "")]
+    profile("", 10, "PREDOSE")
+    with pytest.raises(ValueError, match="Conflicting pre/post"):
+        sample_clinical_timepoints(raw, out, times_h=[1], method="exact")
+
+
+def test_imported_bolus_right_limit_and_endpoints_use_declared_units(tmp_path):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,PCSTRESN,PCSTRESU,IPRED,IPRED_UNIT,IPRED_0PLUS,IPRED_0PLUS_UNIT,DOSE_PHASE\n"
+                   "1,0,.1,mg/L,100,ng/mL,.006,mg/L,PREDOSE\n"
+                   "1,0.5,2,ng/mL,2,ng/mL,,,POSTDOSE\n")
+    sample_clinical_timepoints(raw, out, times_h=[0.125, 0.375], method="linear")
+    rows = read_csv(out)
+    assert [(row["PCSTRESN"], row["PCSTRESU"], row["IPRED"]) for row in rows] == [
+        ("0.005", "mg/L", "5"), ("3", "ng/mL", "3")]
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear"])
+def test_ordinary_interpolation_uses_units_from_the_output_observation(tmp_path, method):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,DV,DV_UNIT,PCSTRESN,PCSTRESU,PCORRES,PCORRESU,IPRED,IPRED_UNIT,"
+                   "PCLLOQ,LLOQ\n1,1,.002,mg/L,2,ng/mL,2000,ng/L,2,ng/mL,0.5,.0005\n"
+                   "1,2,1,ng/mL,.001,mg/L,1,ng/mL,.001,mg/L,.0005,.5\n")
+    sample_clinical_timepoints(raw, out, times_h=[1.25, 1.75], method=method)
+    for i, row in enumerate(read_csv(out)):
+        fraction = (0.25, 0.75)[i]
+        ng_ml = 2 - fraction if method == "linear" else 2 ** (1 - fraction)
+        for field, unit in [("DV", "DV_UNIT"), ("IPRED", "IPRED_UNIT"), ("PCSTRESN", "PCSTRESU"),
+                            ("PCORRES", "PCORRESU")]:
+            to_ng_ml = {"mg/L": 1000, "ng/mL": 1, "ng/L": 0.001}[row[unit]]
+            assert float(row[field]) * to_ng_ml == pytest.approx(ng_ml)
+        assert (row["PCLLOQ"], row["LLOQ"]) == [("0.5", ".0005"), (".0005", ".5")][i]
+
+
+@pytest.mark.parametrize(("unit1", "unit2"), [("ng/mL", ""), ("", "mg/L")])
+def test_interpolation_requires_two_known_units_or_two_unlabelled_values(tmp_path, unit1, unit2):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text(f"ID,time,DV,DV_UNIT\n001,1,2,{unit1}\n001,2,4,{unit2}\n")
+    for method in ("linear", "log-linear"):
+        with pytest.raises(ValueError, match="DV with a missing concentration unit"):
+            sample_clinical_timepoints(raw, out, times_h=[1.5], method=method)
+    for method, times in [("exact", [1, 2]), ("nearest", [1.25, 1.75])]:
+        sample_clinical_timepoints(raw, out, times_h=times, method=method)
+        assert [(r["DV"], r["DV_UNIT"]) for r in read_csv(out)] == [("2", unit1), ("4", unit2)]

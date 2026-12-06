@@ -338,9 +338,9 @@ These CSV fixtures exercise the SDTM → ADaM → NCA / PopPK processing chain. 
 
 With `--subjects-csv`, a difference between subject IDs and PC IDs produces a warning in the manifest and standard output. Enable `--strict-subject-match` if such a difference must stop the run.
 
-By default the tool reads `DV` or a recorded PC result. An empty measurement stays missing. Legacy files without measurement columns can supply `CP` or `IPRED`. Use `--pc-conc-col` to select a particular column explicitly. Missing concentrations in every row cause an error. Partly missing concentrations produce a warning.
+By default the tool reads `DV` or a recorded PC result. An empty measurement stays missing. Legacy files without measurement columns can supply `CP` or `IPRED`. With `--pc-conc-col`, the named column must exist and blank cells in that column stay missing. In the manifest, `settings.pc_conc_col: null` records automatic selection. To replay it, omit `--pc-conc-col`. Missing concentrations in every row cause an error. Partly missing concentrations produce a warning.
 
-The tool reads the unit of the selected column, such as `DV_UNIT` or `PCORRESU`. When both `PCORRES` and `PCSTRESN` are supplied, quantified results retain their respective original and standard units. The sample limit `PCLLOQ` uses `PCSTRESU`. The legacy `LLOQ` and, for censored rows, `LIMIT` use the selected measurement’s unit. An explicit `--pc-conc-unit` accepts equivalent units such as `µg/mL` and `mg/L`.
+The tool reads the unit of the selected column, such as `DV_UNIT` or `PCORRESU`. When both `PCORRES` and `PCSTRESN` are supplied, quantified results retain their respective original and standard units. The sample limit `PCLLOQ` uses `PCSTRESU`. The legacy `LLOQ` and, for censored rows, `LIMIT` use the selected measurement’s unit. A specimen limit on an empty PC skeleton supersedes the study assay default. When both the skeleton and the collected sample specify limits, they must agree after unit conversion. An explicit `--pc-conc-unit` accepts equivalent units such as `µg/mL` and `mg/L`.
 
 ```bash
 python3 tools/run_workflow.py \
@@ -461,6 +461,8 @@ This report supports fixture review. It does not provide a submission-ready ADaM
 ### Create ADNCA-like data and plots
 
 For single doses, `tools/make_adnca.R` recalculates from `ADPC.csv`. For repeated doses it reads `NCA_SS_SUMMARY.csv` and `TROUGH_SUMMARY.csv`. In both modes it plots the individual profiles in ADPC on linear and log scales. Repeated-dose plots additionally show the steady-state interval in `NCA_SS_INPUT.csv`. Each row supplies its own `CONC_UNIT`. Mixed units are converted to ng/mL. If all units are absent, the plot uses the ADPC profile unit. Partially labelled input raises an error.
+
+For repeated doses, the report checks observation times and quantification flags in `NCA_SS_INPUT.csv`. When the Python `REPEATED_NCA_MANIFEST.yml` and the R package `yaml` are available, it also checks the planned sample times and partial AUC intervals. The ADNCA manifest records the file used under `inputs.repeated_nca_manifest_yml`. This field is `null` when the check uses only CSV data.
 
 When ADPC contains several concentration units (`AVALU`), the script converts values to ng/mL, matching `NCA_INPUT.csv`, before averaging observations at the same time, computing single-dose NCA, and plotting ADPC profiles. It preserves a single reported unit. Legacy ADPC files with no units on any quantified rows default to ng/mL. A missing unit on only some quantified rows is an error. Both single-dose NCA and the ADPC plots exclude rows with `MDV=1`, `BLQ=1`, or `PCSTAT=NOT DONE` and retain measured zero concentrations. Older PC exports can also declare exclusions through `PCMDV`, `CENS`, `PCSTAT=BLQ`, or a below-quantification qualifier in the reported PC result.
 

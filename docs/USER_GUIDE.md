@@ -330,9 +330,9 @@ python3 tools/make_sdtm_like_domains.py \
 
 `--subjects-csv` を使う場合、subjects側とPC側の被験者ID不一致は警告として `MANIFEST.yml` と標準出力に残ります。厳密に止めたい場合は `--strict-subject-match` を追加します。
 
-PC濃度は既定で `DV` またはPCの測定結果を読み、測定欄の空欄は欠測として扱います。測定列のない旧形式では `CP` または `IPRED` を使用できます。列を明示的に選ぶには `--pc-conc-col` を指定します。全行で濃度が読めない場合はエラー、部分的に読めない場合は警告になります。
+PC濃度は既定で `DV` またはPCの測定結果を読み、測定欄の空欄は欠測として扱います。測定列のない旧形式では `CP` または `IPRED` を使用できます。`--pc-conc-col` を指定した場合、その列がないとエラーになり、列内の空欄は欠測になります。マニフェストの `settings.pc_conc_col: null` は自動選択を表します。再実行時は `--pc-conc-col` を省略します。全行で濃度が読めない場合はエラー、部分的に読めない場合は警告になります。
 
-濃度は選択した列の単位（`DV_UNIT`、`PCORRESU` など）で読みます。`PCORRES` と `PCSTRESN` が両方あれば、定量できた原値と標準値をそれぞれの単位で保持します。`PCLLOQ` は `PCSTRESU` の単位で記録し、旧形式の `LLOQ` と打ち切り行の `LIMIT` は選択した測定列の単位で記録します。`--pc-conc-unit` には選択列と同じ尺度の表記（例：`µg/mL` と `mg/L`）を指定できます。
+濃度は選択した列の単位（`DV_UNIT`、`PCORRESU` など）で読みます。`PCORRES` と `PCSTRESN` が両方あれば、定量できた原値と標準値をそれぞれの単位で保持します。`PCLLOQ` は `PCSTRESU` の単位で記録し、旧形式の `LLOQ` と打ち切り行の `LIMIT` は選択した測定列の単位で記録します。既存PC骨格の空欄に指定した検体別の下限は試験の既定値より優先します。骨格と採血データの両方に下限があれば、単位換算後に一致する必要があります。`--pc-conc-unit` には選択列と同じ尺度の表記（例：`µg/mL` と `mg/L`）を指定できます。
 
 ```bash
 python3 tools/run_workflow.py \
@@ -453,6 +453,8 @@ Rscript tools/report_pk_fixture.R \
 ### ADNCA-likeデータと濃度プロットを作る場合
 
 `tools/make_adnca.R` は、単回投与と反復投与で入力経路を分けた軽量のADNCA-like出力を作ります。単回投与は `ADPC.csv` を再計算し、反復投与は既存の `NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を取り込みます。いずれも同じ `ADPC.csv` から被験者別濃度プロット（linear/log）を作り、反復投与では `NCA_SS_INPUT.csv` の定常状態区間プロットも作ります。区間プロットは各行の `CONC_UNIT` を読み、単位が混在する場合は ng/mL に換算します。全行で単位が未記載ならADPCのプロット単位を使い、一部だけ未記載ならエラーになります。
+
+反復投与では、定常状態の採血時刻と定量可否を `NCA_SS_INPUT.csv` で確認します。Python の `REPEATED_NCA_MANIFEST.yml` と R の `yaml` パッケージがある場合は、予定採血時刻と部分AUC区間も照合し、使用したファイルを `ADNCA_MANIFEST.yml` の `inputs.repeated_nca_manifest_yml` に記録します。CSVのみで確認した場合、この項目は `null` です。
 
 ADPCの濃度単位（`AVALU`）が混在する場合は、`NCA_INPUT.csv` と同じ ng/mL に換算してから、同時点の平均、単回投与のNCA、濃度プロットを計算します。単位が1種類ならその単位を使います。定量対象の全行で単位が未記載の旧ADPCは ng/mL として読み、一部の定量行だけが単位未記載の場合はエラーにします。`MDV=1`、`BLQ=1`、`PCSTAT=NOT DONE` の行はADPCから作るNCAとプロットの両方で除外し、実測された濃度0は残します。旧形式の `PCMDV`、`CENS`、`PCSTAT=BLQ`、元のPC結果の定量下限未満表記も認識します。
 

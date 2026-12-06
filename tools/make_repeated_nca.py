@@ -81,7 +81,7 @@ def _format_value(field: str, value: object) -> str:
         return ""
     if isinstance(value, float):
         if (
-            field in {"DV", "IPRED", "CMAX_SS", "CMIN_SS", "CPREDOSE_SS", "CTROUGH_SS"}
+            field in {"DV", "IPRED", "CMAX_SS", "CMIN_SS", "CPREDOSE_SS", "CTROUGH_SS", "TMAX_SS_H"}
             or field.startswith(("DV_TROUGH_", "IPRED_TROUGH_"))
         ):
             return measurement_text(value)
@@ -211,16 +211,18 @@ def make_repeated_nca(
 ) -> RepeatedNcaResult:
     if not math.isfinite(analysis_dose_time_h):
         raise ValueError("analysis_dose_time_h must be finite.")
-    if interval_h <= 0:
-        raise ValueError("interval_h must be positive.")
-    if stable_rel_threshold < 0:
-        raise ValueError("stable_rel_threshold must be non-negative.")
+    if not math.isfinite(interval_h) or interval_h <= 0:
+        raise ValueError("interval_h must be finite and positive.")
+    if not math.isfinite(stable_rel_threshold) or stable_rel_threshold < 0:
+        raise ValueError("stable_rel_threshold must be finite and non-negative.")
     trough_times = sorted(trough_times_h or [0, 24, 48, 72, 96, 120, 144, 156])
     if not all(math.isfinite(t) for t in trough_times) or len({_time_label(t) for t in trough_times}) != len(trough_times):
         raise ValueError("Scheduled trough times must be finite and have distinct output column labels.")
     ss_times = sorted(set(ss_times_after_dose_h or [0, 0.5, 1, 2, 3, 4, 6, 8, 12]))
     partials = partial_intervals_h or [(0.0, 4.0), (4.0, 12.0)]
     partials = sorted((float(start), float(end)) for start, end in partials)
+    if not all(math.isfinite(t) for t in ss_times) or not all(math.isfinite(t) for pair in partials for t in pair):
+        raise ValueError("Steady-state times and partial-AUC boundaries must be finite.")
     if not {120.0, 144.0}.issubset({float(value) for value in trough_times}):
         raise ValueError("trough_times_h must include 120 and 144 h for predicted stability QC.")
     if abs(ss_times[0]) > TIME_TOLERANCE_H or abs(ss_times[-1] - interval_h) > TIME_TOLERANCE_H:

@@ -466,3 +466,18 @@ def test_external_manifest_symlink_cannot_retire_a_local_figure(tmp_path: Path) 
     assert manifest.read_text() == original
     assert not (out / manifest.name).is_symlink()
     assert yaml.safe_load((out / manifest.name).read_text())["outputs"]["steady_state_profile_linear_png"] is None
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+@pytest.mark.parametrize(("script", "name"), [
+    ("report_pk_fixture.R", "concentration_summary.csv"), ("make_adnca.R", "ADNCA.csv"),
+])
+def test_report_rejects_publishing_over_its_own_input(tmp_path, script, name):
+    adpc = tmp_path / name
+    rows = [{"USUBJID": "001", "TIME_H": t, "AVAL": v, "AVALU": "ng/mL"} for t, v in [(0, 0), (1, 2)]]
+    write_csv(adpc, rows, list(rows[0]))
+    original = adpc.read_bytes()
+    result = subprocess.run(["Rscript", str(ROOT / "tools" / script), "--adpc", str(adpc),
+                             "--out-dir", str(tmp_path)], text=True, capture_output=True)
+    assert result.returncode != 0 and "overwrite an input" in result.stderr
+    assert list(tmp_path.iterdir()) == [adpc] and adpc.read_bytes() == original

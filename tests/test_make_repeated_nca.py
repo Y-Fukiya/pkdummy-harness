@@ -244,3 +244,17 @@ def test_trough_between_two_scheduled_targets_is_ambiguous(tmp_path: Path) -> No
     rows.append(dict(trough, TIME_H="120.0000000015"))
     with pytest.raises(ValueError, match="ambiguous or duplicate trough"):
         run_nca(tmp_path, rows, trough_times=[0, 120, 120.0000000015, 144])
+
+
+@pytest.mark.parametrize("settings", [
+    {"interval_h": float("nan")},
+    {"interval_h": float("inf")},
+    {"stable_rel_threshold": float("inf")},
+    {"ss_times_after_dose_h": [0, 4, float("nan"), 12]},
+    {"partial_intervals_h": [(0, 4), (4, float("inf"))]},
+])
+def test_repeated_nca_rejects_nonfinite_settings_before_output(tmp_path: Path, settings: dict) -> None:
+    with pytest.raises(ValueError, match="finite"):
+        make_repeated_nca(clinical_samples_csv=tmp_path / "not_read.csv", out_dir=tmp_path / "out",
+                          analysis_dose_time_h=144, **settings)
+    assert not (tmp_path / "out").exists()

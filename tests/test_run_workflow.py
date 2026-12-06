@@ -533,3 +533,17 @@ def test_workflow_uses_the_spec_route_for_an_unlabelled_simulation(tmp_path):
     run_workflow(sim_full_csv=sim, pk_yml=pk, targets_yml=targets, spec_yml=spec, out_dir=out, times_h=[0, 0.5, 1])
     with (out / "analysis_inputs/ADPC.csv").open(encoding="utf-8") as file:
         assert [row["AVAL"] for row in csv.DictReader(file)] == ["100", "75", "50"]
+
+
+def test_replay_recorded_pc_selection_for_a_legacy_cp_only_input(tmp_path):
+    sim, pk, targets, spec = write_inputs(tmp_path)
+    input_args = dict(sim_full_csv=sim, pk_yml=pk, targets_yml=targets, spec_yml=spec, times_h=[0, 1, 2, 3])
+    for selected in (None, "CP"):
+        output = tmp_path / f"original-{selected}"
+        run_workflow(out_dir=output, pc_conc_col=selected, **input_args)
+        stored = yaml.safe_load((output / "MANIFEST.yml").read_text(encoding="utf-8"))["settings"]["pc_conc_col"]
+        sdtm = yaml.safe_load((output / "sdtm_like/MANIFEST.yml").read_text(encoding="utf-8"))
+        assert stored == sdtm["settings"]["pc_conc_col"] == selected
+        replay = tmp_path / f"replay-{selected}"
+        run_workflow(out_dir=replay, pc_conc_col=stored, **input_args)
+        assert (replay / "sdtm_like/PC.csv").read_bytes() == (output / "sdtm_like/PC.csv").read_bytes()

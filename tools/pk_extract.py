@@ -22,9 +22,16 @@ from .pk_units import (
     convert_half_life_to_h,
 )
 
-_WS = re.compile(r"\s+")
+_HORIZONTAL_GROUP_SPACE = r"[\u00a0\u2007\u2009\u202f]"
+_WS = re.compile(rf"(?P<digit_group>(?<=\d){_HORIZONTAL_GROUP_SPACE}(?=\d))|\s+")
 _DASH = re.compile(r"[\u2010\u2011\u2012\u2013\u2212]")  # hyphen variants
 _SECTION_H = re.compile(r"(?m)^\s*##\s*(.+?)\s*$")
+
+
+def collapse_source_whitespace(text: str) -> str:
+    """Collapse prose whitespace while retaining explicit digit-group separators."""
+    return _WS.sub(lambda match: match["digit_group"] or " ", text).strip()
+
 
 def normalize_text(text: str) -> str:
     # Preserve markdown section headings as tokens so scoring can prefer PK sections.
@@ -32,17 +39,26 @@ def normalize_text(text: str) -> str:
     text = _DASH.sub("-", text)
     text = text.replace("\u00b7", "/")  # middle dot
     text = text.replace("\u00d7", "x")
-    text = text.replace("\xa0", " ")
-    text = _WS.sub(" ", text)
-    return text.strip()
+    return collapse_source_whitespace(text)
 
 # numeric patterns
 NUM = r"(?:\d+(?:\.\d+)?|\d*\.\d+)(?:e[-+]?\d+)?"
 RANGE = rf"(?P<lo>{NUM})\s*(?:-|to)\s*(?P<hi>{NUM})"
-MASS_UNIT = r"(?:mg|mcg|[µμu]g|g)"
-# Capture the whole numerical token before validating comma grouping. A suffix
+MASS_UNIT = r"(?:mg|mcg|[µμu]g|g|milligrams?|micrograms?|grams?)"
+_DOSE_TO_MG = {
+    "g": Decimal(1000),
+    "gram": Decimal(1000),
+    "mg": Decimal(1),
+    "milligram": Decimal(1),
+    "mcg": Decimal("0.001"),
+    "ug": Decimal("0.001"),
+    "μg": Decimal("0.001"),
+    "microgram": Decimal("0.001"),
+}
+# Capture the whole numerical token before validating grouping. A suffix
 # of a malformed dose must never be interpreted as a smaller valid dose.
-_DOSE_LITERAL = r"(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?"
+_DOSE_DIGITS = rf"\d{{1,3}}(?: \d{{3}})+|\d(?:[\d,]|{_HORIZONTAL_GROUP_SPACE}(?=\d))*"
+_DOSE_LITERAL = rf"(?:(?:{_DOSE_DIGITS})(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?"
 _GROUPED_DOSE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:e[-+]?\d+)?", re.I)
 _DOSE_AMOUNT = rf"(?:{_DOSE_LITERAL})?[\u00bc-\u00be\u2150-\u215e]|{_DOSE_LITERAL}"
 _DOSE_SEPARATOR = r"(?:[/⁄-]|,\s+(?:(?:and|or)\b)?|(?:-\s*)?(?:to|or|and)\b)"
@@ -51,18 +67,19 @@ _DOSE_DENOMINATOR = (r"(?:(?:/|per\s+)\s*[a-z0-9]+|[·*]?\s*(?:kg|kilograms?|g|m
 _DOSE_SUFFIX = rf"\s*(?:{_DOSE_DENOMINATOR}|\(\s*{_DOSE_DENOMINATOR}\b[^()]*\))"
 _COUNT_OR_AGE = re.compile(r"\b(?:n\s*[:=]|aged?|ages)\s*$", re.I)
 _OCCASION_NUMBER = r"([+-]?\d+(?:\.\d+)?)\b(?!\.\d)"
-_STUDY_OCCASION = re.compile(rf"\b(day|visit|period)s?\s*[:#]?\s*{_OCCASION_NUMBER}", re.I)
+_STUDY_OCCASION = re.compile(rf"\b(days?|visits?|periods?)\s*[:#]?\s*{_OCCASION_NUMBER}", re.I)
 _COUNTED_SUBJECTS = (
     r"(?:(?:out\s+)?of\s+(?:the\s+)?\d[\d,]*\s+)?"
     r"(?:(?:healthy|adult|male|female|evaluable|enrolled|treated)\s+)*"
     r"(?:adults?|children|subjects?|patients?|participants?|volunteers?|men|women|males?|females?)"
 )
 _NEXT_OCCASION = re.compile(
-    rf"\s*(?:,\s*(?:(?:and|or)\b)?|(?:and|or|to)\b|-)\s*{_OCCASION_NUMBER}"
+    rf"\s*(?P<separator>,\s*(?:(?:and|or)\b)?|(?:and|or|to)\b|-)\s*{_OCCASION_NUMBER}"
     rf"(?!\s*(?:[/⁄%]|-?\s*(?:{MASS_UNIT}|kg|h(?:rs?|ours?)?|min(?:utes?)?|seconds?"
     rf"|{_COUNTED_SUBJECTS}|tablets?|capsules?)\b))",
     re.I,
 )
+_IMPLICIT_SUBJECT_COUNT = re.compile(r"\s+(?:were|was|had|completed|received|underwent)\b", re.I)
 PM = rf"(?P<mean>{NUM})\s*(?:\u00b1|\+/-)\s*(?P<sd>{NUM})"
 
 
@@ -71,16 +88,14 @@ def source_dose_mg(header: str, cell: str) -> Optional[Decimal]:
     number = re.fullmatch(rf"({_DOSE_LITERAL})(?:\s*-?\s*({MASS_UNIT}))?", _DASH.sub("-", cell.strip()), re.I)
     heading = re.fullmatch(
         r"(?:(?:single|oral|administered|study|nominal) )?(?:dose|dosage|strength)"
-        r"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*(mg|mcg|[µμu]g|g)\s*[)\]]?)?", header.strip(), re.I
+        rf"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*({MASS_UNIT})\s*[)\]]?)?", header.strip(), re.I
     )
     if not number or not heading:
         return None
-    amount = number[1]
+    amount = re.sub(rf" |{_HORIZONTAL_GROUP_SPACE}", ",", number[1])
     if "," in amount and not _GROUPED_DOSE.fullmatch(amount):
         return None
-    factors = {"g": Decimal(1000), "mg": Decimal(1), "mcg": Decimal("0.001"),
-               "ug": Decimal("0.001"), "µg": Decimal("0.001"), "μg": Decimal("0.001")}
-    scales = {factors[u.lower()] for u in (number[2], heading[1]) if u}
+    scales = {_DOSE_TO_MG[unit.casefold().removesuffix("s")] for unit in (number[2], heading[1]) if unit}
     return Decimal(amount.replace(",", "")) * scales.pop() if len(scales) == 1 else None
 
 
@@ -90,15 +105,20 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
     terms = []
     occasion_numbers = set()
     for match in _STUDY_OCCASION.finditer(text):
-        key = match[1].casefold()
+        label = match[1].casefold()
+        key = label.rstrip("s")
         terms.append((key, format(Decimal(match[2]).normalize(), "f")))
         occasion_numbers.add(match.start(2))
         # "Day 2 and 7" labels two occasions. With an explicit unit, the
         # next number has its own meaning, as in "Day 2, 7 mg".
         end = match.end()
         while following := _NEXT_OCCASION.match(text, end):
-            terms.append((key, format(Decimal(following[1]).normalize(), "f")))
-            occasion_numbers.add(following.start(1))
+            if (end == match.end() and not label.endswith("s") and following["separator"].strip() == ","
+                    and _IMPLICIT_SUBJECT_COUNT.match(text, following.end())):
+                # In "On Day 2, 8 were sampled", 8 is the count of subjects.
+                break
+            terms.append((key, format(Decimal(following[2]).normalize(), "f")))
+            occasion_numbers.add(following.start(2))
             end = following.end()
     for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
                              r"\s*[:=]\s*([^(),;]+)", text, re.I):

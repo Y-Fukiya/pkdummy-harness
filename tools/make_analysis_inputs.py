@@ -20,12 +20,14 @@ from typing import Any
 import yaml
 
 try:
+    from cli_output import print_cli_message
     from pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
     from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
     from dose_regimen import MG_PER_UNIT
     from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
+    from tools.cli_output import print_cli_message
     from tools.pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
     from tools.assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
     from tools.dose_regimen import MG_PER_UNIT
@@ -793,15 +795,15 @@ def main(argv: list[str] | None = None) -> int:
             observation_cmt=args.observation_cmt,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Analysis input smoke fixtures written: {result.status}")
-    print(f"Output directory: {result.out_dir}")
+    print_cli_message(f"Analysis input smoke fixtures written: {result.status}")
+    print_cli_message(f"Output directory: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for key in sorted(result.files):
-        print(f"{key}: {result.files[key]}")
+        print_cli_message(f"{key}: {result.files[key]}")
     return 0
 
 

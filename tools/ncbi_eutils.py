@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import List
 from urllib.parse import urlencode
 import xml.etree.ElementTree as ET
@@ -9,6 +10,26 @@ import xml.etree.ElementTree as ET
 import requests
 
 EUTILS_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+
+_BLOCK_TAGS = {"abstract", "caption", "list-item", "p", "ref", "sec", "td", "th", "title", "tr"}
+
+
+def _text_from_xml_element(element: ET.Element) -> str:
+    def fragments(node: ET.Element) -> Iterator[str]:
+        is_block = node.tag.rsplit("}", 1)[-1] in _BLOCK_TAGS
+        if is_block:
+            yield "\n"
+        if node.text:
+            yield node.text
+        for child in node:
+            yield from fragments(child)
+            if child.tail:
+                yield child.tail
+        if is_block:
+            yield "\n"
+
+    return "\n".join(line.strip() for line in "".join(fragments(element)).splitlines() if line.strip())
+
 
 def esearch(db: str, term: str, retmax: int = 20) -> List[str]:
     params = {"db": db, "term": term, "retmax": str(retmax), "retmode": "xml"}
@@ -40,11 +61,8 @@ def efetch_pubmed_abstract(pmid: str) -> str:
     r = requests.get(url, timeout=30)
     r.raise_for_status()
     root = ET.fromstring(r.text)
-    parts = []
-    for ab in root.findall(".//AbstractText"):
-        if ab.text:
-            parts.append(ab.text.strip())
-    return "\n".join(parts).strip()
+    parts = [_text_from_xml_element(ab) for ab in root.findall(".//AbstractText")]
+    return "\n".join(part for part in parts if part)
 
 def efetch_pmc_fulltext_xml(pmcid: str) -> str:
     # pmcid here is numeric id in PMC (not including 'PMC')
@@ -60,8 +78,4 @@ def strip_xml_to_text(xml_text: str) -> str:
         root = ET.fromstring(xml_text)
     except Exception:
         return xml_text
-    texts = []
-    for el in root.iter():
-        if el.text and el.text.strip():
-            texts.append(el.text.strip())
-    return " ".join(texts)
+    return _text_from_xml_element(root)

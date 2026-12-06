@@ -22,12 +22,14 @@ from typing import Iterable, Literal
 
 
 if __package__:
-    from .assay import is_censored_result, is_missing_observation, is_not_done, measurement_text
+    from .cli_output import print_cli_message
+    from .assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_result_unit
     from .nca_units import simulation_time_hours, simulation_time_scale
     from .pc_timing import dose_phase
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 else:
-    from assay import is_censored_result, is_missing_observation, is_not_done, measurement_text
+    from cli_output import print_cli_message
+    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_result_unit
     from nca_units import simulation_time_hours, simulation_time_scale
     from pc_timing import dose_phase
     from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
@@ -38,6 +40,7 @@ ResetOrders = dict[float, list[float | None]]
 DISCRETE_FIELDS = {
     "STUDYID", "SUBJID", "USUBJID", "ID", "ARM", "SEX", "SEX_CHAR",
     "CMT", "ROW_ORDER", "EVID", "MDV", "PCMDV", "PCSTAT", "PCREASND", "CENS", "BLQ", "DOSE_PHASE", "TPTNUM",
+    "PCLLOQ", "LLOQ", "LIMIT",
 }
 
 
@@ -321,6 +324,36 @@ def _bracket_rows(
     return before, after
 
 
+def _concentration_endpoints(
+    field: str, lower: dict[str, str], upper: dict[str, str], nearest: dict[str, str],
+    right_limit: float | None, limit_unit: str,
+) -> tuple[float, float] | None:
+    if field.upper() == "IPRED_0PLUS":
+        return None  # The right limit applies at the bolus itself.
+    left = _to_float(lower.get(field))
+    right = _to_float(upper.get(field))
+    use_limit = right_limit is not None and (
+        field.upper() in {"CP", "IPRED"} or (left is not None and math.isfinite(left))
+    )
+    if use_limit:
+        # A modelled right limit cannot supply an absent measured baseline.
+        left = right_limit
+    if left is None or right is None or not math.isfinite(left) or not math.isfinite(right):
+        return None
+
+    lower_unit = pc_result_unit(lower, field.upper())
+    upper_unit = pc_result_unit(upper, field.upper())
+    output_unit = lower_unit if nearest is lower else upper_unit
+    source_unit = limit_unit if use_limit else lower_unit
+    if bool(source_unit) != bool(upper_unit) or bool(source_unit) != bool(output_unit):
+        raise ValueError(f"Cannot interpolate {field} with a missing concentration unit at one endpoint.")
+    if source_unit != output_unit:
+        left = converted_concentration(left, source_unit, output_unit)
+    if upper_unit != output_unit:
+        right = converted_concentration(right, upper_unit, output_unit)
+    return left, right
+
+
 def _merge_row(
     *,
     lower: dict[str, str],
@@ -342,16 +375,14 @@ def _merge_row(
                     f"at {float(endpoint[time_col]):g} h."
                 )
         ratio = (target_time - lower_time) / (upper_time - lower_time)
-    right_limit = _to_float(lower.get("IPRED_0PLUS"))
-    if lower_time == 0 < target_time < upper_time and right_limit is not None:
-        # The model has a right limit even when the measured baseline is absent.
-        lower = lower.copy()
-        for field in ("CP", "IPRED"):
-            if field in lower:
-                lower[field] = str(right_limit)
-        measured = _to_float(lower.get("DV"))
-        if measured is not None and math.isfinite(measured):
-            lower["DV"] = str(right_limit)
+    right_limit = _to_float(lower.get("IPRED_0PLUS")) if lower_time == 0 < target_time < upper_time else None
+    limit_unit = ""
+    if right_limit is not None:
+        # The runner computes C(0+) in the IPRED unit. An imported right-limit
+        # column can also declare its own unit.
+        has_limit_unit = any(key.upper() in {"IPRED_0PLUS_UNIT", "IPRED_0PLUSU"} and value.strip()
+                             for key, value in lower.items() if value)
+        limit_unit = pc_result_unit(lower, "IPRED_0PLUS" if has_limit_unit else "IPRED")
     nearest = lower if abs(target_time - lower_time) <= abs(upper_time - target_time) else upper
 
     row: dict[str, str] = {}
@@ -366,12 +397,16 @@ def _merge_row(
         if is_concentration and lower is upper:
             row[field] = lower.get(field, "")
             continue
-        lower_value = _to_float(lower.get(field))
-        upper_value = _to_float(upper.get(field))
-        if is_concentration and any(value is None or not math.isfinite(value) for value in (lower_value, upper_value)):
-            # A companion model column can still have two usable endpoints.
-            row[field] = ""
-        elif lower_value is not None and upper_value is not None:
+        if is_concentration:
+            values = _concentration_endpoints(field, lower, upper, nearest, right_limit, limit_unit)
+            if values is None:
+                row[field] = ""
+                continue
+            lower_value, upper_value = values
+        else:
+            lower_value = _to_float(lower.get(field))
+            upper_value = _to_float(upper.get(field))
+        if lower_value is not None and upper_value is not None:
             if method == "log-linear" and is_concentration and lower_value > 0 and upper_value > 0:
                 interpolated = math.exp(math.log(lower_value) + ratio * (math.log(upper_value) - math.log(lower_value)))
             else:
@@ -440,26 +475,26 @@ def _sample_one(
     doses: list[float],
     nominal_dose: float | None,
     continuous_times: set[float],
-    unordered_resets: set[float],
+    unordered_events: set[float],
 ) -> dict[str, str]:
-    if unordered_resets:
-        # An observation coincident with reset+dose has an unknown side when
+    if unordered_events:
+        # An observation tied to a reset+dose or several boluses has an unknown side when
         # neither the source label nor event order resolves it. Keep the timed
         # result itself. Only a modelled 0+ limit may anchor later interpolation.
         eligible = []
         for row in rows:
             source = float(row[time_col])
-            if source in unordered_resets and source != target_time:
+            if source in unordered_events and source != target_time:
                 right_limit = _to_float(row.get("IPRED_0PLUS"))
                 if not (method in {"linear", "log-linear"} and source == 0 < target_time
                         and right_limit is not None and math.isfinite(right_limit) and right_limit >= 0):
                     continue
             eligible.append(row)
         if not eligible:
-            raise ValueError(f"No eligible source observation at {target_time:g} h; reset event order is unknown.")
+            raise ValueError(f"No eligible source observation at {target_time:g} h; dosing event order is unknown.")
         if method in {"linear", "log-linear"} and float(rows[0][time_col]) <= target_time <= float(rows[-1][time_col]):
             if not float(eligible[0][time_col]) <= target_time <= float(eligible[-1][time_col]):
-                raise ValueError(f"Cannot bracket {target_time:g} h because the coincident reset observation has unknown event order.")
+                raise ValueError(f"Cannot bracket {target_time:g} h because the coincident observation has unknown event order.")
         rows = eligible
     if nominal_dose is not None and requested_phase and _crosses_dose(nominal_dose, requested_phase, target_time, "", doses):
         raise ValueError(f"Actual sampling time {target_time:g} h crosses the requested {requested_phase} dose at {nominal_dose:g} h.")
@@ -540,7 +575,7 @@ def _prepare_dose_phases(
     events: dict[tuple[str, float], list[tuple[str, float | None]]] = defaultdict(list)
     continuous_times: dict[str, set[float]] = defaultdict(set)
     resets: set[tuple[str, float]] = set()
-    unordered_resets: dict[str, set[float]] = defaultdict(set)
+    unordered_events: dict[str, set[float]] = defaultdict(set)
     for row in rows:
         event = simulation_event_id(row)
         if event in {1, 3, 4}:
@@ -577,17 +612,24 @@ def _prepare_dose_phases(
         explicit = {dose_phase(row.get(field)) for field in ("DOSE_PHASE", "TPT", "PCTPT")} - {""}
         order = _to_float(row.get("ROW_ORDER"))
         dose_orders = tied_orders.get((subject, time))
-        if dose_orders and order is not None:
-            if order < min(dose_orders):
-                explicit.add("PREDOSE")
-            elif order > max(dose_orders):
-                explicit.add("POSTDOSE")
-        if len(explicit) > 1:
+        administrations = events.get((subject, time), [])
+        order_conflict = False
+        if dose_orders and order is not None and math.isfinite(order):
+            first, last = min(dose_orders), max(dose_orders)
+            order_conflict = ("PREDOSE" in explicit and order > first) or ("POSTDOSE" in explicit and order < last)
+            # An order inferred for the entire tied group needs every administration.
+            if len(dose_orders) == len(administrations):
+                if order < first:
+                    explicit.add("PREDOSE")
+                elif order > last:
+                    explicit.add("POSTDOSE")
+        if len(explicit) > 1 or order_conflict:
             raise ValueError(f"Conflicting pre/post-dose source labels or event order for subject {subject!r} at {time:g} h.")
         phase = next(iter(explicit), "")
-        if not phase and (subject, time) in resets:
-            if time in doses.get(subject, ()):
-                unordered_resets[subject].add(time)
+        discontinuous_group = len(administrations) > 1 and time not in continuous_times.get(subject, ())
+        if not phase and ((subject, time) in resets or discontinuous_group):
+            if administrations:
+                unordered_events[subject].add(time)
         elif not phase and old_analytic and legacy_bolus_arms and row["ARM"] in legacy_bolus_arms:
             phase = "POSTDOSE"
         if phase:
@@ -595,7 +637,7 @@ def _prepare_dose_phases(
             has_phase = True
     if has_phase and "DOSE_PHASE" not in fieldnames:
         fieldnames.append("DOSE_PHASE")
-    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times, unordered_resets, state_resets
+    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times, unordered_events, state_resets
 
 
 def sample_clinical_timepoints(
@@ -688,7 +730,7 @@ def sample_clinical_timepoints(
                 doses=doses,
                 nominal_dose=reference,
                 continuous_times=continuous_by_subject.get(subject_id, set()),
-                unordered_resets=unordered_by_subject.get(subject_id, set()),
+                unordered_events=unordered_by_subject.get(subject_id, set()),
             )
             sampled["NOMTIME_H"] = _format_hours(point.nominal_time_h)
             sampled["TIME_H"] = actual_time
@@ -772,14 +814,14 @@ def main(argv: list[str] | None = None) -> int:
             predose_mdv1=args.predose_mdv1,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print_cli_message(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Clinical sample CSV written: {result.out_csv}")
-    print(f"Subjects: {result.n_subjects}")
-    print(f"Nominal timepoints: {result.n_timepoints}")
-    print(f"Rows: {result.n_rows}")
-    print(f"Method: {result.method}")
+    print_cli_message(f"Clinical sample CSV written: {result.out_csv}")
+    print_cli_message(f"Subjects: {result.n_subjects}")
+    print_cli_message(f"Nominal timepoints: {result.n_timepoints}")
+    print_cli_message(f"Rows: {result.n_rows}")
+    print_cli_message(f"Method: {result.method}")
     return 0
 
 
