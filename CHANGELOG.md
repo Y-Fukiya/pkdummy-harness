@@ -9,13 +9,18 @@ drug library's derived semantics are called out explicitly.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-07
+
 - Reject ambiguous simulation observations, duplicate sampling times and non-finite validation or sampling settings. Preserve subject IDs, sample times and result qualifiers through the PC and analysis inputs.
 - Check concentration units and visit matching when filling existing PC records. Check that repeated-dose trough requests refer to dose times or the final interval boundary.
 - Preserve marked missing and censored PC records during sample matching. Exclude their concentrations from downstream NCA and order explicitly labeled predose observations before same-time doses.
 - Apply missing-observation flags consistently during validation, sampling, and ADNCA generation. Harmonize declared concentration units in legacy inputs before downstream NCA.
 - Use the same sample limits and assay unit conversions in validation and PC generation. Keep explicit post-dose samples out of the predose missing rule, and require matching phases when filling a PC skeleton.
+- Preserve exact sample times when a PC skeleton stores a coarser timestamp. Replace old bolus right-limit values across PC column spellings, and use the measured profile's units when the predose concentration is missing.
+- Retain intermediate precision during log-linear interpolation to avoid changing the quantification status near the assay limit.
 - Require an eligible time-zero observation for single-dose ADNCA AUC0 and align the integration endpoint with TLAST.
 - Retain single-dose ADNCA subjects whose concentration records are all missing, with zero observations and empty PK estimates.
+- Preserve the original interpolation rule at unsampled partial-AUC boundaries. Retain decimal ordering for repeated observations and validate older steady-state fluctuation summaries within their recorded precision.
 - Record the analytical simulator's concentration unit and use the spec's unit as a fallback for older CSVs without one. Read known subject ID aliases and hour columns in combined exports.
 - Detect conflicts among concentration units, undeclared observation units resolved from the spec, and the scale recorded in a solver manifest.
 - Convert external EX doses to mg in the analysis inputs and resolve dose times and infusion rates from documented exposure fields. Preserve small quantifiable concentrations and reconcile units and censoring limits before analysis.
@@ -26,10 +31,14 @@ drug library's derived semantics are called out explicitly.
 - Keep the population and statistic attached to SPL table estimates. Retain identifiable parent-drug estimates and distinguish absolute bioavailability from formulation comparisons.
 - Use CL and V from the same study conditions when a source reports multiple dose levels, study days, or coadministration groups.
 - Check dose, coadministration and population context across source tables and prose before pairing CL and V. Keep comparator and baseline-relative bioavailability out of absolute F.
+- Distinguish reported concentration ranges and per-unit tablet or capsule strengths from administered doses when selecting absolute bioavailability.
 - Record clarithromycin's clearance definition as unconfirmed and retain the previous model inputs as fixture assumptions. Correct the source description for sildenafil.
+- Keep Word reference documents selected by included Quarto metadata when preparing a report with `--no-render`.
 - Refresh viewer metadata when its source inputs change, recalculate the sparse validation summary from the published samples, and cross-check the subject and row counts. The sample viewer supports English and Japanese through the same data.
 - Preserve the verified sample, profile and metadata bytes in browser downloads. Document the test dependencies for Windows and require a build backend that supports the package's SPDX declaration.
 - Verify binary payload encoding before updating the Shinylive export. Clarify the two Windows installation paths for running the same demo.
+
+[English release notes](docs/en/release-0.12.3.md) · [日本語のリリースノート](docs/releases/v0.12.3.ja.md)
 
 ## [0.12.2] - 2026-12-03
 
