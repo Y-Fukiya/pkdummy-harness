@@ -822,6 +822,21 @@ def test_iv_bolus_right_limit_uses_its_own_concentration_unit(limit_unit_field, 
     assert (expected.cmax, expected.tmax_h) == (47, 0)
 
 
+def test_right_limit_without_predose_dv_uses_the_measured_profile_unit():
+    rows = [
+        {"ID": "1", "time": "0", "DOSE_PHASE": "PREDOSE", "DV": "", "DV_UNIT": "",
+         "IPRED_0PLUS": "0.047", "IPRED_0PLUS_UNIT": "mg/L"},
+        {"ID": "1", "time": "1", "DV": "0.023", "DV_UNIT": "mg/L"},
+        {"ID": "1", "time": "2", "DV": "0.012", "DV_UNIT": "mg/L"},
+        {"ID": "1", "time": "3", "DV": "0.006", "DV_UNIT": "mg/L"},
+    ]
+    report = validate_simulation_rows(rows, {}, {}, spec={}, manifest={})
+    assert report.status == "OK"
+    assert report.summary["concentration_unit"] == "mg/L"
+    metrics = report.subject_metrics["1"]
+    assert (metrics.cmax, metrics.tmax_h) == (0.047, 0)
+
+
 def test_cli_preserves_terminal_fit_warning_on_cp932(tmp_path):
     sim, pk, targets, report = [tmp_path / name for name in ("sim.csv", "pk.yml", "targets.yml", "report.md")]
     sim.write_text("ID,time,DV\n1,0,0\n1,1,12\n1,2,9\n1,3,8.8\n1,4,0.5\n", encoding="utf-8")

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.make_analysis_inputs import make_analysis_inputs
+from tools.make_sdtm_like_domains import make_sdtm_like_domains
 from tools.sample_clinical_timepoints import load_schedule_csv, sample_clinical_timepoints
 
 
@@ -668,3 +670,24 @@ def test_interpolation_preserves_concentration_just_below_lloq(tmp_path, method)
     sample = read_csv(out)[0]
     assert float(sample["DV"]) == float(concentration)
     assert float(sample["DV"]) < float(sample["PCLLOQ"])
+
+
+def test_log_linear_interpolation_below_lloq_remains_censored_in_poppk(tmp_path):
+    raw, samples = tmp_path / "raw.csv", tmp_path / "samples.csv"
+    limit = "6.000000000000001"
+    raw.write_text(
+        "ID,ARM,time,DV,DV_UNIT,PCLLOQ\n"
+        f"1,A,1,5.999999999999997,ng/mL,{limit}\n"
+        f"1,A,2,6.000000000000002,ng/mL,{limit}\n",
+        encoding="utf-8",
+    )
+    sample_clinical_timepoints(raw, samples, times_h=[1.6875], method="log-linear")
+    domains = make_sdtm_like_domains(
+        clinical_samples_csv=samples, spec_yml=ROOT / "drugs/alfentanil/spec_pk1_iv.yml",
+        out_dir=tmp_path / "domains",
+    )
+    analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
+    observation = next(row for row in read_csv(analysis.files["POPPK_INPUT"]) if row["EVID"] == "0")
+    assert (observation["DV"], observation["BLQ"], observation["CENS"], observation["LIMIT"]) == (
+        "", "1", "1", limit,
+    )
