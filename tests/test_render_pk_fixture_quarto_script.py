@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 import yaml
@@ -373,3 +374,34 @@ def test_quarto_keeps_word_reference_from_relative_metadata_files(tmp_path):
     replaced = subprocess.run(custom, text=True, capture_output=True)
     assert replaced.returncode != 0 and "overwrite an input" in replaced.stderr, replaced.stderr
     assert word.read_bytes() == previous_word
+
+    shutil.copyfile(word, out / "other.docx")
+    styles.write_text("reference-doc: other.docx\nsubtitle: Metadata styles applied\n", encoding="utf-8")
+    rendered = subprocess.run(custom, text=True, capture_output=True)
+    assert rendered.returncode == 0, rendered.stderr
+    with ZipFile(word) as archive:
+        assert b"Metadata styles applied" in archive.read("word/document.xml")
+
+
+@pytest.mark.skipif(not has_r_packages("ggplot2", "yaml"), reason="Rscript with ggplot2 and yaml is required")
+def test_quarto_retires_word_output_when_overridden_in_metadata(tmp_path, fake_quarto):
+    adpc = tmp_path / "ADPC.csv"
+    write_demo_adpc(adpc)
+    out = tmp_path / "reports"
+    cmd = ["Rscript", str(ROOT / "tools/render_pk_fixture_quarto.R"), "--adpc", str(adpc), "--out-dir", str(out)]
+    subprocess.run(cmd, check=True, capture_output=True)
+    (out / "defaults.yml").write_text("reference-doc: pk_fixture_report.docx\n", encoding="utf-8")
+    style = out / "style.docx"
+    style.write_bytes(b"user style")
+    (out / "styles.yml").write_text("format: {docx: {reference-doc: style.docx}}\n", encoding="utf-8")
+    template = tmp_path / "custom.qmd"
+    template.write_text(
+        "---\nformat: docx\nmetadata-file: defaults.yml\nmetadata-files: [styles.yml]\n---\n\n{{REPORT_BODY}}\n",
+        encoding="utf-8",
+    )
+
+    subprocess.run([*cmd, "--template", str(template), "--no-render"], check=True, capture_output=True)
+    assert not (out / "pk_fixture_report.docx").exists()
+    assert style.read_bytes() == b"user style"
+    receipt = yaml.safe_load((out / "QUARTO_REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
+    assert Path(receipt["inputs"]["reference_doc"]) == style.resolve()
