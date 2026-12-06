@@ -439,21 +439,52 @@ def _actual_time(
     return max(0.0, nominal_time_h + jitter_h)
 
 
+def _observed_route(row: dict[str, str]) -> str:
+    route = (row.get("ROUTE") or "").strip() or (row.get("EXROUTE") or "").strip()
+    return route.upper().replace("_", " ")
+
+
+def _continuous_at_dose(
+    row: dict[str, str], events: list[tuple[str, float | None]], regimen_route: str, infusion_arms: set[str],
+) -> bool:
+    routes = {route for route, _ in events if route}
+    if observation_route := _observed_route(row):
+        routes.add(observation_route)
+    infusing = bool(events) and all(rate is not None and rate > 0 for _, rate in events)
+    if not routes:
+        if infusing:
+            return True
+        # A generic IV specification can contain arms with different administration durations.
+        routes = {"IV" if regimen_route == "IV INFUSION" else regimen_route}
+    continuous_routes = {
+        "PO", "ORAL", "SL", "SUBLINGUAL", "SC", "SUBCUTANEOUS", "IM", "INTRAMUSCULAR",
+        "IV INFUSION", "INTRAVENOUS INFUSION",
+    }
+    known_infusion_arm = row.get("ARM") in infusion_arms and all(rate is None or rate > 0 for _, rate in events)
+    if infusing or known_infusion_arm:
+        continuous_routes.update({"", "IV", "INTRAVENOUS"})
+    return routes <= continuous_routes
+
+
 def _prepare_dose_phases(
     rows: list[dict[str, str]], fieldnames: list[str], time_col: str, legacy_bolus_arms: set[str] | None,
-    infusion_arms: set[str],
+    infusion_arms: set[str], regimen_route: str,
 ) -> tuple[dict[str, list[float]], dict[str, set[float]]]:
     doses: dict[str, set[float]] = defaultdict(set)
     tied_orders: dict[tuple[str, float], list[float]] = defaultdict(list)
-    rates: dict[tuple[str, float], list[float | None]] = defaultdict(list)
+    events: dict[tuple[str, float], list[tuple[str, float | None]]] = defaultdict(list)
     continuous_times: dict[str, set[float]] = defaultdict(set)
+    resets: set[tuple[str, float]] = set()
     for row in rows:
-        if simulation_event_id(row) in {1, 4}:
+        event = simulation_event_id(row)
+        if event in {1, 4}:
             subject = simulation_subject_id(row)
             time = _to_float(row[time_col])
             if subject and time is not None and math.isfinite(time):
+                if event == 4:
+                    resets.add((subject, time))
                 doses[subject].add(time)
-                rates[subject, time].append(_to_float(row.get("RATE") or row.get("rate")))
+                events[subject, time].append((_observed_route(row), _to_float(row.get("RATE") or row.get("rate"))))
                 order = _to_float(row.get("ROW_ORDER"))
                 if order is not None and math.isfinite(order):
                     tied_orders[subject, time].append(order)
@@ -469,19 +500,8 @@ def _prepare_dose_phases(
         time = _to_float(row[time_col])
         if not subject or time is None:
             continue
-        if time == 0 or time in doses.get(subject, set()):
-            route = str(row.get("ROUTE") or row.get("EXROUTE") or "").strip().upper().replace("_", " ")
-            continuous = route in {
-                "PO", "ORAL", "SL", "SUBLINGUAL", "SC", "SUBCUTANEOUS", "IM", "INTRAMUSCULAR",
-                "IV INFUSION", "INTRAVENOUS INFUSION",
-            }
-            if route in {"", "IV", "INTRAVENOUS"}:
-                recorded = rates.get((subject, time), [])
-                known_rates = [rate for rate in recorded if rate is not None]
-                continuous = (bool(recorded) and all(rate is not None and rate > 0 for rate in recorded)) or (
-                    row.get("ARM") in infusion_arms and all(rate > 0 for rate in known_rates)
-                )
-            if continuous:
+        if (time == 0 or time in doses.get(subject, set())) and (subject, time) not in resets:
+            if _continuous_at_dose(row, events.get((subject, time), []), regimen_route, infusion_arms):
                 continuous_times[subject].add(time)
         explicit = {dose_phase(row.get(field)) for field in ("DOSE_PHASE", "TPT", "PCTPT")} - {""}
         order = _to_float(row.get("ROW_ORDER"))
@@ -517,6 +537,7 @@ def sample_clinical_timepoints(
     predose_mdv1: bool = False,
     legacy_bolus_arms: set[str] | None = None,
     infusion_arms: set[str] | None = None,
+    regimen_route: str = "",
 ) -> SamplingResult:
     sim_path = Path(sim_csv)
     out_path = Path(out_csv)
@@ -543,7 +564,7 @@ def sample_clinical_timepoints(
             for key in unit_columns:
                 row[key] = "h"
     doses_by_subject, continuous_by_subject = _prepare_dose_phases(
-        rows, fieldnames, time_col, legacy_bolus_arms, infusion_arms or set(),
+        rows, fieldnames, time_col, legacy_bolus_arms, infusion_arms or set(), regimen_route.strip().upper().replace("_", " "),
     )
     grouped = _group_observations(rows, time_col=time_col)
 

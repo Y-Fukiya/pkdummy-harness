@@ -409,3 +409,32 @@ def test_unlabelled_nearest_at_dose_uses_the_selected_observations_side(tmp_path
     assert (row["TPT"], row["DOSE_PHASE"], row["DV"]) == ("12 h", expected, "7")
     if raw_phase:
         assert row["PCTPT"] == "Pre-dose"
+
+
+@pytest.mark.parametrize(("observed", "event_route", "spec_route", "arms", "allowed"), [
+    ("", "", "oral", set(), True), (" ", "", "sc", set(), True),
+    ("IV_BOLUS", "", "oral", set(), False), ("", "IV_BOLUS", "oral", set(), False),
+    ("", "", "iv", {"A"}, True), ("", "", "iv_infusion", {"B"}, False),
+])
+def test_spec_route_only_fills_an_unreported_administration_route(tmp_path, observed, event_route, spec_route, arms, allowed):
+    raw, out = tmp_path / "raw.csv", tmp_path / "out.csv"
+    raw.write_text(f"ID,time,EVID,ROUTE,ARM,DV,DOSE_PHASE\n1,0,1,{event_route},A,,DOSE\n"
+                   f"1,0,0,{observed},A,0,PREDOSE\n1,1,0,{observed},A,8,POSTDOSE\n")
+    kwargs = dict(times_h=[0.25], method="linear", infusion_arms=arms, regimen_route=spec_route)
+    if allowed:
+        sample_clinical_timepoints(raw, out, **kwargs)
+        assert read_csv(out)[0]["DV"] == "2"
+    else:
+        with pytest.raises(ValueError, match="same side of the dose"):
+            sample_clinical_timepoints(raw, out, **kwargs)
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear"])
+def test_oral_reset_and_dose_disallows_crossing_from_a_predose_observation(tmp_path, method):
+    raw, out = tmp_path / "raw.csv", tmp_path / "out.csv"
+    raw.write_text("ID,time,EVID,RATE,ROW_ORDER,DV,DOSE_PHASE\n1,0,0,0,1,100,PREDOSE\n"
+                   "1,0,4,0,2,,DOSE\n1,0.5,0,0,3,2,POSTDOSE\n")
+    sample_clinical_timepoints(raw, out, times_h=[0], method="exact", regimen_route="oral")
+    assert read_csv(out)[0]["DV"] == "100"
+    with pytest.raises(ValueError, match="same side of the dose"):
+        sample_clinical_timepoints(raw, out, times_h=[0.25], method=method, regimen_route="oral")

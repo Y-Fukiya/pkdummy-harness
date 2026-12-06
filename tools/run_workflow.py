@@ -304,6 +304,7 @@ def run_workflow(
                 predose_mdv1=predose_mdv1,
                 legacy_bolus_arms=legacy_bolus_arms,
                 infusion_arms=infusion_arms,
+                regimen_route=route,
             )
             reserve_run_directory(out_path)
             raw_dir.mkdir()

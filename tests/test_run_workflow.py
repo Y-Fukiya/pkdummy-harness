@@ -517,3 +517,19 @@ def test_minute_input_samples_sixty_minutes_at_one_hour_through_poppk(tmp_path):
         assert float(row[concentration]) == 50
         if filename.startswith("raw/"):
             assert (row["time"], row["TIME_UNIT"]) == ("1", "h")
+
+
+def test_workflow_uses_the_spec_route_for_an_unlabelled_simulation(tmp_path):
+    sim, pk, targets, spec = write_inputs(tmp_path)
+    with sim.open(encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    for row in rows:
+        row["DOSE_PHASE"] = "PREDOSE" if row["time"] == "0" else "POSTDOSE"
+    with sim.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    out = tmp_path / "workflow"
+    run_workflow(sim_full_csv=sim, pk_yml=pk, targets_yml=targets, spec_yml=spec, out_dir=out, times_h=[0, 0.5, 1])
+    with (out / "analysis_inputs/ADPC.csv").open(encoding="utf-8") as file:
+        assert [row["AVAL"] for row in csv.DictReader(file)] == ["100", "75", "50"]
