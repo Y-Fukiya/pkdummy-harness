@@ -216,9 +216,9 @@ def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL")
                      and not (field.upper() == "PCORRESU" and original_qualifier(row))]
         if row_units:
             declared.update(dict.fromkeys(row_units))
-        elif not is_missing_observation(row) and not is_censored_result(row):
-            if _concentration(row) is not None or _to_float(row.get("IPRED_0PLUS")) is not None:
-                declared[default] = None
+        elif not is_missing_observation(row) and not is_censored_result(row) and _concentration(row) is not None:
+            # The bolus right limit has its own units and is converted to the profile unit.
+            declared[default] = None
     if not declared:
         declared[default] = None
     if len({concentration_multiplier(unit) for unit in declared}) > 1:

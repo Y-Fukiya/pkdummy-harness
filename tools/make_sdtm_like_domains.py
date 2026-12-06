@@ -825,6 +825,15 @@ def _fill_existing_pc_skeleton(
         keys = _existing_pc_keys(row, study_start=study_start, doses=doses)
         matches = [match_map[key] for key in keys if key in match_map]
         candidates = set.intersection(*matches) if matches else set()
+        if (filling and matches and not candidates
+                and (instant := timestamp(row.get("PCDTC"))) is not None
+                and (instant.tzinfo is None) == (study_start.tzinfo is None)
+                and all(_is_blank(row.get(field)) for field in ("TIME_H", "TIME", "time"))):
+            # A rounded timestamp can fall on another sample's exact hour.
+            # Use the visit keys and check the timestamp at its recorded precision below.
+            visit_matches = [match_map[key] for key in keys if key[0] != "time" and key in match_map]
+            if visit_matches:
+                candidates = set.intersection(*visit_matches)
         if filling and matches and len(candidates) != 1:
             raise ValueError(f"Existing PC keys conflict or match multiple samples: {keys}")
         sample = clinical_rows[next(iter(candidates))] if len(candidates) == 1 else None
@@ -903,25 +912,29 @@ def _fill_existing_pc_skeleton(
                 if field == "DOSE_PHASE" and dose_phase(row.get(field)):
                     row[field] = dose_phase(row[field])
                 elif field == "IPRED_0PLUS":
-                    row[field] = bolus_right_limit_text(sample, row["PCSTRESU"])
+                    right_limit = bolus_right_limit_text(sample, row["PCSTRESU"])
+                    row[field] = right_limit
                     if tag_right_limit:
                         row["IPRED_0PLUS_UNIT"] = ""
                     for key in row:
-                        if key.upper() in BOLUS_RIGHT_LIMIT_UNIT_FIELDS:
-                            row[key] = row["PCSTRESU"] if row[field] else ""
+                        if key.upper() == field:
+                            row[key] = right_limit
+                        elif key.upper() in BOLUS_RIGHT_LIMIT_UNIT_FIELDS:
+                            row[key] = row["PCSTRESU"] if right_limit else ""
                 else:
                     row[field] = sample.get(field, "")
             if _is_blank(row.get("PCTPT")) and sample.get("TPT"):
                 out_fields = _ensure_fields(out_fields, ["PCTPT"])
                 row["PCTPT"] = sample["TPT"]
-            if all(_is_blank(row.get(field)) for field in ("PCELTM", "PCDTC", "TIME_H", "TIME", "time")):
-                # A skeleton can match on a visit number alone. Keep the actual
-                # sample time available to downstream ADPC/NCA/PopPK writers.
+            if all(_is_blank(row.get(field)) for field in ("TIME_H", "TIME", "time")):
+                # Preserve the verified sample hour even when PCDTC has a coarser precision.
                 time = finite_hours(sample.get("TIME_H") or sample.get("time") or sample.get("TIME"))
                 if time is not None:
                     out_fields = _ensure_fields(out_fields, ["TIME_H"])
                     row["TIME_H"] = str(time)
-                    if len(doses) == 1 and not row.get("PCTPTREF") and not row.get("PCRFTDTC"):
+                    if len(doses) == 1 and all(
+                        _is_blank(row.get(field)) for field in ("PCELTM", "PCDTC", "PCTPTREF", "PCRFTDTC")
+                    ):
                         dose_time = _first_dose_hours(doses, study_start)
                         if dose_time is not None:
                             out_fields = _ensure_fields(out_fields, ["PCELTM"])

@@ -402,7 +402,13 @@ def _merge_row(
             upper_value = _to_float(upper.get(field))
         if lower_value is not None and upper_value is not None:
             if method == "log-linear" and is_concentration and lower_value > 0 and upper_value > 0:
-                interpolated = lower_value ** (1 - ratio) * upper_value ** ratio
+                change = upper_value - lower_value
+                if abs(change) <= lower_value / 2:
+                    # Work with the relative change to retain nearly equal endpoints.
+                    log_change = math.log1p(change / lower_value)
+                    interpolated = lower_value + lower_value * math.expm1(ratio * log_change)
+                else:
+                    interpolated = lower_value ** (1 - ratio) * upper_value ** ratio
                 # Floating-point interpolation must stay within its measured endpoints.
                 lower_bound, upper_bound = sorted((lower_value, upper_value))
                 interpolated = min(upper_bound, max(lower_bound, interpolated))
