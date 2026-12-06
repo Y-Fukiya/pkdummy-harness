@@ -454,6 +454,8 @@ Rscript tools/report_pk_fixture.R \
 
 ADPCの濃度単位（`AVALU`）が混在する場合は、`NCA_INPUT.csv` と同じ ng/mL に換算してから、同時点の平均、単回投与のNCA、濃度プロットを計算します。単位が1種類ならその単位を使います。定量対象の全行で単位が未記載の旧ADPCは ng/mL として読み、一部の定量行だけが単位未記載の場合はエラーにします。`MDV=1`、`BLQ=1`、`PCSTAT=NOT DONE` の行はADPCから作るNCAとプロットの両方で除外し、実測された濃度0は残します。旧形式の `PCMDV`、`CENS`、`PCSTAT=BLQ`、元のPC結果の定量下限未満表記も認識します。
 
+単回の `AUC0TL` は、投与時刻（0 h）の定量可能な濃度から最終陽性濃度の時刻（`TLAST`）までを積分します。投与後に実測された濃度0だけが続く区間は加算しません。0 hの濃度が欠測なら `AUC0TL`、`AUC0INF`、`AUCEXTRAP` は空欄となり、利用できる投与後データからCmax・Tmax・終末半減期を求めます。負の時刻の濃度はプロットに残し、単回の計算から除外します。
+
 ```bash
 # 単回投与
 Rscript tools/make_adnca.R \

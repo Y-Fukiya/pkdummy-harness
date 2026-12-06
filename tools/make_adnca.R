@@ -243,20 +243,25 @@ single_nca <- function(adpc) {
   rows <- list()
   for (usubjid in names(profiles)) {
     d <- profiles[[usubjid]][order(profiles[[usubjid]]$TIME_H_NUM), , drop = FALSE]
-    time <- d$TIME_H_NUM
-    conc <- d$CONC_NUM
-    auc0tl <- auc_profile(time, conc)
+    # Single-dose estimates start at administration. The descriptive plot retains predose observations.
+    at_or_after_dose <- d$TIME_H_NUM >= 0
+    time <- d$TIME_H_NUM[at_or_after_dose]
+    conc <- d$CONC_NUM[at_or_after_dose]
     cmax_idx <- which.max(conc)
     terminal <- terminal_fit(time, conc)
-    last_positive <- which(conc > 0)
-    last_idx <- if (length(last_positive) > 0) tail(last_positive, 1) else length(conc)
-    clast <- conc[[last_idx]]
-    tlast <- time[[last_idx]]
+    last_idx <- tail(which(conc > 0), 1)
+    clast <- if (length(last_idx)) conc[[last_idx]] else NA_real_
+    tlast <- if (length(last_idx)) time[[last_idx]] else NA_real_
+    auc0tl <- NA_real_
+    if (length(last_idx) && time[[1]] == 0) {
+      interval <- seq_len(last_idx)
+      auc0tl <- auc_profile(time[interval], conc[interval])
+    }
     auc0inf <- if (!is.null(terminal)) auc0tl + clast / terminal$lambda_z else NA_real_
     metric_values <- list(
       AUC0TL = auc0tl,
-      CMAX = conc[[cmax_idx]],
-      TMAX = time[[cmax_idx]],
+      CMAX = if (length(cmax_idx)) conc[[cmax_idx]] else NA_real_,
+      TMAX = if (length(cmax_idx)) time[[cmax_idx]] else NA_real_,
       CLAST = clast,
       TLAST = tlast,
       AUC0INF = auc0inf,

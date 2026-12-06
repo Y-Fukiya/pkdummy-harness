@@ -13,6 +13,7 @@ drug library's derived semantics are called out explicitly.
 - Check concentration units and visit matching when filling existing PC records. Check that repeated-dose trough requests refer to dose times or the final interval boundary.
 - Preserve marked missing and censored PC records during sample matching. Exclude their concentrations from downstream NCA and order explicitly labeled predose observations before same-time doses.
 - Apply missing-observation flags consistently during validation, sampling, and ADNCA generation. Harmonize declared concentration units in legacy inputs before downstream NCA.
+- Require an eligible time-zero observation for single-dose ADNCA AUC0 and align the integration endpoint with TLAST.
 - Record the analytical simulator's concentration unit and use the spec's unit as a fallback for older CSVs without one. Read known subject ID aliases and hour columns in combined exports.
 - Detect conflicts among concentration units, undeclared observation units resolved from the spec, and the scale recorded in a solver manifest.
 - Convert external EX doses to mg in the analysis inputs and resolve dose times and infusion rates from documented exposure fields. Preserve small quantifiable concentrations and reconcile units and censoring limits before analysis.

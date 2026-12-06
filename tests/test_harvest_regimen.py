@@ -98,7 +98,7 @@ def run_spl_job(repo, monkeypatch, body, drug="candidate", **overrides):
     monkeypatch.setattr(harvest, "fetch_spl_xml", lambda _: xml.encode())
     monkeypatch.setattr(sys, "argv", ["harvest", "--jobs", str(jobs), "--repo", str(repo)])
     status = harvest.main()
-    report = json.loads((repo / "reports/harvest_report.json").read_text())
+    report = json.loads((repo / "reports/harvest_report.json").read_text(encoding="utf-8"))
     return status, report["jobs"][0]
 
 

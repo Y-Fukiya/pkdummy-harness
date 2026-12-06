@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import shutil
 import subprocess
 import sys
@@ -175,6 +176,37 @@ def test_generated_predose_mdv_input_produces_adnca(tmp_path: Path) -> None:
     metrics = {row["PARAMCD"]: row for row in read_csv(tmp_path / "adnca/ADNCA.csv")}
     assert int(metrics["N_OBS"]["AVAL"]) == len(observed) == 5
     assert float(metrics["CMAX"]["AVAL"]) == pytest.approx(max(float(row["CONC"]) for row in observed))
+    assert all(metrics[key]["AVAL"] == "" for key in ("AUC0TL", "AUC0INF", "AUCEXTRAP"))
+    assert float(metrics["HL_LAMZ"]["AVAL"]) > 0
+    assert (tmp_path / "adnca/concentration_profile_linear.png").is_file()
+    assert (tmp_path / "adnca/concentration_profile_log.png").is_file()
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_auc_starts_at_dose_and_ends_at_last_positive_concentration(tmp_path: Path) -> None:
+    profiles = {
+        "standard": [(0, 0), (1, 4), (2, 2), (3, 1)],
+        "extended": [(-1, 900), (0, 0), (1, 4), (2, 2), (3, 1), (4, 0)],
+        "unanchored": [(-1, 900), (1, 4), (2, 2), (3, 1)],
+        "only_predose": [(-1, 900)],
+    }
+    rows = [{"USUBJID": subject, "TIME_H": t, "AVAL": value, "AVALU": "ng/mL"}
+            for subject, profile in profiles.items() for t, value in profile]
+    adpc = tmp_path / "ADPC.csv"
+    write_csv(adpc, rows, list(rows[0]))
+    result = run_adnca(["--adpc", str(adpc), "--out-dir", str(tmp_path / "adnca")])
+    assert result.returncode == 0, result.stdout
+    table = {(r["USUBJID"], r["PARAMCD"]): r["AVAL"] for r in read_csv(tmp_path / "adnca/ADNCA.csv")}
+    for key in ("AUC0TL", "AUC0INF", "AUCEXTRAP", "CLAST", "TLAST", "CMAX", "TMAX", "HL_LAMZ"):
+        assert table["standard", key] == table["extended", key]
+    assert float(table["extended", "AUC0TL"]) == pytest.approx(2 + 3 / math.log(2))
+    assert table["extended", "TLAST"] == "3" and table["extended", "CLAST"] == "1"
+    assert table["unanchored", "AUC0TL"] == table["unanchored", "AUC0INF"] == ""
+    for key in ("CMAX", "TMAX", "CLAST", "TLAST", "HL_LAMZ"):
+        assert table["unanchored", key] == table["standard", key]
+    assert table["only_predose", "N_OBS"] == "0"
+    assert all(table["only_predose", key] == "" for key in ("AUC0TL", "CMAX", "TMAX", "TLAST", "CLAST"))
+
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")

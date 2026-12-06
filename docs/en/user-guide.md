@@ -462,6 +462,8 @@ For single doses, `tools/make_adnca.R` recalculates from `ADPC.csv`. For repeate
 
 When ADPC contains several concentration units (`AVALU`), the script converts values to ng/mL, matching `NCA_INPUT.csv`, before averaging observations at the same time, computing single-dose NCA, and plotting ADPC profiles. It preserves a single reported unit. Legacy ADPC files with no units on any quantified rows default to ng/mL. A missing unit on only some quantified rows is an error. Both single-dose NCA and the ADPC plots exclude rows with `MDV=1`, `BLQ=1`, or `PCSTAT=NOT DONE` and retain measured zero concentrations. Older PC exports can also declare exclusions through `PCMDV`, `CENS`, `PCSTAT=BLQ`, or a below-quantification qualifier in the reported PC result.
 
+Single-dose `AUC0TL` spans the included concentration at dosing (0 h) through the last positive concentration (`TLAST`). Subsequent zero measurements add no area. When the 0 h concentration is unavailable, `AUC0TL`, `AUC0INF`, and `AUCEXTRAP` are empty. Cmax, Tmax, and terminal half-life use the available postdose measurements. Negative-time measurements appear in the plots and are excluded from the single-dose estimates.
+
 ```bash
 # Single dose
 Rscript tools/make_adnca.R \
