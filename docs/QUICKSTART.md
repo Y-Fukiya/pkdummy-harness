@@ -61,6 +61,7 @@ make examples-check
 READMEだけで第三者が動かせるかまでまとめて確認する場合:
 
 ```bash
+python3 -m pip install -r requirements-dev.txt
 make acceptance-check
 ```
 

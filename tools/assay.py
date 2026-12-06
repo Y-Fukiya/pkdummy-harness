@@ -46,27 +46,45 @@ def _flag_is_set(value: Any) -> bool:
     return text in {"Y", "TRUE"} or bool(re.fullmatch(r"0*1(?:\.0*)?", text))
 
 
+def _column_texts(row: dict[str, Any], column: str) -> list[str]:
+    return [str(value).strip() for field, value in row.items()
+            if field.upper() == column and value is not None and str(value).strip()]
+
+
+def _is_qualifier(text: str) -> bool:
+    return text.upper() in {"BLQ", "BQL"} or text.startswith("<")
+
+
+def original_qualifier(row: dict[str, Any]) -> tuple[str, str] | None:
+    """PCORRESU describes this qualifier separately from the simulation values."""
+    for text in _column_texts(row, "PCORRES"):
+        if _is_qualifier(text):
+            units = _column_texts(row, "PCORRESU")
+            return text, units[0] if units else ""
+    return None
+
+
 def is_censored_result(row: dict[str, Any]) -> bool:
     """Recognize result qualifiers, including PCSTAT from older fixture exports."""
-    if str(row.get("PCSTAT") or row.get("pcstat") or "").strip().upper() == "BLQ":
-        return True
-    for key in ("BLQ", "CENS"):
-        if _flag_is_set(row.get(key) or row.get(key.lower())):
+    for field, value in row.items():
+        key = field.upper()
+        if key == "PCSTAT" and str(value).strip().upper() == "BLQ":
             return True
-    for key in ("PCORRES", "PCSTRESC"):
-        result = str(row.get(key) or row.get(key.lower()) or "").strip().upper()
-        if result in {"BLQ", "BQL"} or re.fullmatch(r"<\s*(?:L?LOQ|[+]?(?:[0-9]*\.[0-9]+|[0-9]+)(?:E[+-]?[0-9]+)?)", result):
+        if key in {"CENS", "BLQ"} and _flag_is_set(value):
+            return True
+        if key in {"PCORRES", "PCSTRESC"} and _is_qualifier(str(value).strip()):
             return True
     return False
 
 
 def is_not_done(row: dict[str, Any]) -> bool:
-    return any(str(row.get(key) or "").strip().upper() == "NOT DONE" for key in ("PCSTAT", "pcstat"))
+    return any(text.upper() == "NOT DONE" for text in _column_texts(row, "PCSTAT"))
 
 
 def is_missing_observation(row: dict[str, Any]) -> bool:
     """Honor each declared missing flag, including those in an existing PC export."""
-    return is_not_done(row) or any(_flag_is_set(row.get(key)) for key in ("PCMDV", "pcmdv", "MDV", "mdv"))
+    return is_not_done(row) or any(_flag_is_set(value) for field, value in row.items()
+                                   if field.upper() in {"PCMDV", "MDV"})
 
 
 def nca_concentration(row: dict[str, Any], field: str) -> str:
@@ -102,13 +120,10 @@ def pc_limit(row: dict[str, Any], unit: str, *, assay_limit: float | None = None
     for key in ("PCLLOQ", "LLOQ", "LIMIT"):
         if key == "LIMIT" and not is_censored_result(row):
             continue
-        for field in (key, key.lower()):
-            value = row.get(field)
-            if value is None or not str(value).strip():
-                continue
-            if key != "PCLLOQ" and re.fullmatch(r"\+?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?", str(value).strip(), re.I):
+        for value in _column_texts(row, key):
+            if key != "PCLLOQ" and re.fullmatch(r"\+?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?", value, re.I):
                 continue  # Unused legacy LIMIT/LLOQ on an analysis record.
-            limits.append(positive_number(value, field))
+            limits.append(positive_number(value, key))
     if limits and any(not math.isclose(value, limits[0], rel_tol=1e-12, abs_tol=0) for value in limits[1:]):
         raise ValueError(f"Conflicting PC censoring limits: {limits} {unit}")
     sample_limit = measured_limit(row, unit, limits[0] if limits else None)
@@ -119,17 +134,20 @@ def measured_limit(row: dict[str, Any], unit: str, declared: float | None = None
     """Reconcile numeric original/standard censoring qualifiers in the standardized unit."""
     limits = [] if declared is None else [declared]
     for result, unit_field in (("PCSTRESC", "PCSTRESU"), ("PCORRES", "PCORRESU")):
-        qualifier = str(row.get(result) or row.get(result.lower()) or "").strip()
-        if not qualifier.startswith("<"):
+        qualifiers = [text for text in _column_texts(row, result) if _is_qualifier(text)]
+        if not qualifiers:
             continue
-        text = qualifier[1:].strip()
-        if text.upper() in {"LOQ", "LLOQ"}:
-            continue
-        limit = positive_number(text, f"{result} censored result limit")
-        source = str(row.get(unit_field) or row.get(unit_field.lower()) or unit).strip()
-        if source.casefold() != unit.casefold():
-            limit = converted_concentration(limit, source, unit)
-        limits.append(limit)
+        units = _column_texts(row, unit_field)
+        if len({concentration_multiplier(label) for label in units}) > 1:
+            raise ValueError(f"Conflicting {unit_field} units: {units}")
+        source = units[0] if units else unit
+        for qualifier in qualifiers:
+            if not qualifier.startswith("<") or qualifier[1:].strip().upper() in {"LOQ", "LLOQ"}:
+                continue
+            limit = positive_number(qualifier[1:].strip(), f"{result} censored result limit")
+            if source != unit:
+                limit = converted_concentration(limit, source, unit)
+            limits.append(limit)
     if limits and any(not math.isclose(limit, limits[0], rel_tol=1e-12, abs_tol=0) for limit in limits[1:]):
         raise ValueError(f"Censored result disagrees with the sample LLOQ or another qualifier: {limits} {unit}")
     return limits[0] if limits else None

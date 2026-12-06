@@ -301,3 +301,36 @@ source("tools/report_pk_fixture.R")
         result = subprocess.run(["Rscript", "tools/report_pk_fixture.R", "--adpc", str(path),
                                  "--out-dir", str(path.parent)], cwd=ROOT, capture_output=True, text=True)
         assert result.returncode != 0 and message in result.stderr
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_report_counts_flagged_numeric_results_as_scheduled_missing(tmp_path: Path) -> None:
+    flags = [
+        ("mdv", "1"), ("PCMDV", "01.0"), ("BLQ", "Y"), ("CENS", "true"),
+        ("PCSTAT", "NOT DONE"), ("PCSTAT", "BLQ"), ("PCORRES", "BQL"), ("pcstresc", "<0.05"),
+    ]
+    fields = ["USUBJID", "TIME_H", "AVAL", "AVALU", *dict(flags)]
+    quantified = [
+        {"USUBJID": subject, "TIME_H": time, "AVAL": value, "AVALU": "ng/mL"}
+        for subject, peak in [("001", 4), ("1", 8)] for time, value in [(0, 0), (1, peak)]
+    ]
+    excluded = [
+        {"USUBJID": f"M{i}", "TIME_H": 1, "AVALU": "ng/mL", flag: value}
+        for i, (flag, value) in enumerate(flags)
+    ]
+    excluded.append({"USUBJID": "M0", "TIME_H": 2, "AVALU": "unavailable", "PCSTAT": "NOT DONE"})
+    for name, value in (("blank", ""), ("retained", 990)):
+        folder = tmp_path / name
+        path = folder / "ADPC.csv"
+        write_csv(path, quantified + [dict(row, AVAL=value) for row in excluded], fields)
+        subprocess.run(["Rscript", str(ROOT / "tools/report_pk_fixture.R"), "--adpc", str(path),
+                        "--out-dir", str(folder)], cwd=tmp_path, check=True, capture_output=True)
+    outputs = ["concentration_summary.csv", "concentration_profile_linear.png", "concentration_profile_log.png"]
+    for output in outputs:
+        assert (tmp_path / "retained" / output).read_bytes() == (tmp_path / "blank" / output).read_bytes()
+    counts = yaml.safe_load((tmp_path / "retained/REPORT_MANIFEST.yml").read_text())["counts"]
+    assert counts["subjects"] == len(flags) + 2
+    summary = read_csv(tmp_path / "retained/concentration_summary.csv")
+    assert [(r["TIME_H"], r["n"], r["missing"], r["mean"]) for r in summary] == [
+        ("0", "2", "0", "0"), ("1", "2", str(len(flags)), "6"), ("2", "0", "1", ""),
+    ]

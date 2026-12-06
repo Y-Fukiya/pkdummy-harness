@@ -19,7 +19,7 @@ from typing import Any
 import yaml
 
 try:
-    from .assay import is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from .assay import original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
     from .dose_regimen import positive_number
     from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
@@ -27,7 +27,7 @@ try:
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from .simulation_assessment import uses_held_clearance_assumption
 except ImportError:  # direct script invocation
-    from assay import is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from assay import original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
     from dose_regimen import positive_number
     from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
@@ -206,7 +206,8 @@ def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL")
         if simulation_event_id(row) != 0:
             continue
         row_units = [str(value).strip() for field, value in row.items()
-                     if field.lower() in unit_fields and value is not None and str(value).strip()]
+                     if field.lower() in unit_fields and value is not None and str(value).strip()
+                     and not (field.upper() == "PCORRESU" and original_qualifier(row))]
         if row_units:
             declared.update(dict.fromkeys(row_units))
         elif not is_missing_observation(row) and not is_censored_result(row):

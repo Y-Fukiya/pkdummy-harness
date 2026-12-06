@@ -7,6 +7,17 @@
 # ADPC.csv. In repeated-dose mode it preserves the existing Python NCA adapter's
 # NCA_SS_SUMMARY.csv and TROUGH_SUMMARY.csv as the source for ADNCA-like rows.
 
+# Locate the shared observation rules for both Rscript and source() callers.
+script_file <- if (sys.nframe() == 0L) {
+  arg <- grep("^--file=", commandArgs(), value = TRUE)[[1L]]
+  gsub("~+~", " ", sub("^--file=", "", arg), fixed = TRUE)
+} else {
+  callers <- Filter(function(frame) !is.null(frame$ofile), sys.frames())
+  caller <- tail(callers, 1L)[[1L]]
+  if (isTRUE(caller$chdir)) basename(caller$ofile) else caller$ofile
+}
+source(file.path(dirname(normalizePath(script_file)), "adpc_observations.R"), local = TRUE)
+
 args <- commandArgs(trailingOnly = TRUE)
 
 parse_args <- function(args) {
@@ -114,33 +125,21 @@ auc_unit <- function(conc_unit) {
   paste0(unit, "*h")
 }
 
-excluded_adpc_rows <- function(d) {
-  excluded <- rep(FALSE, nrow(d))
-  # Existing PC exports can retain the original status/qualifier beside AVAL.
-  fields <- names(d)[toupper(names(d)) %in% c("MDV", "PCMDV", "BLQ", "CENS", "PCSTAT", "PCORRES", "PCSTRESC")]
-  for (field in fields) {
-    value <- toupper(trimws(as.character(d[[field]])))
-    marked <- switch(toupper(field),
-      PCSTAT = value %in% c("NOT DONE", "BLQ"),
-      PCORRES = , PCSTRESC = value %in% c("BLQ", "BQL") |
-        grepl("^<[[:space:]]*(L?LOQ|[+]?([0-9]*[.][0-9]+|[0-9]+)(E[+-]?[0-9]+)?)$", value),
-      value %in% c("Y", "TRUE") | grepl("^0*1([.]0*)?$", value)
-    )
-    excluded <- excluded | marked
+profile_concentrations <- function(values, units, fallback_unit, unit_column) {
+  units <- trimws(as.character(units))
+  missing_unit <- is.na(units) | !nzchar(units)
+  if (all(missing_unit)) {
+    units <- rep(fallback_unit, length(values))
+  } else if (any(missing_unit)) {
+    stop(paste("Partially labelled concentrations require", unit_column, "on every quantified row."), call. = FALSE)
   }
-  excluded
-}
-
-# Match the concentration units used by the Python NCA input writer.
-concentration_scale <- function(unit) {
-  key <- tolower(gsub(" ", "", unit, fixed = TRUE))
-  key <- gsub("mcg", "ug", key, fixed = TRUE)
-  key <- gsub("[\u00b5\u03bc]", "u", key)
-  scales <- c("ng/ml" = 1000, "ug/ml" = 1, "mg/l" = 1, "mg/ml" = 0.001,
-              "ug/l" = 1000, "ng/l" = 1e6, "g/l" = 0.001, "g/ml" = 1e-6)
-  value <- unname(scales[key])
-  if (anyNA(value)) stop(paste("Unsupported concentration unit:", paste(unique(unit[is.na(value)]), collapse = ", ")), call. = FALSE)
-  value
+  labels <- unique(units)
+  scales <- setNames(concentration_scale(labels), labels)
+  if (anyNA(scales)) stop(paste("Unsupported concentration unit:", paste(labels[is.na(scales)], collapse = ", ")), call. = FALSE)
+  if (length(labels) == 1L) return(list(values = values, unit = labels[[1L]]))
+  values <- values * (concentration_scale("ng/mL") / unname(scales[units]))
+  if (any(!is.finite(values))) stop(paste("Unit conversion produced a non-finite concentration using", unit_column), call. = FALSE)
+  list(values = values, unit = "ng/mL")
 }
 
 read_adpc_records <- function(path) {
@@ -167,21 +166,9 @@ profile_from_adpc <- function(d) {
   }
   if (any(d$CONC_NUM < 0)) stop("ADPC.csv contains negative concentrations after MDV/BLQ filtering.", call. = FALSE)
   if (nrow(d) == 0) stop("No usable concentration rows in ADPC.csv.", call. = FALSE)
-  d$AVALU <- trimws(as.character(coalesce_col(d, "AVALU", "")))
-  missing_unit <- is.na(d$AVALU) | !nzchar(d$AVALU)
-  if (all(missing_unit)) {
-    d$AVALU <- "ng/mL"  # Legacy unitless ADPC convention.
-  } else if (any(missing_unit)) {
-    stop("Partially labelled ADPC concentrations require AVALU on every quantified row.", call. = FALSE)
-  }
-  units <- unique(d$AVALU)
-  unit_scales <- setNames(concentration_scale(units), units)
-  target_unit <- if (length(units) == 1L) units[[1]] else "ng/mL"
-  if (length(units) > 1L) {
-    d$CONC_NUM <- d$CONC_NUM * (concentration_scale(target_unit) / unname(unit_scales[d$AVALU]))
-    if (any(!is.finite(d$CONC_NUM))) stop("Unit conversion produced a non-finite ADPC concentration.", call. = FALSE)
-  }
-  d$AVALU <- target_unit
+  profile <- profile_concentrations(d$CONC_NUM, coalesce_col(d, "AVALU", ""), "ng/mL", "AVALU")
+  d$CONC_NUM <- profile$values
+  d$AVALU <- profile$unit
   # Multiple records at the same nominal time are reduced to their arithmetic
   # mean before NCA.  The original ADPC rows remain untouched on disk.
   pieces <- split(d, paste(d$USUBJID, d$TIME_H_NUM, sep = "\r"))
@@ -603,9 +590,9 @@ main <- function() {
     observed_points <- table(ss$USUBJID)
     expected_by_id <- setNames(expected_points, summary_ids)
     if (any(!is.finite(expected_points)) || any(vapply(names(observed_points), function(id) observed_points[[id]] != expected_by_id[[id]], logical(1)))) stop("NCA_SS_INPUT.csv point counts do not match NCA_SS_SUMMARY.csv N_POINTS.", call. = FALSE)
-    ss_unit <- first_non_missing(coalesce_col(ss, "CONC_UNIT", as.character(plot_unit)))
-    if (is.na(ss_unit) || trimws(as.character(ss_unit)) == "") ss_unit <- plot_unit
-    steady_paths <- plot_profile(ss, opts$out_dir, prefix = "steady_state_profile", x_col = "TAD_H_NUM", y_col = "CONC_NUM", title_suffix = "(repeated dose steady-state interval)", concentration_unit = as.character(ss_unit))
+    ss_profile <- profile_concentrations(ss$CONC_NUM, coalesce_col(ss, "CONC_UNIT", ""), plot_unit, "CONC_UNIT")
+    ss$CONC_NUM <- ss_profile$values
+    steady_paths <- plot_profile(ss, opts$out_dir, prefix = "steady_state_profile", x_col = "TAD_H_NUM", y_col = "CONC_NUM", title_suffix = "(repeated dose steady-state interval)", concentration_unit = ss_profile$unit)
     steady_linear <- unname(steady_paths[["linear"]])
     steady_log <- unname(steady_paths[["log"]])
   }

@@ -361,3 +361,51 @@ def test_nearest_jitter_uses_the_scheduled_dose_as_phase_reference(tmp_path, lab
     assert row["PCTPT"] == ("Pre-dose" if label == "Pre-dose" else "Interval visit")
     with pytest.raises(ValueError, match="crosses the requested"):
         sample_clinical_timepoints(raw, out, seed=3 - seed, **kwargs)
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear"])
+def test_interpolation_cannot_invent_a_measured_bolus_baseline(tmp_path, method):
+    raw, schedule, out = [tmp_path / name for name in ("raw.csv", "schedule.csv", "out.csv")]
+    raw.write_text("ID,time,EVID,DV,DOSE_PHASE\n1,-0.25,0,0,PREDOSE\n"
+                   "1,0,1,,DOSE\n1,0.25,0,100,POSTDOSE\n1,0.75,0,64,POSTDOSE\n")
+    schedule.write_text("NOMTIME_H,TPT\n0,Pre-dose\n")
+    with pytest.raises(ValueError, match="same side of the dose"):
+        sample_clinical_timepoints(raw, out, schedule=load_schedule_csv(schedule), method=method)
+    with pytest.raises(ValueError, match="across a dosing event"):
+        sample_clinical_timepoints(raw, out, times_h=[0], method=method)
+    sample_clinical_timepoints(raw, out, times_h=[0.5], method=method)
+    assert float(read_csv(out)[0]["DV"]) == pytest.approx(82 if method == "linear" else 80)
+
+
+@pytest.mark.parametrize("method", ["linear", "log-linear"])
+@pytest.mark.parametrize(("route", "rate", "infusion_arms", "allowed"), [
+    ("ORAL", "0", set(), True), ("SUBLINGUAL", "0", set(), True),
+    ("SC", "0", set(), True), ("INTRAMUSCULAR", "0", set(), True),
+    ("IV", "10", set(), True), ("INTRAVENOUS", "", {"A"}, True),
+    ("IV", "", {"B"}, False), ("IV_BOLUS", "0", set(), False),
+])
+def test_interpolation_respects_the_route_and_infusion_of_this_arm(tmp_path, method, route, rate, infusion_arms, allowed):
+    raw, out = tmp_path / "sim.csv", tmp_path / "out.csv"
+    raw.write_text(f"ID,time,EVID,ROUTE,RATE,ARM,DV,DOSE_PHASE\n1,0,1,{route},{rate},A,,DOSE\n"
+                   f"1,0,0,{route},0,A,0,PREDOSE\n1,1,0,{route},0,A,8,POSTDOSE\n")
+    kwargs = dict(times_h=[0.25], method=method, infusion_arms=infusion_arms)
+    if allowed:
+        sample_clinical_timepoints(raw, out, **kwargs)
+        row = read_csv(out)[0]
+        assert (row["DV"], row["DOSE_PHASE"]) == ("2", "POSTDOSE")
+    else:
+        with pytest.raises(ValueError, match="same side of the dose"):
+            sample_clinical_timepoints(raw, out, **kwargs)
+
+
+@pytest.mark.parametrize(("time", "raw_phase", "expected"), [("11.5", "Post-dose", "PREDOSE"), ("12.5", "", "POSTDOSE")])
+def test_unlabelled_nearest_at_dose_uses_the_selected_observations_side(tmp_path, time, raw_phase, expected):
+    raw, out = tmp_path / "sim.csv", tmp_path / "out.csv"
+    phase_column = ",PCTPT" if raw_phase else ""
+    sep = "," if raw_phase else ""
+    raw.write_text(f"ID,time,EVID,DV{phase_column}\n1,0,1,{sep}\n1,12,4,{sep}\n1,{time},0,7{sep}{raw_phase}\n")
+    sample_clinical_timepoints(raw, out, times_h=[12], method="nearest", nearest_window_h=0.6)
+    row = read_csv(out)[0]
+    assert (row["TPT"], row["DOSE_PHASE"], row["DV"]) == ("12 h", expected, "7")
+    if raw_phase:
+        assert row["PCTPT"] == "Pre-dose"

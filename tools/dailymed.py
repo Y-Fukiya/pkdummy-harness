@@ -75,6 +75,23 @@ class _StudyRow:
     estimate: tuple[str, str | Decimal, str]
 
 
+def _study_cell(header: str, cell: str) -> Optional[tuple[str, str]]:
+    """Carry the row's explicit stratum into the canonical PK estimate and its evidence."""
+    if re.search(r"\b(?:sex|gender)\b", header, re.I):
+        values = {"m": "male", "male": "male", "men": "male", "f": "female", "female": "female",
+                  "women": "female", "males": "male", "females": "female", "both sexes": "men and women",
+                  "men and women": "men and women", "women and men": "men and women",
+                  "male and female": "men and women", "males and females": "men and women"}
+        sex = values.get(cell.casefold())
+        return ("sex", sex) if sex else None
+    if re.fullmatch(r"(?:study day|day(?: of (?:the )?study)?)(?:\s*\(days?\))?", header, re.I):
+        day = re.fullmatch(r"(?:(?:study )?day\s*)?([+-]?\d+)(\s*\([^()]+\))?", cell, re.I)
+        if not day:
+            return None
+        return "day", str(int(day[1])) + (day[2] or "")
+    return header, cell
+
+
 def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool = True, *,
                                        drug_name: Optional[str] = None, dose_mg: Optional[float] = None) -> str:
     """Extract likely PK-related sections as plain text.
@@ -224,7 +241,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         # 3) Synthesize canonical "PKROW" lines
         start_i = (header_idx + 1) if header_idx is not None else 0
         kv_lines: list[str | _StudyRow] = []
-        skipped_dose = False
+        skipped_condition = False
         for row, _ in rows[start_i:]:
             if not row:
                 continue
@@ -235,19 +252,32 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
                 continue
             if any(j >= len(row) or not row[j] for j in dose_columns + condition_columns):
                 continue
-            conditions = [*heading_terms, *((headers[j].casefold(), row[j].casefold()) for j in population_columns + condition_columns)]
+            # Normalize while the original header and value are distinct. The audit block
+            # below retains both. A column's coding legend (e.g. M/F) is not its row value.
+            strata = {j: _study_cell(headers[j], row[j]) for j in condition_columns}
+            if None in strata.values():
+                skipped_condition = True
+                continue
+            row_context = []
+            conditions = list(heading_terms)
+            for j in context_columns:
+                if j >= len(row) or not row[j]:
+                    continue
+                header, cell = strata.get(j, (headers[j], row[j]))
+                row_context.append(f"{header}: {cell}")
+                if j in population_columns or j in condition_columns:
+                    conditions.append((header.casefold(), cell.casefold()))
             doses = {source_dose_mg(headers[j], row[j]) for j in dose_columns}
             doses.update(heading_doses)
             if doses:
                 if None in doses or len(doses) != 1:
-                    skipped_dose = True
+                    skipped_condition = True
                     continue
                 reported_dose = doses.pop()
                 if dose_mg is not None and reported_dose != Decimal(str(dose_mg)):
-                    skipped_dose = True
+                    skipped_condition = True
                     continue
                 conditions.append(("dose_mg", reported_dose))
-            row_context = [f"{headers[j]}: {row[j]}" for j in context_columns if j < len(row) and row[j]]
             table_context = ", ".join(part for part in [caption, column, *row_context] if part)
             # Try (param, value, unit)
             p = row[param_col] if param_col < len(row) else ""
@@ -289,7 +319,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
             line = f"PKROW: {p_clean} {v} {u}".strip()
             kv_lines.append(_StudyRow(line, tuple(sorted(set(conditions))), kind, estimate) if conditions else line)
 
-        if not kv_lines and skipped_dose:
+        if not kv_lines and skipped_condition:
             kv_lines.append("[[SPL_STUDY_CONDITIONS_FOR_REVIEW]]")
         return [*kv_lines, *audit]
 

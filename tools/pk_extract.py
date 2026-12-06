@@ -39,12 +39,13 @@ def normalize_text(text: str) -> str:
 # numeric patterns
 NUM = r"(?:\d+(?:\.\d+)?|\d*\.\d+)(?:e[-+]?\d+)?"
 RANGE = rf"(?P<lo>{NUM})\s*(?:-|to)\s*(?P<hi>{NUM})"
+MASS_UNIT = r"(?:mg|mcg|[µμu]g|g)"
 PM = rf"(?P<mean>{NUM})\s*(?:\u00b1|\+/-)\s*(?P<sd>{NUM})"
 
 
 def source_dose_mg(header: str, cell: str) -> Optional[Decimal]:
     """Match an absolute dose. A bare number needs an explicit mass unit in the heading."""
-    number = re.fullmatch(rf"({NUM})\s*(mg|mcg|[µμu]g|g)?", cell.strip(), re.I)
+    number = re.fullmatch(rf"({NUM})(?:\s*-?\s*({MASS_UNIT}))?", _DASH.sub("-", cell.strip()), re.I)
     heading = re.fullmatch(
         r"(?:(?:single|oral|administered|study|nominal) )?(?:dose|dosage|strength)"
         r"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*(mg|mcg|[µμu]g|g)\s*[)\]]?)?", header.strip(), re.I
@@ -59,9 +60,10 @@ def source_dose_mg(header: str, cell: str) -> Optional[Decimal]:
 
 def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Decimal]]]:
     """Read explicit dose, study day and treatment qualifiers from a local source statement."""
+    text = _DASH.sub("-", text)
     terms = []
-    for match in re.finditer(r"\b(day|visit|period)\s*[:#]?\s*(\d+)\b", text, re.I):
-        terms.append((match[1].casefold(), match[2]))
+    for match in re.finditer(r"\b(day|visit|period)\s*[:#]?\s*([+-]?\d+)\b", text, re.I):
+        terms.append((match[1].casefold(), str(int(match[2]))))
     for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
                              r"\s*[:=]\s*([^(),;]+)", text, re.I):
         terms.append((match[1].casefold(), match[2].strip().casefold()))
@@ -84,8 +86,14 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
     for cell in re.findall(r"\b(?:sex|gender)\s*:\s*([MF])\b", text, re.I):
         terms.append(("sex", {"m": "male", "f": "female"}[cell.casefold()]))
     # An unlabeled mass (e.g. 10 mg), unlike a bare 10, carries its own units.
-    doses = {source_dose_mg("Dose", match[0]) for match in re.finditer(
-        rf"(?<![\w.]){NUM}\s*(?:mg|mcg|[µμu]g|g)\b(?:\s*/\s*[a-z0-9]+)?", text, re.I)}
+    # A hyphen may join a mass to its unit (10-mg tablet). Ranges and weight-normalized
+    # doses still cannot supply a single absolute dose.
+    doses = set()
+    for mass in re.finditer(
+        rf"(?<![\w.])(?:(?P<lower>{NUM})\s*(?:-|(?:-\s*)?(?:to|or|and)\b)\s*)?{NUM}\s*-?\s*{MASS_UNIT}\b"
+        r"(?P<denominator>\s*(?:/|per\s+)\s*[a-z0-9]+)?", text, re.I
+    ):
+        doses.add(None if mass["lower"] or mass["denominator"] else source_dose_mg("Dose", mass[0]))
     for match in re.finditer(rf"\b((?:dose|strength)\s*\((?:mg|mcg|[µμu]g|g)\))\s*:\s*({NUM})\b", text, re.I):
         doses.add(source_dose_mg(match[1], match[2]))
     return terms, doses

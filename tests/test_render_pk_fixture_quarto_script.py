@@ -51,21 +51,22 @@ def has_ggplot2() -> bool:
 def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: Path) -> None:
     adpc = tmp_path / "analysis_inputs" / "ADPC.csv"
     write_demo_adpc(adpc)
-    out_dir = tmp_path / "quarto_report"
+    relative_output = Path("new reports") / "PK fixture"
+    out_dir = tmp_path / relative_output
 
     completed = subprocess.run(
         [
             "Rscript",
-            "tools/render_pk_fixture_quarto.R",
+            str(ROOT / "tools/render_pk_fixture_quarto.R"),
             "--adpc",
             str(adpc),
             "--out-dir",
-            str(out_dir),
+            str(relative_output),
             "--title",
             "Demo Quarto PK Fixture Report",
             "--no-render",
         ],
-        cwd=ROOT,
+        cwd=tmp_path,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -92,7 +93,7 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
     assert manifest["purpose"] == "pk_fixture_quarto_docx_report"
     assert manifest["status"] == "OK"
     assert manifest["render"]["docx_rendered"] is False
-    assert manifest["outputs"]["qmd"].endswith("pk_fixture_report.qmd")
+    assert Path(manifest["outputs"]["qmd"]) == out_dir.resolve() / "pk_fixture_report.qmd"
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
@@ -102,31 +103,43 @@ def test_render_pk_fixture_quarto_can_render_docx_when_quarto_is_available(tmp_p
 
     adpc = tmp_path / "analysis_inputs" / "ADPC.csv"
     write_demo_adpc(adpc)
-    out_dir = tmp_path / "quarto_report"
+    relative_output = Path("new reports") / "PK fixture"
+    out_dir = tmp_path / relative_output
 
     completed = subprocess.run(
         [
             "Rscript",
-            "tools/render_pk_fixture_quarto.R",
+            str(ROOT / "tools/render_pk_fixture_quarto.R"),
             "--adpc",
             str(adpc),
             "--out-dir",
-            str(out_dir),
+            str(relative_output),
             "--title",
             "Demo Quarto PK Fixture Report",
         ],
-        cwd=ROOT,
+        cwd=tmp_path,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
     )
 
-    if completed.returncode != 0 and (
-        "Quarto CLI is required" in completed.stdout or "Quarto DOCX render failed" in completed.stdout
-    ):
-        pytest.skip(f"Quarto docx rendering is not available in this environment:\n{completed.stdout}")
+    if completed.returncode != 0 and "Quarto DOCX render failed" in completed.stdout:
+        probe = tmp_path / "probe.qmd"
+        probe.write_text("DOCX rendering check.\n", encoding="utf-8")
+        control = subprocess.run(
+            ["quarto", "render", probe.name, "--to", "docx"],
+            cwd=tmp_path,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        if control.returncode != 0:
+            pytest.skip(f"Quarto could not render a minimal DOCX:\n{control.stdout}")
     assert completed.returncode == 0, completed.stdout
     assert (out_dir / "pk_fixture_report.docx").exists()
     manifest = yaml.safe_load((out_dir / "QUARTO_REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
     assert manifest["render"]["docx_rendered"] is True
+    log_path = out_dir.resolve() / "quarto_render.log"
+    assert Path(manifest["outputs"]["quarto_render_log"]) == log_path
+    assert log_path.is_file()

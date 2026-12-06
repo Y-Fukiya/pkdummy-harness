@@ -26,12 +26,12 @@ from typing import Any
 import yaml
 
 try:
-    from assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
+    from assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
     from pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
+    from tools.assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
     from tools.pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
@@ -236,9 +236,13 @@ def _pc_result(
     result = value
     if blq:
         result = f"<{threshold}" if threshold else "BLQ"
+    original = original_qualifier(row) if censored else None
+    original_result, original_unit = original or (result, "")
     return {
-        "PCORRES": result,
+        "PCORRES": original_result if original_unit else result,
+        "PCORRESU": original_unit or unit,
         "PCSTRESC": result,
+        "PCSTRESU": unit,
         "PCSTRESN": "" if blq else value,
         "PCLLOQ": threshold,
         "PCSTAT": "NOT DONE" if not_done else "",
@@ -542,24 +546,11 @@ def _row_value_case_insensitive(row: dict[str, str], keys: list[str]) -> str:
 
 
 def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str | None, default_unit: str) -> str:
-    unit = _row_value_case_insensitive(
-        row,
-        [
-            f"{conc_col}_UNIT",
-            f"{conc_col}U",
-            "CONC_UNIT",
-            "CONCU",
-            "DV_UNIT",
-            "DVU",
-            "CP_UNIT",
-            "CPU",
-            "IPRED_UNIT",
-            "IPREDU",
-            "PCSTRESU",
-            "PCORRESU",
-            "UNIT",
-        ],
-    )
+    fields = [f"{conc_col}_UNIT", f"{conc_col}U", "CONC_UNIT", "CONCU", "DV_UNIT", "DVU",
+              "CP_UNIT", "CPU", "IPRED_UNIT", "IPREDU", "PCSTRESU"]
+    if not original_qualifier(row):
+        fields.append("PCORRESU")
+    unit = _row_value_case_insensitive(row, [*fields, "UNIT"])
     if not _is_blank(conc_unit):
         requested = str(conc_unit).strip()
         if unit and unit.casefold() != requested.casefold():
@@ -668,8 +659,6 @@ def _make_pc(
             "PCTESTCD": "DRUGCONC",
             "PCTEST": "Drug Concentration",
             **_pc_result(conc, unit, lloq, sample=row),
-            "PCORRESU": unit,
-            "PCSTRESU": unit,
             "PCDTC": _iso_from_hours(study_start, time_h) if time_h is not None else "",
             "PCTPT": row.get("TPT") or "",
             "PCTPTNUM": row.get("TPTNUM") or "",
@@ -844,11 +833,11 @@ def _fill_existing_pc_skeleton(
             effective_lloq = lloq
             if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
                 effective_lloq = (positive_number(row["PCLLOQ"], "PCLLOQ"), row.get("PCSTRESU") or unit)
+            result = _pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample)
             for unit_field in ("PCORRESU", "PCSTRESU"):
                 existing_unit = str(row.get(unit_field) or "").strip()
-                if existing_unit and existing_unit.casefold() != unit.casefold():
-                    raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {unit!r}.")
-            result = _pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample)
+                if existing_unit and existing_unit.casefold() != result[unit_field].casefold():
+                    raise ValueError(f"Existing PC {unit_field} {existing_unit!r} differs from sample unit {result[unit_field]!r}.")
             row.update(result)
             if overwrite_existing_pc_conc:
                 for field in row:

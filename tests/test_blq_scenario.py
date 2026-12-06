@@ -111,6 +111,37 @@ def test_unused_legacy_zero_does_not_mask_a_sample_limit():
     assert _pc_result(8, "ng/mL", None, sample=rows[3])["PCORRES"] == "<12"
 
 
+@pytest.mark.parametrize("flags", [
+    {"CENS": " ", "cens": "1"}, {"BLQ": "0", "blq": "Y"}, {"PCSTAT": " ", "pcstat": "BLQ"},
+    {"PCSTRESC": " ", "pcstresc": "<1"}, {"PCORRES": " ", "pcorres": "BQL"},
+])
+def test_merged_column_does_not_mask_an_explicit_censoring_flag(flags):
+    from tools.validate_simulation import compute_subject_metrics
+
+    rows = [{"ID": 1, "TIME": t, "CP": c} for t, c in enumerate([8, 4, 2, 1])]
+    assert compute_subject_metrics(rows)["1"].half_life_h == pytest.approx(1)
+    rows[-1].update(flags)
+    assert compute_subject_metrics(rows)["1"].half_life_h is None
+    result = _pc_result(1, "ng/mL", None, sample=rows[-1])
+    assert result["PCSTRESN"] == "" and result["PCSTAT"] == ""
+
+
+@pytest.mark.parametrize(("extra", "error"), [
+    ({"PCORRESU": "IU/mL"}, "Unsupported concentration unit"),
+    ({"pcorresu": "mg/mL"}, "Conflicting PCORRESU units"),
+    ({"pcorres": "<10"}, "disagrees"),
+    ({"PCLLOQ": ".008"}, "disagrees"),
+    ({"DV_UNIT": "ng/mL"}, "Mixed concentration units"),
+])
+def test_original_qualifier_does_not_hide_invalid_units_or_conflicting_limits(extra, error):
+    from tools.validate_simulation import compute_subject_metrics
+
+    row = {"ID": "01", "TIME": 1, "CP": ".009", "CONC_UNIT": "ug/mL",
+           "PCORRES": "<9", "PCORRESU": "ng/mL", **extra}
+    with pytest.raises(ValueError, match=error):
+        compute_subject_metrics([row])
+
+
 @pytest.mark.parametrize(("limits", "error"), [
     ({"PCLLOQ": 0}, "finite positive"), ({"LLOQ": -1}, "finite positive"),
     ({"PCLLOQ": "NaN"}, "finite positive"), ({"LLOQ": "inf"}, "finite positive"),

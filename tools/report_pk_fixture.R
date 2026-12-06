@@ -1,5 +1,16 @@
 #!/usr/bin/env Rscript
 
+# Locate the shared observation rules for both Rscript and source() callers.
+script_file <- if (sys.nframe() == 0L) {
+  arg <- grep("^--file=", commandArgs(), value = TRUE)[[1L]]
+  gsub("~+~", " ", sub("^--file=", "", arg), fixed = TRUE)
+} else {
+  callers <- Filter(function(frame) !is.null(frame$ofile), sys.frames())
+  caller <- tail(callers, 1L)[[1L]]
+  if (isTRUE(caller$chdir)) basename(caller$ofile) else caller$ofile
+}
+source(file.path(dirname(normalizePath(script_file)), "adpc_observations.R"), local = TRUE)
+
 args <- commandArgs(trailingOnly = TRUE)
 
 parse_args <- function(args) {
@@ -236,15 +247,9 @@ plot_concentrations <- function(adpc, out_dir) {
     if (any(missing_unit)) stop("A partially labelled concentration profile requires AVALU for every plotted value.", call. = FALSE)
     label_unit <- units[[1]]
     if (length(unique(units)) > 1L) {
-      # Concentrations per mg/L, matching the mixed-unit conversion in make_adnca.R.
-      scales <- c("ng/ml" = 1000, "ug/ml" = 1, "mg/l" = 1, "mg/ml" = 0.001,
-                  "ug/l" = 1000, "ng/l" = 1e6, "g/l" = 0.001, "g/ml" = 1e-6)
-      key <- tolower(gsub(" ", "", units, fixed = TRUE))
-      key <- gsub("mcg", "ug", key, fixed = TRUE)
-      key <- gsub("[\u00b5\u03bc]", "u", key)
-      factors <- unname(scales[key])
+      factors <- concentration_scale(units)
       if (anyNA(factors)) stop(paste("Cannot combine concentration units:", paste(unique(units), collapse = ", ")), call. = FALSE)
-      plot_df$AVAL_NUM <- plot_df$AVAL_NUM * (1000 / factors)
+      plot_df$AVAL_NUM <- plot_df$AVAL_NUM * (concentration_scale("ng/mL") / factors)
       if (any(!is.finite(plot_df$AVAL_NUM))) stop("Non-finite concentration after unit conversion.", call. = FALSE)
       label_unit <- "ng/mL"
     }
@@ -387,6 +392,8 @@ main <- function() {
     keep <- is.na(adpc$PARAMCD) | adpc$PARAMCD == "" | adpc$PARAMCD == "CONC"
     concentrations <- adpc[keep, , drop = FALSE]
   }
+  # Keep scheduled records for the missing count even when a legacy AVAL is present.
+  concentrations$AVAL[excluded_adpc_rows(concentrations)] <- NA
   conc_summary <- concentration_summary(concentrations)
 
   subject_numeric_path <- file.path(opts$out_dir, "subject_numeric_summary.csv")

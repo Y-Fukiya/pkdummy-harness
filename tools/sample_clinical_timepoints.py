@@ -215,12 +215,26 @@ def _crosses_dose(
     return first < stop
 
 
+def _collection_phase(time: float, phase: str, reference: float | None) -> str:
+    if reference is None or time == reference:
+        return phase
+    return "PREDOSE" if time < reference else "POSTDOSE"
+
+
+def _with_collection_phase(row: dict[str, str], phase: str) -> dict[str, str]:
+    reported = dose_phase(row.get("PCTPT"))
+    if not phase or (phase == row.get("DOSE_PHASE") and (not reported or reported == phase)):
+        return row
+    result = {**row, "DOSE_PHASE": phase}
+    if reported and reported != phase:
+        result["PCTPT"] = "Pre-dose" if phase == "PREDOSE" else "Post-dose"
+    return result
+
+
 def _find_nearest(
     rows: list[dict[str, str]], time_col: str, target_time: float, max_window_h: float | None,
     requested_phase: str, doses: list[float], nominal_dose: float | None,
 ) -> dict[str, str]:
-    if nominal_dose is not None and _crosses_dose(nominal_dose, requested_phase, target_time, "", doses):
-        raise ValueError(f"Actual sampling time {target_time:g} h crosses the requested {requested_phase} dose at {nominal_dose:g} h.")
     best = None
     best_key = (True, math.inf)
     for row in rows:
@@ -229,12 +243,11 @@ def _find_nearest(
         if max_window_h is not None and distance > max_window_h:
             continue
         phase = row.get("DOSE_PHASE", "")
-        collection_phase = phase
+        collection_phase = _collection_phase(source_time, phase, nominal_dose)
         if nominal_dose is not None and source_time != nominal_dose:
             # An interval sample is post-dose relative to its preceding dose and
             # pre-dose relative to its following dose. At the dose itself the
             # explicitly recorded ordering, including an unknown order, applies.
-            collection_phase = "PREDOSE" if source_time < nominal_dose else "POSTDOSE"
             if phase == "POSTDOSE" and not bisect_right(doses, source_time):
                 continue
             if phase == "PREDOSE" and bisect_left(doses, source_time) == len(doses):
@@ -251,11 +264,9 @@ def _find_nearest(
     if best is None:
         window = f" within {max_window_h:g} h" if max_window_h is not None else ""
         raise ValueError(f"No compatible source row{window} for nearest sampling at {target_time:g} h.")
-    if nominal_dose is not None and requested_phase != best.get("DOSE_PHASE"):
-        best = {**best, "DOSE_PHASE": requested_phase}
-        reported_phase = dose_phase(best.get("PCTPT"))
-        if reported_phase and reported_phase != requested_phase:
-            best["PCTPT"] = "Pre-dose" if requested_phase == "PREDOSE" else "Post-dose"
+    if nominal_dose is not None:
+        phase = requested_phase or _collection_phase(float(best[time_col]), best.get("DOSE_PHASE", ""), nominal_dose)
+        return _with_collection_phase(best, phase)
     return best
 
 
@@ -263,6 +274,10 @@ def _bracket_rows(
     rows: list[dict[str, str]],
     time_col: str,
     target_time: float,
+    requested_phase: str,
+    doses: list[float],
+    nominal_dose: float | None,
+    continuous_times: set[float],
 ) -> tuple[dict[str, str], dict[str, str]]:
     exact = _find_exact(rows, time_col, target_time)
     if exact is not None:
@@ -272,17 +287,30 @@ def _bracket_rows(
     after: dict[str, str] | None = None
     for row in rows:
         row_time = float(row[time_col])
+        phase = row.get("DOSE_PHASE", "")
+        if row_time in doses:
+            # Continuous central concentrations can use either endpoint side.
+            # A bolus needs its observed side or a documented right limit.
+            right_limit = row_time == 0 < target_time and _to_float(row.get("IPRED_0PLUS")) is not None
+            if row_time in continuous_times or right_limit:
+                phase = ""
+        side = _collection_phase(row_time, phase, nominal_dose)
+        if requested_phase and side in {"PREDOSE", "POSTDOSE"} and side != requested_phase:
+            continue
+        if _crosses_dose(row_time, phase, target_time, requested_phase, doses):
+            continue
         if row_time < target_time:
             before = row
         elif row_time > target_time:
             after = row
             break
     if before is None or after is None:
-        first = float(rows[0][time_col])
-        last = float(rows[-1][time_col])
-        raise ValueError(
-            f"Requested time {target_time:g} h is outside available range {first:g}-{last:g} h."
-        )
+        first, last = float(rows[0][time_col]), float(rows[-1][time_col])
+        if not first <= target_time <= last:
+            raise ValueError(f"Requested time {target_time:g} h is outside available range {first:g}-{last:g} h.")
+        raise ValueError(f"No observations bracket {target_time:g} h on the same side of the dose.")
+    if bisect_right(doses, float(before[time_col])) < bisect_left(doses, float(after[time_col])):
+        raise ValueError(f"Cannot interpolate across a dosing event at the requested time {target_time:g} h.")
     return before, after
 
 
@@ -341,7 +369,12 @@ def _merge_row(
         if "IPRED_0PLUS" in row:
             row["IPRED_0PLUS"] = ""
         if lower is not upper and "DOSE_PHASE" in row:
-            row["DOSE_PHASE"] = "POSTDOSE" if target_time > 0 else ""
+            if lower.get("DOSE_PHASE") == upper.get("DOSE_PHASE") and dose_phase(lower.get("DOSE_PHASE")):
+                row["DOSE_PHASE"] = lower["DOSE_PHASE"]
+            else:
+                row["DOSE_PHASE"] = "POSTDOSE" if target_time > 0 else ""
+    if lower is upper and lower.get("DOSE_PHASE"):
+        row["DOSE_PHASE"] = lower["DOSE_PHASE"]
     for evid_col in ("evid", "EVID"):
         if evid_col in row:
             row[evid_col] = "0"
@@ -362,45 +395,36 @@ def _sample_one(
     requested_phase: str,
     doses: list[float],
     nominal_dose: float | None,
+    continuous_times: set[float],
 ) -> dict[str, str]:
+    if nominal_dose is not None and requested_phase and _crosses_dose(nominal_dose, requested_phase, target_time, "", doses):
+        raise ValueError(f"Actual sampling time {target_time:g} h crosses the requested {requested_phase} dose at {nominal_dose:g} h.")
     if method == "exact":
-        exact = _find_exact(rows, time_col, target_time)
-        if exact is None:
+        observed = _find_exact(rows, time_col, target_time)
+        if observed is None:
             raise ValueError(f"No exact source row at requested time {target_time:g} h.")
-        return _merge_row(
-            lower=exact,
-            upper=exact,
-            target_time=target_time,
-            time_col=time_col,
-            fieldnames=fieldnames,
-            method=method,
-        )
-    if method == "nearest":
+        lower = upper = observed
+    elif method == "nearest":
         eligible = rows
         if target_time > 0 and rows[0].get("IPRED_0PLUS"):
             eligible = [row for row in rows if float(row[time_col]) > 0]
             if not eligible:
                 raise ValueError("No postdose observation available for nearest sampling after the IV bolus.")
-        nearest = _find_nearest(eligible, time_col, target_time, nearest_window_h, requested_phase, doses, nominal_dose)
-        return _merge_row(
-            lower=nearest,
-            upper=nearest,
-            target_time=target_time,
-            time_col=time_col,
-            fieldnames=fieldnames,
-            method=method,
-        )
-    if method in {"linear", "log-linear"}:
-        lower, upper = _bracket_rows(rows, time_col, target_time)
-        return _merge_row(
-            lower=lower,
-            upper=upper,
-            target_time=target_time,
-            time_col=time_col,
-            fieldnames=fieldnames,
-            method=method,
-        )
-    raise ValueError(f"Unsupported sampling method: {method}")
+        lower = upper = _find_nearest(eligible, time_col, target_time, nearest_window_h, requested_phase, doses, nominal_dose)
+    elif method in {"linear", "log-linear"}:
+        lower, upper = _bracket_rows(rows, time_col, target_time, requested_phase, doses, nominal_dose, continuous_times)
+    else:
+        raise ValueError(f"Unsupported sampling method: {method}")
+
+    sampled = _merge_row(lower=lower, upper=upper, target_time=target_time, time_col=time_col,
+                        fieldnames=fieldnames, method=method)
+    if method == "nearest":
+        return sampled  # The selected source was already referenced to the dose.
+    if lower is upper:
+        phase = _collection_phase(float(lower[time_col]), sampled.get("DOSE_PHASE", ""), nominal_dose)
+    else:
+        phase = requested_phase or _collection_phase(target_time, sampled.get("DOSE_PHASE", ""), nominal_dose)
+    return _with_collection_phase(sampled, phase)
 
 
 def _actual_time(
@@ -417,15 +441,19 @@ def _actual_time(
 
 def _prepare_dose_phases(
     rows: list[dict[str, str]], fieldnames: list[str], time_col: str, legacy_bolus_arms: set[str] | None,
-) -> dict[str, list[float]]:
+    infusion_arms: set[str],
+) -> tuple[dict[str, list[float]], dict[str, set[float]]]:
     doses: dict[str, set[float]] = defaultdict(set)
     tied_orders: dict[tuple[str, float], list[float]] = defaultdict(list)
+    rates: dict[tuple[str, float], list[float | None]] = defaultdict(list)
+    continuous_times: dict[str, set[float]] = defaultdict(set)
     for row in rows:
         if simulation_event_id(row) in {1, 4}:
             subject = simulation_subject_id(row)
             time = _to_float(row[time_col])
             if subject and time is not None and math.isfinite(time):
                 doses[subject].add(time)
+                rates[subject, time].append(_to_float(row.get("RATE") or row.get("rate")))
                 order = _to_float(row.get("ROW_ORDER"))
                 if order is not None and math.isfinite(order):
                     tied_orders[subject, time].append(order)
@@ -441,6 +469,20 @@ def _prepare_dose_phases(
         time = _to_float(row[time_col])
         if not subject or time is None:
             continue
+        if time == 0 or time in doses.get(subject, set()):
+            route = str(row.get("ROUTE") or row.get("EXROUTE") or "").strip().upper().replace("_", " ")
+            continuous = route in {
+                "PO", "ORAL", "SL", "SUBLINGUAL", "SC", "SUBCUTANEOUS", "IM", "INTRAMUSCULAR",
+                "IV INFUSION", "INTRAVENOUS INFUSION",
+            }
+            if route in {"", "IV", "INTRAVENOUS"}:
+                recorded = rates.get((subject, time), [])
+                known_rates = [rate for rate in recorded if rate is not None]
+                continuous = (bool(recorded) and all(rate is not None and rate > 0 for rate in recorded)) or (
+                    row.get("ARM") in infusion_arms and all(rate > 0 for rate in known_rates)
+                )
+            if continuous:
+                continuous_times[subject].add(time)
         explicit = {dose_phase(row.get(field)) for field in ("DOSE_PHASE", "TPT", "PCTPT")} - {""}
         order = _to_float(row.get("ROW_ORDER"))
         dose_orders = tied_orders.get((subject, time))
@@ -459,7 +501,7 @@ def _prepare_dose_phases(
             has_phase = True
     if has_phase and "DOSE_PHASE" not in fieldnames:
         fieldnames.append("DOSE_PHASE")
-    return {subject: sorted(times) for subject, times in doses.items()}
+    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times
 
 
 def sample_clinical_timepoints(
@@ -474,6 +516,7 @@ def sample_clinical_timepoints(
     seed: int = 20260217,
     predose_mdv1: bool = False,
     legacy_bolus_arms: set[str] | None = None,
+    infusion_arms: set[str] | None = None,
 ) -> SamplingResult:
     sim_path = Path(sim_csv)
     out_path = Path(out_csv)
@@ -499,7 +542,9 @@ def sample_clinical_timepoints(
                 row[key] = "" if hours is None else str(hours)
             for key in unit_columns:
                 row[key] = "h"
-    doses_by_subject = _prepare_dose_phases(rows, fieldnames, time_col, legacy_bolus_arms)
+    doses_by_subject, continuous_by_subject = _prepare_dose_phases(
+        rows, fieldnames, time_col, legacy_bolus_arms, infusion_arms or set(),
+    )
     grouped = _group_observations(rows, time_col=time_col)
 
     rng = random.Random(seed)
@@ -531,6 +576,7 @@ def sample_clinical_timepoints(
                 )
             actual_times.add(actual_time)
             label_phase = dose_phase(point.tpt)
+            reference = next((time for time in (point.nominal_time_h, target_time) if time in recorded_doses), None)
             sampled = _sample_one(
                 subject_rows,
                 time_col=time_col,
@@ -540,7 +586,8 @@ def sample_clinical_timepoints(
                 nearest_window_h=nearest_window_h,
                 requested_phase=label_phase,
                 doses=doses,
-                nominal_dose=point.nominal_time_h if label_phase and point.nominal_time_h in recorded_doses else None,
+                nominal_dose=reference,
+                continuous_times=continuous_by_subject.get(subject_id, set()),
             )
             sampled["NOMTIME_H"] = _format_float(point.nominal_time_h)
             sampled["TIME_H"] = actual_time
@@ -573,6 +620,8 @@ def sample_clinical_timepoints(
                     sampled[field] = "1"
             out_rows.append(sampled)
 
+    if "DOSE_PHASE" not in out_fields and any("DOSE_PHASE" in row for row in out_rows):
+        out_fields.append("DOSE_PHASE")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=out_fields)

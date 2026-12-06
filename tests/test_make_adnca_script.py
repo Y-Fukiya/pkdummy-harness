@@ -342,6 +342,22 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
     unit_adnca = read_csv(unit_out / "ADNCA.csv")
     assert {row["AVALU"] for row in unit_adnca if row["PARAMCD"] in {"CMAXSS", "TRG24H"}} == {"mg/L"}
 
+    # Re-express one steady-state value in µg/mL without changing the physical profile.
+    mixed_input = [row.copy() for row in ss_input_rows]
+    mixed_input[1].update(DV=0.02, IPRED=0.02, CONC_UNIT="µg/mL")
+    write_csv(analysis / "NCA_SS_INPUT.csv", mixed_input, ss_input_fields)
+    mixed_out = tmp_path / "mixed_adnca"
+    mixed = run_adnca(["--analysis-dir", str(analysis), "--out-dir", str(mixed_out)])
+    assert mixed.returncode == 0, mixed.stdout
+    for name in ("ADNCA.csv", "ADNCA_WIDE.csv", "steady_state_profile_linear.png", "steady_state_profile_log.png"):
+        assert (mixed_out / name).read_bytes() == (out_dir / name).read_bytes()
+
+    for label, error in (("", "require CONC_UNIT"), ("pmol/L", "Unsupported concentration unit")):
+        mixed_input[1]["CONC_UNIT"] = label
+        write_csv(analysis / "NCA_SS_INPUT.csv", mixed_input, ss_input_fields)
+        invalid = run_adnca(["--analysis-dir", str(analysis), "--out-dir", str(tmp_path / "invalid_units")])
+        assert invalid.returncode != 0 and error in invalid.stdout
+
     ss_input_rows[0]["DV"] = -1
     write_csv(analysis / "NCA_SS_INPUT.csv", ss_input_rows, ss_input_fields)
     negative_plot = run_adnca(["--analysis-dir", str(analysis), "--out-dir", str(tmp_path / "negative_plot")])

@@ -164,8 +164,8 @@ main <- function() {
     opts$adpc <- file.path(opts$analysis_dir, "ADPC.csv")
   }
   opts$adpc <- normalizePath(opts$adpc, mustWork = TRUE)
-  opts$out_dir <- normalizePath(opts$out_dir, mustWork = FALSE)
   dir.create(opts$out_dir, recursive = TRUE, showWarnings = FALSE)
+  opts$out_dir <- normalizePath(opts$out_dir, mustWork = TRUE)
 
   if (is.null(opts$template)) {
     opts$template <- file.path(root, "templates", "pk_fixture_report.qmd")

@@ -283,8 +283,14 @@ def run_workflow(
     else:
         regimen = _load_yaml(spec_path).get("regimen") or {}
         legacy_bolus_arms = set()
-        if str(regimen.get("route", "")).lower() in {"iv", "iv_bolus", "intravenous"}:
-            legacy_bolus_arms = {name for name, arm in (regimen.get("arms") or {}).items() if not float(arm.get("infusion_h") or 0)}
+        infusion_arms = set()
+        route = str(regimen.get("route", "")).lower()
+        if route in {"iv", "iv_bolus", "iv_infusion", "intravenous"}:
+            for name, arm in (regimen.get("arms") or {}).items():
+                if float(arm.get("infusion_h") or 0) > 0:
+                    infusion_arms.add(name)
+                elif route != "iv_infusion":
+                    legacy_bolus_arms.add(name)
         with tempfile.TemporaryDirectory(prefix="pkdummy-sampling-") as temp_dir:
             staged_samples = Path(temp_dir) / clinical_samples.name
             sampling_result = sample_clinical_timepoints(
@@ -297,6 +303,7 @@ def run_workflow(
                 seed=seed,
                 predose_mdv1=predose_mdv1,
                 legacy_bolus_arms=legacy_bolus_arms,
+                infusion_arms=infusion_arms,
             )
             reserve_run_directory(out_path)
             raw_dir.mkdir()

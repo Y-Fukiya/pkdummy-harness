@@ -24,10 +24,10 @@ make regen-index-check  # INDEX.csv が rebuild_index.py と一致するか確�
 make harness-check      # validate + test + regen-index-check
 ```
 
-依存関係を入れる場合:
+開発・検証に使う依存関係（pytest を含む）をインストールします。
 
 ```bash
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-dev.txt
 ```
 
 ## 作業パターン

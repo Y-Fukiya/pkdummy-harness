@@ -35,7 +35,7 @@ flowchart LR
 リポジトリ直下で実行します。
 
 ```bash
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-dev.txt
 make harness-check
 ```
 
@@ -446,13 +446,13 @@ Rscript tools/report_pk_fixture.R \
 | `concentration_profile_log.png` | log10濃度スケールのggplot。非陽性濃度は除外 |
 | `REPORT_MANIFEST.yml` | 入力、出力、件数、安全策 |
 
-濃度の集計表は採血時点と入力単位ごとに計算します。濃度図では、対応する質量濃度単位が混在する場合、各点を `ng/mL` に換算して平均を求めます。描画する全行で単位が空なら軸の単位を省略します。一部だけが空の場合や換算できない組み合わせではエラーになります。
+濃度の集計表は採血時点と入力単位ごとに計算します。欠測または定量下限未満と記録された行は、外部ADPCに数値が残っていても欠測件数に含め、平均と濃度図から除外します。濃度図では、対応する質量濃度単位が混在する場合、各点を `ng/mL` に換算して平均を求めます。描画する全行で単位が空なら軸の単位を省略します。一部だけが空の場合や換算できない組み合わせではエラーになります。
 
 このレポートはfixture確認用です。submission-ready ADaMレポート、VPC/GOF、臨床薬理モデル妥当化の代替ではありません。
 
 ### ADNCA-likeデータと濃度プロットを作る場合
 
-`tools/make_adnca.R` は、単回投与と反復投与で入力経路を分けた軽量のADNCA-like出力を作ります。単回投与は `ADPC.csv` を再計算し、反復投与は既存の `NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を取り込みます。いずれも同じ `ADPC.csv` から被験者別濃度プロット（linear/log）を作り、反復投与では `NCA_SS_INPUT.csv` の定常状態区間プロットも作ります。
+`tools/make_adnca.R` は、単回投与と反復投与で入力経路を分けた軽量のADNCA-like出力を作ります。単回投与は `ADPC.csv` を再計算し、反復投与は既存の `NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を取り込みます。いずれも同じ `ADPC.csv` から被験者別濃度プロット（linear/log）を作り、反復投与では `NCA_SS_INPUT.csv` の定常状態区間プロットも作ります。区間プロットは各行の `CONC_UNIT` を読み、単位が混在する場合は ng/mL に換算します。全行で単位が未記載ならADPCのプロット単位を使い、一部だけ未記載ならエラーになります。
 
 ADPCの濃度単位（`AVALU`）が混在する場合は、`NCA_INPUT.csv` と同じ ng/mL に換算してから、同時点の平均、単回投与のNCA、濃度プロットを計算します。単位が1種類ならその単位を使います。定量対象の全行で単位が未記載の旧ADPCは ng/mL として読み、一部の定量行だけが単位未記載の場合はエラーにします。`MDV=1`、`BLQ=1`、`PCSTAT=NOT DONE` の行はADPCから作るNCAとプロットの両方で除外し、実測された濃度0は残します。旧形式の `PCMDV`、`CENS`、`PCSTAT=BLQ`、元のPC結果の定量下限未満表記も認識します。
 

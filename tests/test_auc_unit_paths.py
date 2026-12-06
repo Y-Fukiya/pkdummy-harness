@@ -146,3 +146,30 @@ def test_analytical_units_survive_assay_and_poppk_exports(tmp_path: Path, legacy
     assert result_rows[6]["CONC_UNIT"] == "ug/mL"
     assert float(result_rows[6]["DV"]) == pytest.approx(float(pc[1]["PCSTRESN"]))
     assert float(result_rows[672]["LIMIT"]) == 4 and result_rows[672]["CENS"] == "1"
+
+
+@pytest.mark.parametrize("explicit_unit", [True, False])
+def test_original_censoring_qualifier_has_its_own_unit_in_both_reports(tmp_path: Path, explicit_unit: bool):
+    spec = _write(tmp_path, "spec_pk1_iv.yml", _BIOLOGIC_SPEC)
+    pk = _write(tmp_path, "pk.yml", {})
+    targets = _write(tmp_path, "targets.yml", {"targets": {"t_half": {"value": 1, "unit": "h"}}})
+    sim = tmp_path / "sim.csv"
+    rows = [{"ID": "1", "TIME_H": t, "CP": c, "DV": c, "CONC_UNIT": "ug/mL" if explicit_unit else "",
+             "PCORRES": "", "PCORRESU": "", "ARM": "A"}
+            for t, c in enumerate([.072, .036, .018, .009])]
+    rows[-1].update(PCORRES="<9", PCORRESU="ng/mL")
+    with sim.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    output = tmp_path / "workflow"
+    standalone = validate_simulation(sim, pk, targets, spec_yml=spec)
+    workflow = run_workflow(sim_full_csv=sim, out_dir=output, spec_yml=spec, pk_yml=pk, targets_yml=targets,
+                            times_h=[0, 1, 2, 3], method="exact")
+    assert standalone.status == workflow.status == "WARN"
+    assert standalone.subject_metrics["1"].half_life_h is None
+    pc = read_csv_rows(output / "sdtm_like/PC.csv")[-1]
+    assert (pc["PCORRES"], pc["PCORRESU"], pc["PCSTRESC"], pc["PCSTRESU"]) == (
+        "<9", "ng/mL", "<0.009", "ug/mL")
+    nca = read_csv_rows(output / "analysis_inputs/NCA_INPUT.csv")[-1]
+    assert (nca["BLQ"], nca["CONC"], nca["LLOQ"]) == ("1", "", "0.009")

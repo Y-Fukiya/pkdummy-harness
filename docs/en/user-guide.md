@@ -43,7 +43,7 @@ The repository maintains drug templates, validation tools, a collection and upda
 Run the commands from the repository root.
 
 ```bash
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-dev.txt
 make harness-check
 ```
 
@@ -454,13 +454,13 @@ The command writes the following files.
 | `concentration_profile_log.png` | Log10 plot omitting nonpositive concentrations |
 | `REPORT_MANIFEST.yml` | Inputs, outputs, counts and safeguards |
 
-The concentration table groups values by sampling time and reported unit. When several supported mass concentration units occur, the plots convert each observation to `ng/mL` before calculating the mean curve. An entirely unlabelled profile omits the unit from its axis label. A partially labelled profile or an unsupported combination of units causes an error.
+The concentration table groups values by sampling time and reported unit. Rows flagged as missing or below quantification count as missing and are excluded from means and plots, even when an external ADPC retains a numeric result. When several supported mass concentration units occur, the plots convert each observation to `ng/mL` before calculating the mean curve. An entirely unlabelled profile omits the unit from its axis label. A partially labelled profile or an unsupported combination of units causes an error.
 
 This report supports fixture review. It does not provide a submission-ready ADaM report, a VPC/GOF analysis or clinical model qualification.
 
 ### Create ADNCA-like data and plots
 
-For single doses, `tools/make_adnca.R` recalculates from `ADPC.csv`. For repeated doses it reads `NCA_SS_SUMMARY.csv` and `TROUGH_SUMMARY.csv`. In both modes it plots the individual profiles in ADPC on linear and log scales. Repeated-dose plots additionally show the steady-state interval in `NCA_SS_INPUT.csv`.
+For single doses, `tools/make_adnca.R` recalculates from `ADPC.csv`. For repeated doses it reads `NCA_SS_SUMMARY.csv` and `TROUGH_SUMMARY.csv`. In both modes it plots the individual profiles in ADPC on linear and log scales. Repeated-dose plots additionally show the steady-state interval in `NCA_SS_INPUT.csv`. Each row supplies its own `CONC_UNIT`. Mixed units are converted to ng/mL. If all units are absent, the plot uses the ADPC profile unit. Partially labelled input raises an error.
 
 When ADPC contains several concentration units (`AVALU`), the script converts values to ng/mL, matching `NCA_INPUT.csv`, before averaging observations at the same time, computing single-dose NCA, and plotting ADPC profiles. It preserves a single reported unit. Legacy ADPC files with no units on any quantified rows default to ng/mL. A missing unit on only some quantified rows is an error. Both single-dose NCA and the ADPC plots exclude rows with `MDV=1`, `BLQ=1`, or `PCSTAT=NOT DONE` and retain measured zero concentrations. Older PC exports can also declare exclusions through `PCMDV`, `CENS`, `PCSTAT=BLQ`, or a below-quantification qualifier in the reported PC result.
 

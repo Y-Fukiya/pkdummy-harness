@@ -69,6 +69,7 @@ make examples-check
 To check whether a third party can reproduce the run using the README, run the acceptance check.
 
 ```bash
+python3 -m pip install -r requirements-dev.txt
 make acceptance-check
 ```
 
