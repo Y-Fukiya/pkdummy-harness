@@ -30,7 +30,7 @@ permalink: /reference/
 - [受け入れ試験](ACCEPTANCE_TEST.md)・[検証とリリースのチェックリスト](VALIDATION_AND_RELEASE_CHECKLIST.md)
 - [下流の接続試験](DOWNSTREAM_E2E.md)・[外部ツール検証](EXTERNAL_TOOL_VALIDATION_GUIDE.md)・[施設別アダプター](SITE_ADAPTER_GUIDE.md)
 - [CDISC APIの補助利用](CDISC_API_SUPPLEMENT.md)・[Codexの作業ルール](CODEX_HARNESS.md)・[ランチャーの入出力](LAUNCHER_CONTRACT.md)
-- [v0.12.2（2026年12月3日）](releases/v0.12.2.ja.md)・[v0.12.1](releases/v0.12.1.ja.md)・[v0.12.0](releases/v0.12.0.ja.md)・[v0.11.0（6月24日）の変更履歴](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/CHANGELOG.md#0110---2026-06-24)
+- [v0.12.3（2026年12月7日）](releases/v0.12.3.ja.md)・[v0.12.2](releases/v0.12.2.ja.md)・[v0.12.1](releases/v0.12.1.ja.md)・[v0.12.0](releases/v0.12.0.ja.md)・[v0.11.0（6月24日）の変更履歴](https://github.com/Y-Fukiya/pkdummy-harness/blob/main/CHANGELOG.md#0110---2026-06-24)
 - [リリースノートのテンプレート](RELEASE_NOTES_TEMPLATE.md)・[v0.10.2](releases/v0.10.2.md)・[v0.10.3](releases/v0.10.3.md)・[v0.10.4](releases/v0.10.4.md)
 
 <details><summary>すべての文書をタイトル順で見る</summary>
