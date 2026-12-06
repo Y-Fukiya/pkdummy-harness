@@ -49,6 +49,16 @@ def has_ggplot2() -> bool:
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
 def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: Path) -> None:
+    checkout = tmp_path / "レポート checkout"
+    for relpath in (
+        "tools/render_pk_fixture_quarto.R",
+        "tools/report_pk_fixture.R",
+        "tools/adpc_observations.R",
+        "templates/pk_fixture_report.qmd",
+    ):
+        destination = checkout / relpath
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relpath, destination)
     adpc = tmp_path / "analysis_inputs" / "ADPC.csv"
     write_demo_adpc(adpc)
     relative_output = Path("new reports") / "PK fixture"
@@ -57,7 +67,7 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
     completed = subprocess.run(
         [
             "Rscript",
-            str(ROOT / "tools/render_pk_fixture_quarto.R"),
+            str(checkout / "tools/render_pk_fixture_quarto.R"),
             "--adpc",
             str(adpc),
             "--out-dir",

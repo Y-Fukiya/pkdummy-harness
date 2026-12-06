@@ -8,7 +8,7 @@ script_path <- function() {
   if (length(file_arg) == 0) {
     return(file.path("tools", "render_pk_fixture_quarto.R"))
   }
-  sub("^--file=", "", file_arg[[1]])
+  gsub("~+~", " ", sub("^--file=", "", file_arg[[1]]), fixed = TRUE)
 }
 
 repo_root <- function() {
