@@ -17,6 +17,7 @@ script_file <- if (sys.nframe() == 0L) {
   if (isTRUE(caller$chdir)) basename(caller$ofile) else caller$ofile
 }
 source(file.path(dirname(normalizePath(script_file)), "adpc_observations.R"), local = TRUE)
+source(file.path(dirname(normalizePath(script_file)), "report_artifacts.R"), local = TRUE)
 
 args <- commandArgs(trailingOnly = TRUE)
 
@@ -90,10 +91,11 @@ coalesce_col <- function(df, col, default = NA) {
   rep(default, nrow(df))
 }
 
-safe_read_csv <- function(path) {
+safe_read_csv <- function(path, as_text = FALSE) {
   if (!file.exists(path)) stop(paste("Input CSV not found:", path), call. = FALSE)
   # IDs are character fields: "001", "1", and "NA" can identify different subjects.
   data <- read.csv(path, colClasses = "character", check.names = FALSE, na.strings = "")
+  if (as_text) return(data)
   other <- !names(data) %in% c("ID", "USUBJID", "SUBJID", "STUDYID")
   data[other] <- lapply(data[other], type.convert, as.is = TRUE, na.strings = c("", "NA"))
   data
@@ -107,13 +109,6 @@ ensure_ggplot2 <- function() {
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("The R package 'ggplot2' is required. Install it before running this script.", call. = FALSE)
   }
-}
-
-yaml_quote <- function(value) {
-  text <- as.character(value)
-  text <- gsub("\\\\", "\\\\\\\\", text)
-  text <- gsub('"', '\\"', text, fixed = TRUE)
-  paste0('"', text, '"')
 }
 
 auc_unit <- function(conc_unit) {
@@ -317,13 +312,38 @@ repeated_metric_map <- function(ss, concentration_unit) {
   rbind(auc_rows, fixed)
 }
 
-repeated_nca <- function(analysis_dir) {
+# Preserve literal NaN, Inf, and malformed tokens; only an empty CSV cell
+# carries the Python repeated-dose writer's "not estimable" result.
+repeated_values <- function(x, field, allow_empty = TRUE) {
+  empty <- is.na(x) | !nzchar(trimws(x))
+  values <- as_num(x)
+  if (any((!empty & !is.finite(values)) | (empty & !allow_empty))) {
+    stop(paste("Missing/non-finite or invalid values in", field), call. = FALSE)
+  }
+  values[empty] <- NA_real_
+  values
+}
+
+read_steady_state <- function(path) {
+  d <- safe_read_csv(path, as_text = TRUE)
+  absent <- setdiff(c("USUBJID", "TAD_H", "DV"), names(d))
+  if (length(absent)) stop(paste("NCA_SS_INPUT.csv is missing:", paste(absent, collapse = ", ")), call. = FALSE)
+  d$excluded <- excluded_adpc_rows(d)
+  d$TAD_H_NUM <- repeated_values(d$TAD_H, "TAD_H", allow_empty = FALSE)
+  d$CONC_NUM <- repeated_values(d$DV, "DV", allow_empty = d$excluded)
+  if (any(is.na(d$USUBJID) | trimws(d$USUBJID) == "") || any(d$CONC_NUM < 0, na.rm = TRUE)) {
+    stop("NCA_SS_INPUT.csv contains missing IDs or negative plot values.", call. = FALSE)
+  }
+  d
+}
+
+repeated_nca <- function(analysis_dir, scheduled, covs) {
   summary_path <- file.path(analysis_dir, "NCA_SS_SUMMARY.csv")
   trough_path <- file.path(analysis_dir, "TROUGH_SUMMARY.csv")
   if (!file.exists(summary_path)) stop(paste("Repeated mode requires:", summary_path), call. = FALSE)
   if (!file.exists(trough_path)) stop(paste("Repeated mode requires:", trough_path), call. = FALSE)
-  ss <- safe_read_csv(summary_path)
-  trough <- safe_read_csv(trough_path)
+  ss <- safe_read_csv(summary_path, as_text = TRUE)
+  trough <- safe_read_csv(trough_path, as_text = TRUE)
   if (!"USUBJID" %in% names(ss) || !"USUBJID" %in% names(trough)) stop("Repeated NCA summaries must contain USUBJID.", call. = FALSE)
   ss_ids <- unique(as.character(ss$USUBJID))
   trough_ids <- unique(as.character(trough$USUBJID))
@@ -340,29 +360,54 @@ repeated_nca <- function(analysis_dir) {
   required_aux <- c("N_POINTS", "AUC_UNIT")
   missing_aux <- setdiff(required_aux, names(ss))
   if (length(missing_aux) > 0) stop(paste("NCA_SS_SUMMARY.csv is missing:", paste(missing_aux, collapse = ", ")), call. = FALSE)
-  for (source in map$source) {
-    values <- as_num(ss[[source]])
-    if (any(!is.finite(values))) stop(paste("NCA_SS_SUMMARY.csv has missing/non-finite values in", source), call. = FALSE)
-  }
-  n_points <- as_num(ss$N_POINTS)
-  if (any(!is.finite(n_points) | n_points < 2 | n_points != floor(n_points))) stop("NCA_SS_SUMMARY.csv has invalid N_POINTS.", call. = FALSE)
+  if (!setequal(unique(scheduled$USUBJID), ss_ids)) stop("NCA_SS_INPUT.csv subjects do not match NCA_SS_SUMMARY.csv.", call. = FALSE)
+  schedules <- split(scheduled, factor(scheduled$USUBJID, levels = ss_ids))
+  n_points <- repeated_values(ss$N_POINTS, "N_POINTS", allow_empty = FALSE)
+  observed <- vapply(schedules, function(d) sum(!d$excluded), integer(1))
+  if (any(n_points != observed)) stop("NCA_SS_INPUT.csv point counts do not match NCA_SS_SUMMARY.csv N_POINTS.", call. = FALSE)
+  for (field in map$source) ss[[field]] <- repeated_values(ss[[field]], field)
+
+  # Older imported summaries need not schedule every partial-AUC boundary.
+  # Where a scheduled boundary is explicitly missing, the result must be absent.
+  boundary_available <- function(time) vapply(schedules, function(d) {
+    distance <- abs(d$TAD_H_NUM - time)
+    closest <- order(distance, d$TAD_H_NUM)[1L]
+    distance[[closest]] > 1e-9 || !d$excluded[[closest]]
+  }, logical(1))
   auc_sources <- grep("^AUC[0-9P]+_[0-9P]+_SS$", names(ss), value = TRUE)
-  auc_sum <- rowSums(as.data.frame(lapply(ss[auc_sources], as_num)))
-  auc_diff <- abs(as_num(ss$AUCTAU_SS) - auc_sum)
-  auc_scale <- pmax(1, abs(as_num(ss$AUCTAU_SS)))
-  if (any(!is.finite(auc_diff) | auc_diff > 1e-8 * auc_scale)) stop("NCA_SS_SUMMARY.csv AUCTAU_SS does not equal the sum of its partial-AUC columns.", call. = FALSE)
+  available <- list()
+  for (field in auc_sources) {
+    interval <- sub("^AUC", "", sub("_SS$", "", field))
+    bounds <- as_num(gsub("P", ".", strsplit(interval, "_", fixed = TRUE)[[1L]], fixed = TRUE))
+    available[[field]] <- n_points >= 2 & boundary_available(bounds[1L]) & boundary_available(bounds[2L])
+  }
+  full_auc <- Reduce(`&`, available)
+  available$AUCTAU_SS <- available$CAVG_SS <- full_auc
+  available$FLUCT_PCT_SS <- full_auc & !is.na(ss$AUCTAU_SS) & ss$AUCTAU_SS > 0
+  available$CMAX_SS <- available$TMAX_SS_H <- available$CMIN_SS <- n_points > 0
+  available$CPREDOSE_SS <- vapply(schedules, function(d) any(!d$excluded & d$TAD_H_NUM == min(d$TAD_H_NUM)), logical(1))
+  available$CTROUGH_SS <- vapply(schedules, function(d) any(!d$excluded & d$TAD_H_NUM == max(d$TAD_H_NUM)), logical(1))
+  for (field in names(available)) {
+    if (any(is.finite(ss[[field]]) != available[[field]])) {
+      stop(paste("NCA_SS_SUMMARY.csv has missing/non-finite values in", field, "or reports an unquantifiable result."), call. = FALSE)
+    }
+  }
+  auc_sum <- rowSums(ss[auc_sources])
+  if (any(abs(ss$AUCTAU_SS - auc_sum) > 1e-8 * pmax(1, abs(ss$AUCTAU_SS)), na.rm = TRUE)) {
+    stop("NCA_SS_SUMMARY.csv AUCTAU_SS does not equal the sum of its partial-AUC columns.", call. = FALSE)
+  }
   rows <- list()
   for (i in seq_len(nrow(ss))) {
     for (j in seq_len(nrow(map))) {
       source <- map$source[[j]]
-      value <- if (source %in% names(ss)) as_num(ss[[source]][[i]]) else NA_real_
+      value <- ss[[source]][[i]]
       rows[[length(rows) + 1]] <- data.frame(
         USUBJID = as.character(ss$USUBJID[[i]]),
         PARAMCD = map$paramcd[[j]],
         PARAM = map$param[[j]],
         AVAL = value,
         AVALU = map$unit[[j]],
-        ANL01FL = "Y",
+        ANL01FL = if (is.na(value)) "N" else "Y",
         NCA_METHOD = "Python repeated-dose fixture; DV; linear-up/log-down",
         stringsAsFactors = FALSE
       )
@@ -372,9 +417,9 @@ repeated_nca <- function(analysis_dir) {
   if (length(trough_cols) == 0) stop("TROUGH_SUMMARY.csv must contain DV_TROUGH_* columns.", call. = FALSE)
   if (!"DV_TROUGH_0H" %in% trough_cols) stop("TROUGH_SUMMARY.csv must contain the baseline DV_TROUGH_0H column.", call. = FALSE)
   for (source in trough_cols) {
-    values <- as_num(trough[[source]])
-    if (any(!is.finite(values))) stop(paste("TROUGH_SUMMARY.csv has missing/non-finite values in", source), call. = FALSE)
-    if (any(values < 0)) stop(paste("TROUGH_SUMMARY.csv has negative concentrations in", source), call. = FALSE)
+    values <- repeated_values(trough[[source]], source)
+    trough[[source]] <- values
+    if (any(values < 0, na.rm = TRUE)) stop(paste("TROUGH_SUMMARY.csv has negative concentrations in", source), call. = FALSE)
   }
   if (length(trough_cols) > 0) {
     for (i in seq_len(nrow(trough))) {
@@ -386,7 +431,7 @@ repeated_nca <- function(analysis_dir) {
           PARAM = paste0("Observed trough concentration at ", gsub("P", ".", sub("H$", " h", suffix))),
           AVAL = as_num(trough[[source]][[i]]),
           AVALU = concentration_unit,
-          ANL01FL = if (suffix == "0H") "N" else "Y",
+          ANL01FL = if (suffix == "0H" || is.na(trough[[source]][[i]])) "N" else "Y",
           NCA_METHOD = if (suffix == "0H") "Python repeated-dose baseline; excluded from NCA" else "Python repeated-dose trough summary; DV",
           stringsAsFactors = FALSE
         )
@@ -394,15 +439,8 @@ repeated_nca <- function(analysis_dir) {
     }
   }
   out <- do.call(rbind, rows)
-  cov_path <- file.path(analysis_dir, "ADPC.csv")
-  if (file.exists(cov_path)) {
-    adpc_profile <- profile_from_adpc(read_adpc_records(cov_path))
-    adpc_ids <- unique(as.character(adpc_profile$USUBJID))
-    if (!setequal(ss_ids, adpc_ids)) stop("Repeated NCA summary subjects do not match ADPC subjects.", call. = FALSE)
-    covs <- subject_covariates(adpc_profile)
-    out <- merge(out, covs, by = "USUBJID", all.x = TRUE, sort = FALSE)
-  }
-  out
+  if (!setequal(ss_ids, covs$USUBJID)) stop("Repeated NCA summary subjects do not match ADPC subjects.", call. = FALSE)
+  merge(out, covs, by = "USUBJID", all.x = TRUE, sort = FALSE)
 }
 
 wide_from_long <- function(long) {
@@ -466,7 +504,7 @@ plot_profile <- function(adpc, out_dir, prefix = "concentration_profile", x_col 
   c(linear = linear_path, log = log_path)
 }
 
-write_manifest <- function(path, opts, mode, inputs, outputs, counts) {
+write_manifest <- function(path, opts, mode, inputs, outputs, counts, digests) {
   lines <- c(
     "purpose: adam_nca_fixture_with_concentration_plots",
     "status: OK",
@@ -486,6 +524,7 @@ write_manifest <- function(path, opts, mode, inputs, outputs, counts) {
     paste0("  concentration_profile_log_png: ", yaml_quote(outputs$concentration_profile_log_png)),
     paste0("  steady_state_profile_linear_png: ", ifelse(is.null(outputs$steady_state_profile_linear_png), "null", yaml_quote(outputs$steady_state_profile_linear_png))),
     paste0("  steady_state_profile_log_png: ", ifelse(is.null(outputs$steady_state_profile_log_png), "null", yaml_quote(outputs$steady_state_profile_log_png))),
+    digests,
     "counts:",
     paste0("  subjects: ", counts$subjects),
     paste0("  adnca_rows: ", counts$adnca_rows),
@@ -546,53 +585,41 @@ main <- function() {
 
   adpc_raw <- read_adpc_records(adpc_path)
   adpc <- profile_from_adpc(adpc_raw)
+  covs <- subject_covariates(adpc)
+  missing_subject <- !adpc_raw$USUBJID %in% covs$USUBJID
+  if (any(missing_subject)) {
+    excluded_records <- adpc_raw[missing_subject, , drop = FALSE]
+    covs <- rbind(covs, subject_covariates(excluded_records, select_value = first_non_missing))
+  }
   if (mode == "single") {
-    covs <- subject_covariates(adpc)
-    missing_subject <- !adpc_raw$USUBJID %in% covs$USUBJID
-    if (any(missing_subject)) {
-      excluded_records <- adpc_raw[missing_subject, , drop = FALSE]
-      covs <- rbind(covs, subject_covariates(excluded_records, select_value = first_non_missing))
-    }
     adnca <- single_nca(adpc, covs)
   } else {
-    adnca <- repeated_nca(analysis_dir)
+    ss_input_path <- file.path(analysis_dir, "NCA_SS_INPUT.csv")
+    scheduled <- read_steady_state(ss_input_path)
+    adnca <- repeated_nca(analysis_dir, scheduled, covs)
   }
   adnca$STUDYID <- if ("STUDYID" %in% names(adnca)) adnca$STUDYID else first_non_missing(coalesce_col(adpc, "STUDYID", ""))
   adnca$SOURCE_MODE <- mode
   adnca <- adnca[, c(intersect(c("STUDYID", "USUBJID", "SUBJID", "PARAMCD", "PARAM", "AVAL", "AVALU", "ANL01FL", "NCA_METHOD", "SOURCE_MODE", "ARM", "ACTARM", "AGE", "SEX", "WT", "BSA", "DOSE_MG", "DOSE_UNIT", "ROUTE"), names(adnca))), drop = FALSE]
 
-  adnca_path <- file.path(opts$out_dir, "ADNCA.csv")
-  adnca_wide_path <- file.path(opts$out_dir, "ADNCA_WIDE.csv")
-  report_path <- file.path(opts$out_dir, "ADNCA_REPORT.md")
-  manifest_path <- file.path(opts$out_dir, "ADNCA_MANIFEST.yml")
+  stage <- report_stage(opts$out_dir)
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
+  adnca_path <- file.path(stage, "ADNCA.csv")
+  adnca_wide_path <- file.path(stage, "ADNCA_WIDE.csv")
+  report_path <- file.path(stage, "ADNCA_REPORT.md")
+  manifest_path <- file.path(stage, "ADNCA_MANIFEST.yml")
   write_csv(adnca_path, adnca)
   write_csv(adnca_wide_path, wide_from_long(adnca))
   plot_unit <- adpc$AVALU[[1]]
-  concentration_paths <- plot_profile(adpc, opts$out_dir, prefix = "concentration_profile", title_suffix = ifelse(mode == "repeated", "(repeated dose)", ""), concentration_unit = as.character(plot_unit))
+  concentration_paths <- plot_profile(adpc, stage, prefix = "concentration_profile", title_suffix = ifelse(mode == "repeated", "(repeated dose)", ""), concentration_unit = as.character(plot_unit))
 
   steady_linear <- NULL
   steady_log <- NULL
-  ss_input_path <- if (!is.null(analysis_dir)) file.path(analysis_dir, "NCA_SS_INPUT.csv") else NULL
-  if (mode == "repeated") {
-    if (!file.exists(ss_input_path)) stop(paste("Repeated mode requires:", ss_input_path), call. = FALSE)
-    ss <- safe_read_csv(ss_input_path)
-    required_ss <- c("USUBJID", "TAD_H", "DV")
-    missing_ss <- setdiff(required_ss, names(ss))
-    if (length(missing_ss) > 0) stop(paste("NCA_SS_INPUT.csv is missing:", paste(missing_ss, collapse = ", ")), call. = FALSE)
-    ss$USUBJID <- as.character(ss$USUBJID)
-    ss$TAD_H_NUM <- as_num(ss$TAD_H)
-    ss$CONC_NUM <- as_num(ss$DV)
-    if (any(is.na(ss$USUBJID) | trimws(ss$USUBJID) == "") || any(!is.finite(ss$TAD_H_NUM)) || any(!is.finite(ss$CONC_NUM)) || any(ss$CONC_NUM < 0)) stop("NCA_SS_INPUT.csv contains missing/non-finite or negative plot values.", call. = FALSE)
-    ss_input_ids <- unique(ss$USUBJID)
-    summary_ids <- unique(as.character(safe_read_csv(file.path(analysis_dir, "NCA_SS_SUMMARY.csv"))$USUBJID))
-    if (!setequal(ss_input_ids, summary_ids)) stop("NCA_SS_INPUT.csv subjects do not match NCA_SS_SUMMARY.csv.", call. = FALSE)
-    expected_points <- as_num(safe_read_csv(file.path(analysis_dir, "NCA_SS_SUMMARY.csv"))$N_POINTS)
-    observed_points <- table(ss$USUBJID)
-    expected_by_id <- setNames(expected_points, summary_ids)
-    if (any(!is.finite(expected_points)) || any(vapply(names(observed_points), function(id) observed_points[[id]] != expected_by_id[[id]], logical(1)))) stop("NCA_SS_INPUT.csv point counts do not match NCA_SS_SUMMARY.csv N_POINTS.", call. = FALSE)
+  if (mode == "repeated" && any(!scheduled$excluded)) {
+    ss <- scheduled[!scheduled$excluded, , drop = FALSE]
     ss_profile <- profile_concentrations(ss$CONC_NUM, coalesce_col(ss, "CONC_UNIT", ""), plot_unit, "CONC_UNIT")
     ss$CONC_NUM <- ss_profile$values
-    steady_paths <- plot_profile(ss, opts$out_dir, prefix = "steady_state_profile", x_col = "TAD_H_NUM", y_col = "CONC_NUM", title_suffix = "(repeated dose steady-state interval)", concentration_unit = ss_profile$unit)
+    steady_paths <- plot_profile(ss, stage, prefix = "steady_state_profile", x_col = "TAD_H_NUM", y_col = "CONC_NUM", title_suffix = "(repeated dose steady-state interval)", concentration_unit = ss_profile$unit)
     steady_linear <- unname(steady_paths[["linear"]])
     steady_log <- unname(steady_paths[["log"]])
   }
@@ -619,7 +646,13 @@ main <- function() {
     nca_ss_summary_csv = if (mode == "repeated") file.path(analysis_dir, "NCA_SS_SUMMARY.csv") else NULL,
     trough_summary_csv = if (mode == "repeated") file.path(analysis_dir, "TROUGH_SUMMARY.csv") else NULL
   )
-  write_manifest(manifest_path, opts, mode, inputs, outputs, counts)
+  optional <- c(steady_state_profile_linear_png = "steady_state_profile_linear.png",
+                steady_state_profile_log_png = "steady_state_profile_log.png")
+  digests <- output_digest_lines(stage, if (!is.null(steady_linear)) optional)
+  write_manifest(manifest_path, opts, mode, inputs, report_paths(outputs, opts$out_dir), counts, digests)
+  generated <- c(basename(unlist(outputs, use.names = FALSE)), basename(manifest_path))
+  publish_report(stage, opts$out_dir, generated, basename(manifest_path), "adam_nca_fixture_with_concentration_plots",
+                 if (is.null(steady_linear)) optional)
   cat(paste0("ADNCA fixture written: OK\nmode: ", mode, "\nout_dir: ", opts$out_dir, "\n"))
 }
 

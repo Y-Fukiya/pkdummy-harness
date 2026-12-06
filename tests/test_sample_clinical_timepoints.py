@@ -438,3 +438,46 @@ def test_oral_reset_and_dose_disallows_crossing_from_a_predose_observation(tmp_p
     assert read_csv(out)[0]["DV"] == "100"
     with pytest.raises(ValueError, match="same side of the dose"):
         sample_clinical_timepoints(raw, out, times_h=[0.25], method=method, regimen_route="oral")
+
+
+def test_fractional_hours_round_trip_in_each_exported_time_column(tmp_path):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,TIME,TIME_UNIT,DV\n1,20,20,min,11\n1,40,40,min,22\n")
+    hours = [20 / 60, 40 / 60]
+    sample_clinical_timepoints(raw, out, times_h=hours, method="exact")
+    rows = read_csv(out)
+    for row, hour in zip(rows, hours):
+        assert all(float(row[key]) == hour for key in ("time", "TIME", "TIME_H", "NOMTIME_H"))
+    sample_clinical_timepoints(raw, out, times_h=[0.34], method="nearest")
+    assert all(read_csv(out)[0][key] == "0.34" for key in ("time", "TIME", "TIME_H", "NOMTIME_H"))
+
+
+def test_distinct_nearby_collection_times_keep_their_values_and_order(tmp_path):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    time1, time2 = 1 - 1e-13, 1 + 1e-13
+    raw.write_text(f"ID,time,EVID,DV\n1,{time1},0,3\n1,1,1,\n1,{time2},0,9\n")
+    sample_clinical_timepoints(raw, out, times_h=[time1, time2], method="exact")
+    assert [(float(row["TIME_H"]), row["DV"]) for row in read_csv(out)] == [(time1, "3"), (time2, "9")]
+    raw.write_text(f"ID,time,EVID,DV\n1,{time1},0,3\n1,1,1,\n")
+    with pytest.raises(ValueError, match="No exact source"):
+        sample_clinical_timepoints(raw, out, times_h=[time2], method="exact")
+
+
+def test_reset_with_unknown_order_keeps_its_measurement_only_at_the_recorded_time(tmp_path):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,EVID,DV,ROUTE\n1,0,0,100,ORAL\n1,0,4,,ORAL\n1,0.5,0,2,ORAL\n")
+    for method in ("linear", "log-linear", "nearest", "exact"):
+        sample_clinical_timepoints(raw, out, times_h=[0], method=method)
+        assert read_csv(out)[0]["DV"] == "100"
+    for method in ("linear", "log-linear"):
+        with pytest.raises(ValueError, match="unknown event order"):
+            sample_clinical_timepoints(raw, out, times_h=[0.25], method=method)
+    sample_clinical_timepoints(raw, out, times_h=[0.25], method="nearest")
+    assert read_csv(out)[0]["DV"] == "2"
+
+
+def test_explicit_right_limit_can_anchor_after_a_reset_with_unordered_observation(tmp_path):
+    raw, out = tmp_path / "raw.csv", tmp_path / "sample.csv"
+    raw.write_text("ID,time,EVID,DV,IPRED_0PLUS\n1,0,0,100,6\n1,0,4,,\n1,0.5,0,2,\n")
+    sample_clinical_timepoints(raw, out, times_h=[0, 0.25], method="linear")
+    assert [row["DV"] for row in read_csv(out)] == ["100", "4"]

@@ -94,6 +94,39 @@ def nca_concentration(row: dict[str, Any], field: str) -> str:
     return row.get(field, "")
 
 
+def pc_concentration(row: dict[str, Any], *, preferred: str | None = None) -> tuple[str | None, float | None]:
+    """Return the source field and value, keeping empty measurement columns missing."""
+    fields = ("PCSTRESN", "PCSTRESC", "PCORRES", "DV")
+    if preferred is not None and preferred in row:
+        if preferred == "DV":
+            fields = ("DV", "PCSTRESN", "PCSTRESC", "PCORRES")
+        else:
+            fields = (preferred,)
+    elif not any(field in row for field in fields):
+        fields = ("CP", "IPRED")  # Legacy model-only CSV.
+    for field in fields:
+        raw = row.get(field)
+        if raw is None or raw == "":
+            continue
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if field == "PCORRES" and preferred != "PCORRES":
+            original = str(row.get("PCORRESU") or "").strip()
+            standard = str(row.get("PCSTRESU") or "").strip()
+            if original and standard and original.casefold() != standard.casefold():
+                if is_censored_result(row) or is_not_done(row):
+                    return None, None
+                if concentration_multiplier(original) != concentration_multiplier(standard):
+                    raise ValueError(
+                        f"Cannot use PCORRES in {original!r} as a standardized result in {standard!r}; "
+                        "provide a numeric PCSTRESN in PCSTRESU."
+                    )
+        return field, value
+    return None, None
+
+
 def measurement_text(value: float) -> str:
     """Write a finite observation using its shortest round-trip decimal representation."""
     if not math.isfinite(value):

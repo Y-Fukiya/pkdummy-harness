@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
-from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, is_reference_population, source_dose_mg, study_conditions
+from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, is_reference_population, normalize_text, source_dose_mg, study_conditions
 
 import requests
 from lxml import etree
@@ -82,10 +82,12 @@ def _study_cell(header: str, cell: str) -> Optional[tuple[str, str]]:
                   "women": "female", "males": "male", "females": "female", "both sexes": "men and women",
                   "men and women": "men and women", "women and men": "men and women",
                   "male and female": "men and women", "males and females": "men and women"}
-        sex = values.get(cell.casefold())
+        # An annotated positive sample count does not change the reported sex.
+        sex_label = re.sub(r"\s*\(\s*n\s*=\s*[1-9]\d*\s*\)\s*$", "", cell, flags=re.I)
+        sex = values.get(sex_label.casefold())
         return ("sex", sex) if sex else None
     if re.fullmatch(r"(?:study day|day(?: of (?:the )?study)?)(?:\s*\(days?\))?", header, re.I):
-        day = re.fullmatch(r"(?:(?:study )?day\s*)?([+-]?\d+)(\s*\([^()]+\))?", cell, re.I)
+        day = re.fullmatch(r"(?:(?:study )?day\s*)?([+-]?\d+)(\s*\([^()]+\))?", normalize_text(cell), re.I)
         if not day:
             return None
         return "day", str(int(day[1])) + (day[2] or "")
@@ -382,19 +384,25 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
     # Compare qualifiers before flattening the table. Neither row order nor proximity
     # can establish which visit/arm belongs to the requested fixture.
     study_rows = [row for _, _, lines in sections for row in lines if isinstance(row, _StudyRow)]
-    unique_group = len({row.conditions for row in study_rows}) == 1
-    complete_pair = all(len({row.estimate for row in study_rows if row.parameter == parameter}) == 1
+    pair_rows = [row for row in study_rows if row.parameter]
+    # Select CL/V from their own rows. An additional F (or another PK measure)
+    # from a different arm must not erase a uniquely identified pair.
+    groups = {row.conditions for row in (pair_rows or study_rows)}
+    selected_group = next(iter(groups)) if len(groups) == 1 else None
+    complete_pair = all(len({row.estimate for row in pair_rows if row.parameter == parameter}) == 1
                         for parameter in ("cl", "v"))
     rendered = []
     for title, narrative, lines in sections:
         output = []
         for row in lines:
             if isinstance(row, _StudyRow):
-                if unique_group and (not row.parameter or complete_pair):
+                if row.conditions == selected_group and (not row.parameter or complete_pair):
                     # The pair selector keeps these qualified estimates together when prose is also present.
                     output.append("MATCHED_" + row.text if row.parameter else row.text)
-                else:
+                elif row.parameter or selected_group is None or not complete_pair:
                     output.append("[[SPL_STUDY_CONDITIONS_FOR_REVIEW]]")
+                # A non-CL/V observation in a known different group is already retained
+                # in the raw table. It does not make the selected pair unresolved.
             else:
                 output.append(row)
         body = narrative + (" TABLE: " + " ; ".join(output) if output else "")

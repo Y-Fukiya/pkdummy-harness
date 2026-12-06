@@ -15,12 +15,7 @@ repo_root <- function() {
   normalizePath(file.path(dirname(normalizePath(script_path(), mustWork = TRUE)), ".."), mustWork = TRUE)
 }
 
-yaml_quote <- function(value) {
-  text <- as.character(value)
-  text <- gsub("\\\\", "\\\\\\\\", text)
-  text <- gsub('"', '\\"', text)
-  paste0('"', text, '"')
-}
+source(file.path(repo_root(), "tools", "report_artifacts.R"), local = TRUE)
 
 parse_args <- function(args) {
   out <- list(
@@ -124,7 +119,7 @@ run_system <- function(cmd, args, log_path = NULL, cwd = NULL) {
   list(status = status, output = output)
 }
 
-write_manifest <- function(path, opts, outputs, render_status) {
+write_manifest <- function(path, opts, outputs, render_status, digests) {
   lines <- c(
     "purpose: pk_fixture_quarto_docx_report",
     "status: OK",
@@ -140,6 +135,7 @@ write_manifest <- function(path, opts, outputs, render_status) {
     paste0("  markdown_report: ", yaml_quote(outputs$markdown_report)),
     paste0("  lightweight_manifest: ", yaml_quote(outputs$lightweight_manifest)),
     paste0("  quarto_render_log: ", if (is.null(outputs$render_log)) "null" else yaml_quote(outputs$render_log)),
+    digests,
     "render:",
     paste0("  docx_rendered: ", tolower(as.character(render_status$docx_rendered))),
     paste0("  quarto_status: ", if (is.null(render_status$quarto_status)) "null" else render_status$quarto_status),
@@ -167,7 +163,8 @@ main <- function() {
   dir.create(opts$out_dir, recursive = TRUE, showWarnings = FALSE)
   opts$out_dir <- normalizePath(opts$out_dir, mustWork = TRUE)
 
-  if (is.null(opts$template)) {
+  custom_template <- !is.null(opts$template)
+  if (!custom_template) {
     opts$template <- file.path(root, "templates", "pk_fixture_report.qmd")
   }
   opts$template <- normalizePath(opts$template, mustWork = TRUE)
@@ -175,22 +172,24 @@ main <- function() {
     opts$reference_doc <- normalizePath(opts$reference_doc, mustWork = TRUE)
   }
 
+  stage <- report_stage(opts$out_dir)
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
   report_script <- file.path(root, "tools", "report_pk_fixture.R")
   rscript <- file.path(R.home("bin"), "Rscript")
   report_run <- run_system(
     rscript,
-    c(report_script, "--adpc", opts$adpc, "--out-dir", opts$out_dir, "--title", opts$title)
+    c(report_script, "--adpc", opts$adpc, "--out-dir", stage, "--title", opts$title)
   )
   if (report_run$status != 0) {
     stop(paste(c("Lightweight report generation failed:", report_run$output), collapse = "\n"), call. = FALSE)
   }
 
-  markdown_report <- file.path(opts$out_dir, "REPORT.md")
+  markdown_report <- file.path(stage, "REPORT.md")
   markdown_body <- strip_first_markdown_h1(read_text(markdown_report))
-  qmd_path <- file.path(opts$out_dir, "pk_fixture_report.qmd")
-  docx_path <- file.path(opts$out_dir, "pk_fixture_report.docx")
-  manifest_path <- file.path(opts$out_dir, "QUARTO_REPORT_MANIFEST.yml")
-  render_log_path <- file.path(opts$out_dir, "quarto_render.log")
+  qmd_path <- file.path(stage, "pk_fixture_report.qmd")
+  docx_path <- file.path(stage, "pk_fixture_report.docx")
+  manifest_path <- file.path(stage, "QUARTO_REPORT_MANIFEST.yml")
+  render_log_path <- file.path(stage, "quarto_render.log")
 
   qmd_text <- render_template(opts$template, opts$title, markdown_body, opts$reference_doc)
   write_text(qmd_path, qmd_text)
@@ -202,11 +201,16 @@ main <- function() {
     if (quarto == "") {
       stop("Quarto CLI is required for DOCX rendering. Use --no-render to generate only the QMD.", call. = FALSE)
     }
+    render_args <- c("render", "pk_fixture_report.qmd", "--to", "docx", "--output", "pk_fixture_report.docx")
+    if (custom_template) {
+      # A custom template can reference images beside the final report.
+      render_args <- c(render_args, "--resource-path", paste(".", opts$out_dir, sep = .Platform$path.sep))
+    }
     render_run <- run_system(
       quarto,
-      c("render", "pk_fixture_report.qmd", "--to", "docx", "--output", "pk_fixture_report.docx"),
+      render_args,
       log_path = render_log_path,
-      cwd = opts$out_dir
+      cwd = stage
     )
     quarto_status <- render_run$status
     if (render_run$status != 0) {
@@ -218,23 +222,40 @@ main <- function() {
     }
   }
 
-  outputs <- list(
-    adpc = opts$adpc,
-    template = opts$template,
-    reference_doc = opts$reference_doc,
+  # The lightweight CLI ran in staging. Its output paths must resolve after publication.
+  lightweight_manifest <- file.path(stage, "REPORT_MANIFEST.yml")
+  lines <- readLines(lightweight_manifest, encoding = "UTF-8")
+  output_lines <- (match("outputs:", lines) + 1L):(match("counts:", lines) - 1L)
+  quoted_prefix <- function(path) {
+    quoted <- yaml_quote(paste0(path, "/"))
+    substr(quoted, 1L, nchar(quoted) - 1L)
+  }
+  lines[output_lines] <- gsub(quoted_prefix(stage), quoted_prefix(opts$out_dir), lines[output_lines], fixed = TRUE)
+  writeLines(lines, lightweight_manifest, useBytes = TRUE)
+
+  files <- list(
     qmd = qmd_path,
     docx = if (docx_rendered) docx_path else NULL,
     markdown_report = markdown_report,
-    lightweight_manifest = file.path(opts$out_dir, "REPORT_MANIFEST.yml"),
-    render_log = if (file.exists(render_log_path)) render_log_path else NULL
+    lightweight_manifest = lightweight_manifest,
+    render_log = if (docx_rendered) render_log_path else NULL
   )
+  outputs <- c(list(adpc = opts$adpc, template = opts$template, reference_doc = opts$reference_doc),
+               report_paths(files, opts$out_dir))
   render_status <- list(docx_rendered = docx_rendered, quarto_status = quarto_status)
-  write_manifest(manifest_path, opts, outputs, render_status)
+  optional <- c(docx = basename(docx_path), quarto_render_log = basename(render_log_path))
+  digests <- output_digest_lines(stage, if (docx_rendered) optional)
+  write_manifest(manifest_path, opts, outputs, render_status, digests)
+  generated <- c("subject_numeric_summary.csv", "subject_categorical_summary.csv", "concentration_summary.csv",
+                 "concentration_profile_linear.png", "concentration_profile_log.png",
+                 basename(unlist(files, use.names = FALSE)), basename(manifest_path))
+  publish_report(stage, opts$out_dir, generated, basename(manifest_path), "pk_fixture_quarto_docx_report",
+                 if (!docx_rendered) optional)
 
   cat("Quarto PK fixture report prepared: OK\n")
-  cat(paste0("qmd: ", qmd_path, "\n"))
+  cat(paste0("qmd: ", outputs$qmd, "\n"))
   if (docx_rendered) {
-    cat(paste0("docx: ", docx_path, "\n"))
+    cat(paste0("docx: ", outputs$docx, "\n"))
   } else {
     cat("docx: not rendered (--no-render)\n")
   }

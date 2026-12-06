@@ -376,3 +376,67 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
     incomplete = run_adnca(["--analysis-dir", str(analysis), "--out-dir", str(tmp_path / "incomplete")])
     assert incomplete.returncode != 0
     assert "artifacts are incomplete" in incomplete.stdout
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_repeated_adnca_reports_quantifiable_points_and_preserves_previous_outputs(tmp_path: Path) -> None:
+    from tools.make_repeated_nca import make_repeated_nca
+
+    analysis = tmp_path / "analysis"
+    clinical = tmp_path / "clinical.csv"
+    out = tmp_path / "reports"
+    samples, adpc = [], []
+    for sid, observed in [("A", {0, 1, 2}), ("B", {1}), ("C", set())]:
+        for time in (0, 120, 144, 145, 146, 148):
+            tad = time - 144
+            unavailable = time == 120 or (time >= 144 and tad not in observed)
+            samples.append(dict(STUDYID="demo", USUBJID=sid, TIME_H=time, TAD_H=tad if time >= 144 else "",
+                                DV="" if unavailable else 2, DV_UNIT="ng/mL", IPRED=2, MDV=int(unavailable),
+                                TROUGHFL="Y" if time in (0, 120, 144) else "N", SSNCAFL="Y" if time >= 144 else "N"))
+            adpc.append(dict(USUBJID=sid, TIME_H=time, AVAL="" if unavailable else 2,
+                             MDV=int(unavailable), AVALU="ng/mL"))
+    write_csv(analysis / "ADPC.csv", adpc, list(adpc[0]))
+
+    def generate(inputs):
+        write_csv(clinical, inputs, list(inputs[0]))
+        make_repeated_nca(clinical_samples_csv=clinical, out_dir=analysis, analysis_dose_time_h=144,
+                          interval_h=4, trough_times_h=[0, 120, 144], ss_times_after_dose_h=[0, 1, 2, 4],
+                          partial_intervals_h=[(0, 2), (2, 4)])
+
+    generate(samples)
+    args = ["--analysis-dir", str(analysis), "--out-dir", str(out)]
+    first = run_adnca(args)
+    assert first.returncode == 0, first.stdout
+    metrics = {(r["USUBJID"], r["PARAMCD"]): (r["AVAL"], r["ANL01FL"]) for r in read_csv(out / "ADNCA.csv")}
+    assert metrics["A", "AUC0_2SS"] == ("4", "Y")
+    assert metrics["A", "AUC2_4SS"] == metrics["A", "AUCTAUSS"] == metrics["A", "TRG120H"] == ("", "N")
+    assert metrics["B", "CMAXSS"] == ("2", "Y") and metrics["C", "CMAXSS"] == ("", "N")
+    assert (out / "steady_state_profile_linear.png").is_file()
+    (out / "my-notes.txt").write_text("preserve me")
+    baseline = {f.name: f.read_bytes() for f in out.iterdir()}
+
+    path = analysis / "NCA_SS_INPUT.csv"
+    scheduled = read_csv(path)
+    row = next(r for r in scheduled if r["MDV"] == "1")
+    for flag, text in (("0", ""), ("1", "NaN"), ("1", "Inf"), ("1", "invalid")):
+        row.update(MDV=flag, DV=text, BLQ="0")
+        write_csv(path, scheduled, list(row))
+        failed = run_adnca(args)
+        assert failed.returncode != 0
+        assert {f.name: f.read_bytes() for f in out.iterdir()} == baseline
+
+    generate([dict(r, MDV=1, DV="") if r["SSNCAFL"] == "Y" else r for r in samples])
+    rerun = run_adnca(args)
+    assert rerun.returncode == 0, rerun.stdout
+    assert not (out / "steady_state_profile_linear.png").exists()
+    assert not (out / "steady_state_profile_log.png").exists()
+    assert (out / "my-notes.txt").read_text() == "preserve me"
+    manifest = yaml.safe_load((out / "ADNCA_MANIFEST.yml").read_text())
+    assert manifest["outputs"]["steady_state_profile_linear_png"] is None
+    assert manifest["counts"]["subjects"] == 3
+
+    manual_plot = out / "steady_state_profile_linear.png"
+    manual_plot.write_bytes(b"a manually placed figure")
+    rerun = run_adnca(args)
+    assert rerun.returncode == 0, rerun.stdout
+    assert manual_plot.read_bytes() == b"a manually placed figure"

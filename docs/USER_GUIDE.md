@@ -330,7 +330,7 @@ python3 tools/make_sdtm_like_domains.py \
 
 `--subjects-csv` を使う場合、subjects側とPC側の被験者ID不一致は警告として `MANIFEST.yml` と標準出力に残ります。厳密に止めたい場合は `--strict-subject-match` を追加します。
 
-PC濃度は既定で `DV` を読み、必要に応じて `CP`, `IPRED` をフォールバックします。全行で濃度が読めない場合はエラー、部分的に読めない場合は警告になります。
+PC濃度は既定で `DV` またはPCの測定結果を読み、測定欄の空欄は欠測として扱います。測定列のない旧形式では `CP` または `IPRED` を使用できます。列を明示的に選ぶには `--pc-conc-col` を指定します。全行で濃度が読めない場合はエラー、部分的に読めない場合は警告になります。
 
 濃度単位は、`DV_UNIT`, `DVU`, `CONC_UNIT`, `PCSTRESU`, `PCORRESU` などの入力列があれば引き継ぎます。単位を明示したい場合は `--pc-conc-unit` を指定します。
 

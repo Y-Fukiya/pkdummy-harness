@@ -10,6 +10,7 @@ script_file <- if (sys.nframe() == 0L) {
   if (isTRUE(caller$chdir)) basename(caller$ofile) else caller$ofile
 }
 source(file.path(dirname(normalizePath(script_file)), "adpc_observations.R"), local = TRUE)
+source(file.path(dirname(normalizePath(script_file)), "report_artifacts.R"), local = TRUE)
 
 args <- commandArgs(trailingOnly = TRUE)
 
@@ -75,13 +76,6 @@ first_non_missing <- function(x) {
 coalesce_col <- function(df, col, default = NA) {
   if (col %in% names(df)) return(df[[col]])
   rep(default, nrow(df))
-}
-
-yaml_quote <- function(value) {
-  text <- as.character(value)
-  text <- gsub("\\\\", "\\\\\\\\", text)
-  text <- gsub('"', '\\"', text)
-  paste0('"', text, '"')
 }
 
 safe_read_csv <- function(path) {
@@ -396,13 +390,15 @@ main <- function() {
   concentrations$AVAL[excluded_adpc_rows(concentrations)] <- NA
   conc_summary <- concentration_summary(concentrations)
 
-  subject_numeric_path <- file.path(opts$out_dir, "subject_numeric_summary.csv")
-  subject_categorical_path <- file.path(opts$out_dir, "subject_categorical_summary.csv")
-  concentration_summary_path <- file.path(opts$out_dir, "concentration_summary.csv")
-  report_path <- file.path(opts$out_dir, "REPORT.md")
-  manifest_path <- file.path(opts$out_dir, "REPORT_MANIFEST.yml")
+  stage <- report_stage(opts$out_dir)
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
+  subject_numeric_path <- file.path(stage, "subject_numeric_summary.csv")
+  subject_categorical_path <- file.path(stage, "subject_categorical_summary.csv")
+  concentration_summary_path <- file.path(stage, "concentration_summary.csv")
+  report_path <- file.path(stage, "REPORT.md")
+  manifest_path <- file.path(stage, "REPORT_MANIFEST.yml")
 
-  plot_paths <- plot_concentrations(concentrations, opts$out_dir)
+  plot_paths <- plot_concentrations(concentrations, stage)
   write_table(subject_numeric_path, subject_numeric)
   write_table(subject_categorical_path, subject_categorical)
   write_table(concentration_summary_path, conc_summary)
@@ -420,7 +416,8 @@ main <- function() {
     adpc_rows = nrow(adpc),
     concentration_summary_rows = nrow(conc_summary)
   )
-  write_manifest(manifest_path, opts$title, opts$adpc, outputs, counts)
+  write_manifest(manifest_path, opts$title, opts$adpc, report_paths(outputs, opts$out_dir), counts)
+  publish_report(stage, opts$out_dir, c(basename(unlist(outputs, use.names = FALSE)), basename(manifest_path)))
   cat("PK fixture report written: OK\n")
   cat(paste0("out_dir: ", opts$out_dir, "\n"))
 }

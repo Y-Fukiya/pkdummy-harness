@@ -29,7 +29,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-dev.txt ".[harvest]"
+      - name: Check harvest imports
+        run: python -c "import requests, lxml.etree"
       - name: Run harness
         run: make harness-check
   harness:
@@ -49,7 +51,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-dev.txt ".[harvest]"
+      - name: Check harvest imports
+        run: python -c "import requests, lxml.etree"
       - name: Run PowerShell harness smoke
         shell: pwsh
         run: ./scripts/harness-check.ps1 -SkipExternalProbe

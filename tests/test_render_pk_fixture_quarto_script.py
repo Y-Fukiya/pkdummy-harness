@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -54,6 +55,7 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
         "tools/render_pk_fixture_quarto.R",
         "tools/report_pk_fixture.R",
         "tools/adpc_observations.R",
+        "tools/report_artifacts.R",
         "templates/pk_fixture_report.qmd",
     ):
         destination = checkout / relpath
@@ -61,9 +63,10 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
         shutil.copyfile(ROOT / relpath, destination)
     adpc = tmp_path / "analysis_inputs" / "ADPC.csv"
     write_demo_adpc(adpc)
-    relative_output = Path("new reports") / "PK fixture"
+    relative_output = Path("new reports") / ('試験 "速報"' if os.name != "nt" else "試験 速報")
     out_dir = tmp_path / relative_output
 
+    title = 'Demo Quarto "PK" Fixture Report'
     completed = subprocess.run(
         [
             "Rscript",
@@ -73,7 +76,7 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
             "--out-dir",
             str(relative_output),
             "--title",
-            "Demo Quarto PK Fixture Report",
+            title,
             "--no-render",
         ],
         cwd=tmp_path,
@@ -93,7 +96,7 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
     assert not (out_dir / "pk_fixture_report.docx").exists()
 
     qmd = (out_dir / "pk_fixture_report.qmd").read_text(encoding="utf-8")
-    assert "Demo Quarto PK Fixture Report" in qmd
+    assert yaml.safe_load(qmd.split("---")[1])["title"] == title
     assert "format:" in qmd
     assert "docx:" in qmd
     assert "concentration_profile_linear.png" in qmd
@@ -101,6 +104,10 @@ def test_render_pk_fixture_quarto_prepares_qmd_without_rendering_docx(tmp_path: 
 
     manifest = yaml.safe_load((out_dir / "QUARTO_REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
     assert manifest["purpose"] == "pk_fixture_quarto_docx_report"
+    assert manifest["title"] == title
+    lightweight = yaml.safe_load((out_dir / "REPORT_MANIFEST.yml").read_text(encoding="utf-8"))
+    assert lightweight["title"] == title
+    assert all(Path(v).parent == out_dir.resolve() for v in lightweight["outputs"].values())
     assert manifest["status"] == "OK"
     assert manifest["render"]["docx_rendered"] is False
     assert Path(manifest["outputs"]["qmd"]) == out_dir.resolve() / "pk_fixture_report.qmd"
@@ -153,3 +160,66 @@ def test_render_pk_fixture_quarto_can_render_docx_when_quarto_is_available(tmp_p
     log_path = out_dir.resolve() / "quarto_render.log"
     assert Path(manifest["outputs"]["quarto_render_log"]) == log_path
     assert log_path.is_file()
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_quarto_failed_rerun_preserves_report_and_no_render_retires_word_outputs(tmp_path, monkeypatch):
+    adpc = tmp_path / "input" / "ADPC.csv"
+    write_demo_adpc(adpc)
+    renderer = tmp_path / ("quarto.bat" if os.name == "nt" else "quarto")
+    if os.name == "nt":
+        renderer.write_text('@echo off\nif "%FAIL_RENDER%"=="yes" exit /b 1\necho docx>"%~6"\n')
+    else:
+        renderer.write_text('#!/bin/sh\n[ "$FAIL_RENDER" != yes ] || exit 1\necho docx > "$6"\n')
+        renderer.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    out = tmp_path / "report [A]"
+    other_lock = tmp_path / "report A" / ".pk-report-publish"
+    other_lock.mkdir(parents=True)
+    neighbor = other_lock / "user data.txt"
+    neighbor.write_text("unrelated")
+    out.mkdir()
+    (out / "my-notes.txt").write_text("preserve me")
+    cmd = ["Rscript", str(ROOT / "tools/render_pk_fixture_quarto.R"), "--adpc", str(adpc), "--out-dir", str(out)]
+    subprocess.run(cmd + ["--title", "First"], cwd=tmp_path, check=True, capture_output=True)
+    baseline = {f.name: f.read_bytes() for f in out.iterdir()}
+    monkeypatch.setenv("FAIL_RENDER", "yes")
+    rerun = subprocess.run(cmd + ["--title", "Second"], cwd=tmp_path, capture_output=True)
+    assert rerun.returncode != 0
+    assert {f.name: f.read_bytes() for f in out.iterdir()} == baseline
+    subprocess.run(cmd + ["--title", "Second", "--no-render"], cwd=tmp_path, check=True, capture_output=True)
+    manifest = yaml.safe_load((out / "QUARTO_REPORT_MANIFEST.yml").read_text())
+    assert manifest["title"] == "Second"
+    assert manifest["outputs"]["docx"] is None and manifest["outputs"]["quarto_render_log"] is None
+    assert not (out / "pk_fixture_report.docx").exists() and not (out / "quarto_render.log").exists()
+    assert (out / "my-notes.txt").read_text() == "preserve me"
+
+    assert neighbor.read_text() == "unrelated"
+    assert not (out / ".pk-report-publish").exists()
+    (out / "pk_fixture_report.docx").write_bytes(b"user-supplied")
+    (out / "quarto_render.log").write_bytes(b"user-log")
+    subprocess.run(cmd + ["--no-render"], cwd=tmp_path, check=True, capture_output=True)
+    assert (out / "pk_fixture_report.docx").read_bytes() == b"user-supplied"
+    assert (out / "quarto_render.log").read_bytes() == b"user-log"
+
+    # A newly generated file can have been replaced, or its old receipt may point elsewhere.
+    monkeypatch.delenv("FAIL_RENDER")
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    (out / "pk_fixture_report.docx").write_bytes(b"user replacement")
+    previous = out / "QUARTO_REPORT_MANIFEST.yml"
+    before = previous.read_text()
+    other_log = tmp_path / "quarto_render.log"
+    other_log.write_text("external log")
+    previous.write_text(before.replace(f'quarto_render_log: "{out.resolve() / "quarto_render.log"}"',
+                                       f'quarto_render_log: "{other_log.resolve()}"'))
+    subprocess.run(cmd + ["--no-render"], cwd=tmp_path, check=True, capture_output=True)
+    assert (out / "pk_fixture_report.docx").read_bytes() == b"user replacement"
+    assert (out / "quarto_render.log").exists() and other_log.read_text() == "external log"
+
+    # Released manifests before the digest field identify generated files by their exact outputs.
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    before = previous.read_text()
+    legacy = before.split("output_md5:")[0] + "render:" + before.split("\nrender:", 1)[1]
+    previous.write_text(legacy)
+    subprocess.run(cmd + ["--no-render"], cwd=tmp_path, check=True, capture_output=True)
+    assert not (out / "pk_fixture_report.docx").exists() and not (out / "quarto_render.log").exists()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -254,6 +255,88 @@ def test_pc_original_units_cannot_be_used_as_standard_units(tmp_path):
     row = read_csv(result.files["ADPC"])[1]
     assert (row["AVAL"], row["AVALU"], row["BLQ"]) == ("204", "ng/mL", "0")
     assert row["NOMTIME_H"] == row["TIME_H"] == "1"  # Older PC has no schedule column.
+
+
+@pytest.mark.parametrize("original_unit", ["ug/mL", "μg/mL", "mcg/mL", "mg/L"])
+def test_original_numeric_value_can_supply_an_equivalent_standard_unit(tmp_path, original_unit):
+    sdtm = write_sdtm_like(tmp_path)
+    path = sdtm / "PC.csv"
+    pc = read_csv(path)
+    pc[1].update(PCORRES="0.009", PCORRESU=original_unit, PCSTRESU="µg/mL", PCSTRESN="")
+    write_csv(path, pc, list(pc[1]))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    adpc = read_csv(result.files["ADPC"])[1]
+    assert (adpc["AVAL"], adpc["AVALU"], adpc["MDV"]) == ("0.009", "µg/mL", "0")
+    nca = read_csv(result.files["NCA_INPUT"])[1]
+    assert (nca["CONC"], nca["CONC_UNIT"], nca["MDV"]) == ("9", "ng/mL", "0")
+
+
+def test_unmarked_missing_concentration_and_measured_zero_in_each_analysis_input(tmp_path):
+    sdtm = write_sdtm_like(tmp_path)
+    path = sdtm / "PC.csv"
+    pc = read_csv(path)
+    pc[0]["PCSTRESN"] = "0"
+    pc[1]["PCSTRESN"] = ""
+    pc[1].update(CP="888", IPRED="999")
+    write_csv(path, pc, list(pc[1]))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    assert result.status == "WARN" and any("1/2" in warning for warning in result.warnings)
+    for dataset, field in [("ADPC", "AVAL"), ("NCA_INPUT", "CONC"), ("POPPK_INPUT", "DV")]:
+        observations = [r for r in read_csv(result.files[dataset]) if r.get("EVID", "0") == "0"]
+        assert [(r[field], r["MDV"], r["BLQ"]) for r in observations] == [("0", "0", "0"), ("", "1", "0")]
+
+
+@pytest.mark.parametrize(("column", "expected"), [("IPRED", "9"), ("CP", "8")])
+def test_legacy_pc_without_measurement_columns_uses_model_value(tmp_path, column, expected):
+    sdtm = write_sdtm_like(tmp_path)
+    path = sdtm / "PC.csv"
+    pc = read_csv(path)
+    for row in pc:
+        del row["PCSTRESN"]
+        row["IPRED"] = "9"
+        row[column] = expected
+    write_csv(path, pc, list(pc[0]))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    assert [(r["AVAL"], r["MDV"]) for r in read_csv(result.files["ADPC"])] == [(expected, "0")] * 2
+
+
+def test_r_cmax_excludes_prediction_when_measured_pc_result_is_blank(tmp_path):
+    rscript = shutil.which("Rscript")
+    if rscript is None or subprocess.run(
+        [rscript, "--vanilla", "-e", "quit(status=!requireNamespace('ggplot2', quietly=TRUE))"],
+        capture_output=True,
+    ).returncode:
+        pytest.skip("Rscript with ggplot2 is required")
+    sdtm = write_sdtm_like(tmp_path)
+    path = sdtm / "PC.csv"
+    pc = read_csv(path)
+    pc.append({**pc[1], "PCSEQ": "3", "PCTPTNUM": "3", "PCTPT": "8 min", "PCELTM": "PT8M",
+               "PCORRES": "", "PCSTRESC": "", "PCSTRESN": "", "DV": "", "IPRED": "999"})
+    write_csv(path, pc, list(pc[-1]))
+    analysis = tmp_path / "analysis"
+    make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=analysis)
+    output = tmp_path / "nca"
+    subprocess.run([rscript, "--vanilla", str(ROOT / "tools/make_adnca.R"),
+                    "--analysis-dir", str(analysis), "--out-dir", str(output)], check=True)
+    subject, = read_csv(output / "ADNCA_WIDE.csv")
+    assert (subject["CMAX"], subject["TMAX"], subject["N_OBS"]) == ("50", "1", "2")
+
+
+def test_not_done_status_alias_overrides_stale_censoring_indicator(tmp_path):
+    sdtm = write_sdtm_like(tmp_path)
+    path = sdtm / "PC.csv"
+    pc = read_csv(path)
+    pc[1].update(PCSTAT=" ", pcstat=" not done ", PCORRES="204", PCLLOQ="3", CENS="1")
+    write_csv(path, pc, list(pc[1]))
+    result = make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "analysis")
+    for dataset in ("ADPC", "NCA_INPUT"):
+        r = read_csv(result.files[dataset])[1]
+        assert (r["PCSTAT"], r["MDV"], r["BLQ"]) == ("NOT DONE", "1", "0")
+    obs = [r for r in read_csv(result.files["POPPK_INPUT"]) if r["EVID"] == "0"][1]
+    assert (obs["DV"], obs["MDV"], obs["CENS"]) == ("", "1", "0")
+    write_csv(path, pc[1:], list(pc[1]))
+    with pytest.raises(ValueError, match="no usable concentration values"):
+        make_analysis_inputs(sdtm_like_dir=sdtm, out_dir=tmp_path / "uncollected")
 
 
 def test_external_analysis_normalizes_mixed_results_limits_and_predictions(tmp_path):

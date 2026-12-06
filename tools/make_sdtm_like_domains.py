@@ -26,12 +26,12 @@ from typing import Any
 import yaml
 
 try:
-    from assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
+    from assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
+    from tools.assay import original_qualifier, is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_concentration, pc_limit
     from tools.pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
@@ -548,6 +548,8 @@ def _row_value_case_insensitive(row: dict[str, str], keys: list[str]) -> str:
 def _pc_conc_unit_from_row(row: dict[str, str], *, conc_col: str, conc_unit: str | None, default_unit: str) -> str:
     fields = [f"{conc_col}_UNIT", f"{conc_col}U", "CONC_UNIT", "CONCU", "DV_UNIT", "DVU",
               "CP_UNIT", "CPU", "IPRED_UNIT", "IPREDU", "PCSTRESU"]
+    if conc_col in {"PCSTRESN", "PCSTRESC"}:
+        fields.insert(0, "PCSTRESU")
     if not original_qualifier(row):
         fields.append("PCORRESU")
     unit = _row_value_case_insensitive(row, [*fields, "UNIT"])
@@ -648,8 +650,8 @@ def _make_pc(
         usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
         subject_pc_seq[usubjid] = subject_pc_seq.get(usubjid, 0) + 1
         time_h = _to_float(row.get("TIME_H") or row.get("time") or row.get("TIME"))
-        conc = _pc_conc_from_row(row, conc_col=conc_col)
-        unit = _pc_conc_unit_from_row(row, conc_col=conc_col, conc_unit=conc_unit, default_unit=default_unit)
+        field, conc = pc_concentration(row, preferred=conc_col)
+        unit = _pc_conc_unit_from_row(row, conc_col=field or conc_col, conc_unit=conc_unit, default_unit=default_unit)
         dose_time = first_dose_hours.get(usubjid)
         pc_row = {
             "STUDYID": str(row.get("STUDYID") or study_id),
@@ -670,13 +672,6 @@ def _make_pc(
     return rows
 
 
-def _pc_conc_from_row(row: dict[str, str], *, conc_col: str) -> float | None:
-    conc = _to_float(row.get(conc_col))
-    if conc is None:
-        conc = _to_float(row.get("DV") or row.get("CP") or row.get("IPRED"))
-    return conc
-
-
 def _clinical_pc_match_map(
     clinical_rows: list[dict[str, str]],
     *,
@@ -685,7 +680,7 @@ def _clinical_pc_match_map(
 ) -> dict[tuple[str, str, str], set[int]]:
     match_map: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     for seq, row in enumerate(clinical_rows, start=1):
-        conc = _pc_conc_from_row(row, conc_col=conc_col)
+        _, conc = pc_concentration(row, preferred=conc_col)
         if conc is None and not is_censored_result(row) and not is_missing_observation(row):
             continue
         usubjid = str(row.get("USUBJID") or _subject_key(study_id, _subject_match_key(row), fallback=seq))
@@ -828,12 +823,13 @@ def _fill_existing_pc_skeleton(
                 unmatched_blank += 1
             continue
         matched += 1
-        unit = _pc_conc_unit_from_row(sample, conc_col=conc_col, conc_unit=conc_unit, default_unit=default_unit)
+        field, conc = pc_concentration(sample, preferred=conc_col)
+        unit = _pc_conc_unit_from_row(sample, conc_col=field or conc_col, conc_unit=conc_unit, default_unit=default_unit)
         if overwrite_existing_pc_conc or not has_existing:
             effective_lloq = lloq
             if effective_lloq is None and not _is_blank(row.get("PCLLOQ")):
                 effective_lloq = (positive_number(row["PCLLOQ"], "PCLLOQ"), row.get("PCSTRESU") or unit)
-            result = _pc_result(_pc_conc_from_row(sample, conc_col=conc_col), unit, effective_lloq, sample=sample)
+            result = _pc_result(conc, unit, effective_lloq, sample=sample)
             for unit_field in ("PCORRESU", "PCSTRESU"):
                 existing_unit = str(row.get(unit_field) or "").strip()
                 if existing_unit and existing_unit.casefold() != result[unit_field].casefold():
@@ -889,19 +885,15 @@ def _fill_existing_pc_skeleton(
 def _pc_concentration_warnings(clinical_rows: list[dict[str, str]], *, conc_col: str) -> list[str]:
     missing = 0
     for row in clinical_rows:
-        conc = _pc_conc_from_row(row, conc_col=conc_col)
+        _, conc = pc_concentration(row, preferred=conc_col)
         if conc is None and not is_censored_result(row) and not is_missing_observation(row):
             missing += 1
     if missing == 0:
         return []
-    checked = [conc_col]
-    for fallback in ("DV", "CP", "IPRED"):
-        if fallback not in checked:
-            checked.append(fallback)
     if missing == len(clinical_rows):
         raise ValueError(
             "No usable PC concentration values found in clinical_samples.csv. "
-            f"Checked columns: {', '.join(checked)}"
+            f"Check the selected {conc_col} column and the recorded measurement fields."
         )
     return [
         f"PC concentration missing for {missing}/{len(clinical_rows)} rows; "

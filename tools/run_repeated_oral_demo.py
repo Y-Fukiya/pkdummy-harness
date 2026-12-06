@@ -32,6 +32,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.assay import is_missing_observation, lloq_for_unit, measurement_text, pc_limit, spec_lloq
 from tools.run_directory import reserve_run_directory
 from tools.run_workflow import _sha256_file
 from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_trough_window
@@ -509,12 +510,16 @@ def _enrich_samples(
     interval_h: float,
     labels: dict[float, str],
     analysis_dose_number: int,
+    concentration_unit: str,
+    assay_limit: float | None,
 ) -> None:
     with clinical_csv.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = list(reader.fieldnames or [])
         rows = list(reader)
     helper_fields = ["TROUGHFL", "SSNCAFL", "TAD_H", "DOSESEQ_REF", "DOSESEQ_NEXT", "ANALYSIS_PHASE"]
+    if assay_limit is not None:
+        helper_fields.append("LLOQ")
     fields.extend(field for field in helper_fields if field not in fields)
     ss_times = {round(analysis_time_h + value, 10) for value in ss_after}
     trough_set = {round(value, 10) for value in trough_times}
@@ -531,7 +536,10 @@ def _enrich_samples(
         row["DOSESEQ_REF"] = str(analysis_dose_number) if is_ss else ""
         row["DOSESEQ_NEXT"] = str(int(round(time_h / interval_h)) + 1) if is_trough else ""
         row["ANALYSIS_PHASE"] = "SS_NCA" if is_ss else "TROUGH" if is_trough else ""
-        row["MDV"] = "1" if abs(time_h) < 1e-9 else "0"
+        row["MDV"] = "1" if abs(time_h) < 1e-9 or is_missing_observation(row) else "0"
+        if assay_limit is not None:
+            limit = pc_limit(row, concentration_unit, assay_limit=assay_limit)
+            row["LLOQ"] = "" if limit is None else measurement_text(limit)
     with clinical_csv.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
@@ -789,6 +797,7 @@ def run_repeated_oral_demo(
     if len((spec.get("regimen") or {}).get("arms") or {}) != 1:
         raise ValueError("repeated_oral_demo requires a single-arm canonical spec.")
     conc_unit = str((((spec.get("model") or {}).get("units") or {}).get("conc")) or "ng/mL")
+    assay_limit = lloq_for_unit(spec_lloq(spec), conc_unit)
     simulation = config.get("simulation") or {}
     engine = str(simulation.get("engine") or "analytical_demo").strip().lower()
     if engine not in {"analytical_demo", "mrgsolve"}:
@@ -903,6 +912,8 @@ def run_repeated_oral_demo(
         interval_h=interval_h,
         labels=labels,
         analysis_dose_number=analysis_dose_number,
+        concentration_unit=conc_unit,
+        assay_limit=assay_limit,
     )
     sdtm_dir = workflow_dir / "sdtm_like"
     sdtm_result = make_sdtm_like_domains(

@@ -22,12 +22,12 @@ from typing import Iterable, Literal
 
 
 if __package__:
-    from .assay import is_censored_result, is_missing_observation, is_not_done
+    from .assay import is_censored_result, is_missing_observation, is_not_done, measurement_text
     from .nca_units import simulation_time_hours, simulation_time_scale
     from .pc_timing import dose_phase
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 else:
-    from assay import is_censored_result, is_missing_observation, is_not_done
+    from assay import is_censored_result, is_missing_observation, is_not_done, measurement_text
     from nca_units import simulation_time_hours, simulation_time_scale
     from pc_timing import dose_phase
     from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
@@ -86,10 +86,12 @@ def _time_col(fieldnames: Iterable[str]) -> str:
     raise ValueError("Input CSV must contain a `time`, `TIME` or `TIME_H` column.")
 
 
+def _format_hours(time_h: float) -> str:
+    return "0" if time_h == 0 else measurement_text(time_h)
+
+
 def _default_tpt(time_h: float) -> str:
-    if abs(time_h) < 1e-12:
-        return "0 h"
-    return f"{_format_float(time_h)} h"
+    return f"{_format_hours(time_h)} h"
 
 
 def validate_sampling_times(times_h: list[float]) -> None:
@@ -186,7 +188,9 @@ def _group_observations(
     return grouped
 
 
-def _find_exact(rows: list[dict[str, str]], time_col: str, target_time: float) -> dict[str, str] | None:
+def _find_exact(
+    rows: list[dict[str, str]], time_col: str, target_time: float, doses: list[float], requested_phase: str,
+) -> dict[str, str] | None:
     closest = None
     closest_distance = 1e-9
     for row in rows:
@@ -195,6 +199,8 @@ def _find_exact(rows: list[dict[str, str]], time_col: str, target_time: float) -
             return row
         distance = abs(row_time - target_time)
         if min(row_time, target_time) > 0 and distance <= closest_distance:
+            if _crosses_dose(row_time, row.get("DOSE_PHASE", ""), target_time, requested_phase, doses):
+                continue
             if closest is None or distance < closest_distance:
                 closest, closest_distance = row, distance
     return closest
@@ -279,7 +285,7 @@ def _bracket_rows(
     nominal_dose: float | None,
     continuous_times: set[float],
 ) -> tuple[dict[str, str], dict[str, str]]:
-    exact = _find_exact(rows, time_col, target_time)
+    exact = _find_exact(rows, time_col, target_time, doses, requested_phase)
     if exact is not None:
         return exact, exact
 
@@ -344,8 +350,8 @@ def _merge_row(
 
     row: dict[str, str] = {}
     for field in fieldnames:
-        if field == time_col:
-            row[field] = _format_float(target_time)
+        if field in {"time", "TIME", "TIME_H"}:
+            row[field] = _format_hours(target_time)
             continue
         if field.upper() in DISCRETE_FIELDS:
             row[field] = nearest.get(field, "")
@@ -396,11 +402,31 @@ def _sample_one(
     doses: list[float],
     nominal_dose: float | None,
     continuous_times: set[float],
+    unordered_resets: set[float],
 ) -> dict[str, str]:
+    if unordered_resets:
+        # An observation coincident with reset+dose has an unknown side when
+        # neither the source label nor event order resolves it. Keep the timed
+        # result itself. Only a modelled 0+ limit may anchor later interpolation.
+        eligible = []
+        for row in rows:
+            source = float(row[time_col])
+            if source in unordered_resets and source != target_time:
+                right_limit = _to_float(row.get("IPRED_0PLUS"))
+                if not (method in {"linear", "log-linear"} and source == 0 < target_time
+                        and right_limit is not None and math.isfinite(right_limit) and right_limit >= 0):
+                    continue
+            eligible.append(row)
+        if not eligible:
+            raise ValueError(f"No eligible source observation at {target_time:g} h; reset event order is unknown.")
+        if method in {"linear", "log-linear"} and float(rows[0][time_col]) <= target_time <= float(rows[-1][time_col]):
+            if not float(eligible[0][time_col]) <= target_time <= float(eligible[-1][time_col]):
+                raise ValueError(f"Cannot bracket {target_time:g} h because the coincident reset observation has unknown event order.")
+        rows = eligible
     if nominal_dose is not None and requested_phase and _crosses_dose(nominal_dose, requested_phase, target_time, "", doses):
         raise ValueError(f"Actual sampling time {target_time:g} h crosses the requested {requested_phase} dose at {nominal_dose:g} h.")
     if method == "exact":
-        observed = _find_exact(rows, time_col, target_time)
+        observed = _find_exact(rows, time_col, target_time, doses, requested_phase)
         if observed is None:
             raise ValueError(f"No exact source row at requested time {target_time:g} h.")
         lower = upper = observed
@@ -469,12 +495,13 @@ def _continuous_at_dose(
 def _prepare_dose_phases(
     rows: list[dict[str, str]], fieldnames: list[str], time_col: str, legacy_bolus_arms: set[str] | None,
     infusion_arms: set[str], regimen_route: str,
-) -> tuple[dict[str, list[float]], dict[str, set[float]]]:
+) -> tuple[dict[str, list[float]], dict[str, set[float]], dict[str, set[float]]]:
     doses: dict[str, set[float]] = defaultdict(set)
     tied_orders: dict[tuple[str, float], list[float]] = defaultdict(list)
     events: dict[tuple[str, float], list[tuple[str, float | None]]] = defaultdict(list)
     continuous_times: dict[str, set[float]] = defaultdict(set)
     resets: set[tuple[str, float]] = set()
+    unordered_resets: dict[str, set[float]] = defaultdict(set)
     for row in rows:
         event = simulation_event_id(row)
         if event in {1, 4}:
@@ -514,14 +541,16 @@ def _prepare_dose_phases(
         if len(explicit) > 1:
             raise ValueError(f"Conflicting pre/post-dose source labels or event order for subject {subject!r} at {time:g} h.")
         phase = next(iter(explicit), "")
-        if not phase and old_analytic and legacy_bolus_arms and row["ARM"] in legacy_bolus_arms:
+        if not phase and (subject, time) in resets:
+            unordered_resets[subject].add(time)
+        elif not phase and old_analytic and legacy_bolus_arms and row["ARM"] in legacy_bolus_arms:
             phase = "POSTDOSE"
         if phase:
             row["DOSE_PHASE"] = phase
             has_phase = True
     if has_phase and "DOSE_PHASE" not in fieldnames:
         fieldnames.append("DOSE_PHASE")
-    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times
+    return {subject: sorted(times) for subject, times in doses.items()}, continuous_times, unordered_resets
 
 
 def sample_clinical_timepoints(
@@ -563,7 +592,7 @@ def sample_clinical_timepoints(
                 row[key] = "" if hours is None else str(hours)
             for key in unit_columns:
                 row[key] = "h"
-    doses_by_subject, continuous_by_subject = _prepare_dose_phases(
+    doses_by_subject, continuous_by_subject, unordered_by_subject = _prepare_dose_phases(
         rows, fieldnames, time_col, legacy_bolus_arms, infusion_arms or set(), regimen_route.strip().upper().replace("_", " "),
     )
     grouped = _group_observations(rows, time_col=time_col)
@@ -589,7 +618,7 @@ def sample_clinical_timepoints(
         actual_times: set[str] = set()
         for point in sampling_schedule:
             target_time = _actual_time(point.nominal_time_h, jitter_min=jitter_min, rng=rng)
-            actual_time = _format_float(target_time)
+            actual_time = _format_hours(target_time)
             if actual_time in actual_times:
                 raise ValueError(
                     f"Duplicate actual sampling time {actual_time} h for subject {subject_id!r}. "
@@ -609,8 +638,9 @@ def sample_clinical_timepoints(
                 doses=doses,
                 nominal_dose=reference,
                 continuous_times=continuous_by_subject.get(subject_id, set()),
+                unordered_resets=unordered_by_subject.get(subject_id, set()),
             )
-            sampled["NOMTIME_H"] = _format_float(point.nominal_time_h)
+            sampled["NOMTIME_H"] = _format_hours(point.nominal_time_h)
             sampled["TIME_H"] = actual_time
             source_phase = dose_phase(sampled.get("DOSE_PHASE"))
             label = point.tpt

@@ -40,30 +40,45 @@ def normalize_text(text: str) -> str:
 NUM = r"(?:\d+(?:\.\d+)?|\d*\.\d+)(?:e[-+]?\d+)?"
 RANGE = rf"(?P<lo>{NUM})\s*(?:-|to)\s*(?P<hi>{NUM})"
 MASS_UNIT = r"(?:mg|mcg|[µμu]g|g)"
+# Capture the whole numerical token before validating comma grouping. A suffix
+# of a malformed dose must never be interpreted as a smaller valid dose.
+_DOSE_LITERAL = r"(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?"
+_GROUPED_DOSE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:e[-+]?\d+)?", re.I)
 PM = rf"(?P<mean>{NUM})\s*(?:\u00b1|\+/-)\s*(?P<sd>{NUM})"
 
 
 def source_dose_mg(header: str, cell: str) -> Optional[Decimal]:
     """Match an absolute dose. A bare number needs an explicit mass unit in the heading."""
-    number = re.fullmatch(rf"({NUM})(?:\s*-?\s*({MASS_UNIT}))?", _DASH.sub("-", cell.strip()), re.I)
+    number = re.fullmatch(rf"({_DOSE_LITERAL})(?:\s*-?\s*({MASS_UNIT}))?", _DASH.sub("-", cell.strip()), re.I)
     heading = re.fullmatch(
         r"(?:(?:single|oral|administered|study|nominal) )?(?:dose|dosage|strength)"
         r"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*(mg|mcg|[µμu]g|g)\s*[)\]]?)?", header.strip(), re.I
     )
     if not number or not heading:
         return None
+    amount = number[1]
+    if "," in amount and not _GROUPED_DOSE.fullmatch(amount):
+        return None
     factors = {"g": Decimal(1000), "mg": Decimal(1), "mcg": Decimal("0.001"),
                "ug": Decimal("0.001"), "µg": Decimal("0.001"), "μg": Decimal("0.001")}
     scales = {factors[u.lower()] for u in (number[2], heading[1]) if u}
-    return Decimal(number[1]) * scales.pop() if len(scales) == 1 else None
+    return Decimal(amount.replace(",", "")) * scales.pop() if len(scales) == 1 else None
 
 
 def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Decimal]]]:
     """Read explicit dose, study day and treatment qualifiers from a local source statement."""
     text = _DASH.sub("-", text)
     terms = []
-    for match in re.finditer(r"\b(day|visit|period)\s*[:#]?\s*([+-]?\d+)\b", text, re.I):
-        terms.append((match[1].casefold(), str(int(match[2]))))
+    for match in re.finditer(r"\b(days?|visits?|periods?)\s*[:#]?\s*([+-]?\d+)\b", text, re.I):
+        label = match[1].casefold()
+        key = label.rstrip("s")
+        terms.append((key, str(int(match[2]))))
+        if label.endswith("s"):
+            # Days 2, 4 and 7 identify several visits, not one unqualified observation.
+            tail = text[match.end():]
+            while following := re.match(r"\s*(?:,\s*(?:(?:and|or)\b)?|(?:and|or|to)\b|-)\s*([+-]?\d+)\b", tail, re.I):
+                terms.append((key, str(int(following[1]))))
+                tail = tail[following.end():]
     for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
                              r"\s*[:=]\s*([^(),;]+)", text, re.I):
         terms.append((match[1].casefold(), match[2].strip().casefold()))
@@ -90,11 +105,12 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
     # doses still cannot supply a single absolute dose.
     doses = set()
     for mass in re.finditer(
-        rf"(?<![\w.])(?:(?P<lower>{NUM})\s*(?:-|(?:-\s*)?(?:to|or|and)\b)\s*)?{NUM}\s*-?\s*{MASS_UNIT}\b"
-        r"(?P<denominator>\s*(?:/|per\s+)\s*[a-z0-9]+)?", text, re.I
+        rf"(?<![\w.])(?:(?P<lower>{_DOSE_LITERAL})\s*(?:-|(?:-\s*)?(?:to|or|and)\b)\s*)?{_DOSE_LITERAL}\s*-?\s*{MASS_UNIT}\b"
+        r"(?P<denominator>\s*(?:(?:/|per\s+)\s*[a-z0-9]+|[·*]?\s*(?:kg|kilograms?|g|m)"
+        r"\s*(?:\^|\*\*)?\s*[-⁻]\s*[12¹²]))?", text, re.I
     ):
         doses.add(None if mass["lower"] or mass["denominator"] else source_dose_mg("Dose", mass[0]))
-    for match in re.finditer(rf"\b((?:dose|strength)\s*\((?:mg|mcg|[µμu]g|g)\))\s*:\s*({NUM})\b", text, re.I):
+    for match in re.finditer(rf"\b((?:dose|strength)\s*\({MASS_UNIT}\))\s*:\s*({_DOSE_LITERAL})\b", text, re.I):
         doses.add(source_dose_mg(match[1], match[2]))
     return terms, doses
 

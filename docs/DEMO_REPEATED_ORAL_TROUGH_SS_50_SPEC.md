@@ -313,11 +313,11 @@ PRED_TROUGH_REL_CHANGE = abs(IPRED_144 - IPRED_120) / IPRED_144
 
 `NCA_SS_INPUT.csv` は `SSNCAFL=Y` の9時点だけを含み、`TIME_H` は絶対時刻ではなく第13回投与からの `TAD_H=0–12` とする。144 hの投与直前濃度を0 h点、156 hの次回投与予定直前濃度を12 h点として扱う。
 
-NCAは観測値`DV`を使用する。baseline 0 hは最終区間外なので含めない。BLQ規則はcanonical specに根拠あるLLOQがないためv0.1では適用しない。
+NCAには定量可能な観測値 `DV` を使う。初回投与前のbaselineは最終区間外である。このデモの標準specにLLOQは未設定である。入力にLLOQやBLQ・欠測の指定がある場合は、該当する予定行を `MDV=1` として保持し、`DV` を空欄にする。`BLQ=1` は測定済みで定量下限未満の観測を示す。単位が混在する場合、積分前に `ng/mL` へ換算する。
 
 ### 10.2 積分と出力指標
 
-上昇区間はlinear、下降し、かつ区間両端が正値のときはlog-linearで台形積分する。端点にゼロを含む区間には線形台形法を使う。必須の時点・濃度の欠測は入力エラーとなる。0、4、12 hは実採血点なので、部分区間境界で補間しない。
+定量点間を積分する。上昇区間とゼロを含む区間には線形台形法を、両端が正値の下降区間には対数台形法を使う。予定時点に行がない場合は入力エラーとなる。0、4、12 hの端点を定量できない部分AUCは空欄にする。
 
 | 出力列 | 定義 |
 | --- | --- |
@@ -328,13 +328,13 @@ NCAは観測値`DV`を使用する。baseline 0 hは最終区間外なので含�
 | `TMAX_SS_H` | `CMAX_SS`の最初のTAD |
 | `CPREDOSE_SS` | TAD 0 hの投与直前濃度 |
 | `CTROUGH_SS` | TAD 12 hの次回投与予定直前濃度 |
-| `CMIN_SS` | 最終区間9時点の最小観測濃度 |
+| `CMIN_SS` | 最終区間の定量可能な最小観測濃度 |
 | `CAVG_SS` | `AUCTAU_SS / 12` |
 | `FLUCT_PCT_SS` | `(CMAX_SS - CMIN_SS) / CAVG_SS × 100`。`CAVG_SS > 0`の場合だけ算出 |
-| `N_POINTS` | 9 |
-| `AUC_UNIT` | `ng*h/mL` |
+| `N_POINTS` | 最終区間の定量点数。全時点を定量できたデモでは9 |
+| `AUC_UNIT` | 共通濃度単位と時間から決まるAUC単位。デモでは `ng*h/mL` |
 
-数値整合性として、出力丸め前に `AUCTAU_SS = AUC0_4_SS + AUC4_12_SS` を満たすことを必須とする。
+全ての部分AUCを算出できたときに `AUCTAU_SS = AUC0_4_SS + AUC4_12_SS` を計算する。
 
 `AUCinf`、terminal `lambda-z`、terminal half-life、extrapolated AUCは算出しない。12時間の反復投与間隔データだけからこれらを評価する設計ではないためである。
 

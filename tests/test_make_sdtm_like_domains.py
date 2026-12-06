@@ -720,6 +720,21 @@ def test_make_sdtm_like_domains_can_fail_on_subject_mismatch(tmp_path: Path) -> 
         )
 
 
+@pytest.mark.parametrize(("selected", "value", "unit"), [("DV", "0.012", "µg/mL"), ("IPRED", "999", "ng/mL")])
+def test_pc_uses_units_of_the_selected_result(tmp_path: Path, selected, value, unit):
+    samples, spec = tmp_path / "samples.csv", tmp_path / "spec.yml"
+    write_clinical_samples(samples)
+    write_spec(spec)
+    rows = read_csv(samples)
+    rows[1].update(DV="", DV_UNIT="ng/mL", PCSTRESN="0.012", PCSTRESU="µg/mL",
+                   IPRED="999", IPRED_UNIT="ng/mL")
+    write_csv(samples, rows, list(rows[1]))
+    result = make_sdtm_like_domains(clinical_samples_csv=samples, spec_yml=spec, out_dir=tmp_path / "sdtm",
+                                    pc_conc_col=selected)
+    row = read_csv(result.files["PC"])[1]
+    assert (row["PCSTRESN"], row["PCSTRESU"]) == (value, unit)
+
+
 def test_make_sdtm_like_domains_warns_on_partial_pc_concentration_missing(tmp_path: Path) -> None:
     samples = tmp_path / "clinical_samples.csv"
     spec = tmp_path / "spec.yml"
@@ -728,7 +743,8 @@ def test_make_sdtm_like_domains_warns_on_partial_pc_concentration_missing(tmp_pa
     write_spec(spec)
     rows = read_csv(samples)
     rows[1]["DV"] = ""
-    write_csv(samples, rows, list(rows[0].keys()))
+    rows[1].update(CP="999", IPRED="999")
+    write_csv(samples, rows, list(rows[1]))
 
     result = make_sdtm_like_domains(
         clinical_samples_csv=samples,

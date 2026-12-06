@@ -21,13 +21,13 @@ import yaml
 
 try:
     from pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from assay import converted_concentration, is_censored_result, is_missing_observation, pc_limit, measurement_text
+    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_limit, measurement_text
     from dose_regimen import MG_PER_UNIT
     from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
     from tools.pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
-    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, pc_limit, measurement_text
+    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_limit, measurement_text
     from tools.dose_regimen import MG_PER_UNIT
     from tools.nca_units import concentration_multiplier, normalize_unit
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
@@ -217,26 +217,8 @@ def _pivot_lb(rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
     return out
 
 
-def _numeric_pc_concentration(row: dict[str, str]) -> float | None:
-    for key in ("PCSTRESN", "PCSTRESC", "PCORRES", "DV", "CP", "IPRED"):
-        parsed = _to_float(row.get(key))
-        if parsed is not None:
-            if key == "PCORRES":
-                original = _norm(row.get("PCORRESU"))
-                standard = _norm(row.get("PCSTRESU"))
-                if original and standard and original.casefold() != standard.casefold():
-                    if is_censored_result(row) or _upper(row.get("PCSTAT")) == "NOT DONE":
-                        return None
-                    raise ValueError(
-                        f"Cannot use PCORRES in {original!r} as a standardized result in {standard!r}; "
-                        "provide a numeric PCSTRESN in PCSTRESU."
-                    )
-            return parsed
-    return None
-
-
 def _conc(row: dict[str, str]) -> str:
-    value = _numeric_pc_concentration(row)
+    _, value = pc_concentration(row)
     return "" if value is None else measurement_text(value)
 
 
@@ -297,13 +279,13 @@ def _pc_unit(row: dict[str, str]) -> str:
 
 
 def _pc_blq(row: dict[str, str]) -> str:
-    if _upper(row.get("PCSTAT")) == "NOT DONE":
+    if is_not_done(row):
         return "0"
     if is_censored_result(row):
         return "1"
     if is_missing_observation(row):
         return "0"
-    conc = _numeric_pc_concentration(row)
+    _, conc = pc_concentration(row)
     lloq = pc_limit(row, _pc_unit(row))
     if conc is not None and lloq is not None and conc < lloq:
         return "1"
@@ -383,6 +365,9 @@ def _make_adpc(
         time_h = measurement_text(elapsed) if elapsed is not None else ""
         blq = _pc_blq(pc)
         excluded = blq == "1" or is_missing_observation(pc)
+        aval = "" if excluded else _conc(pc)
+        pcstat = "NOT DONE" if is_not_done(pc) else next(
+            (_norm(value) for field, value in pc.items() if field.upper() == "PCSTAT" and _norm(value)), "")
         unit = _pc_unit(pc)
         limit = pc_limit(pc, unit)
         rows.append(
@@ -391,7 +376,7 @@ def _make_adpc(
                 "STUDYID": _norm(pc.get("STUDYID") or base["STUDYID"]),
                 "PARAMCD": "CONC",
                 "PARAM": "Drug Concentration",
-                "AVAL": "" if excluded else _conc(pc),
+                "AVAL": aval,
                 "AVALU": unit,
                 "TIME_H": time_h,
                 "NOMTIME_H": _norm(pc.get("NOMTIME_H")) or time_h,
@@ -400,10 +385,10 @@ def _make_adpc(
                 "DOSE_PHASE": _norm(pc.get("DOSE_PHASE")),
                 "IPRED_0PLUS": _norm(pc.get("IPRED_0PLUS")),
                 "ADTM": _norm(pc.get("PCDTC")),
-                "MDV": "1" if excluded else "0",
+                "MDV": "1" if aval == "" else "0",
                 "BLQ": blq,
                 "LLOQ": "" if limit is None else measurement_text(limit),
-                "PCSTAT": _norm(pc.get("PCSTAT")),
+                "PCSTAT": pcstat,
                 "PCSEQ": _norm(pc.get("PCSEQ")),
             }
         )
@@ -650,7 +635,8 @@ def _warnings(
     if missing_lb:
         warnings.append(f"LB creatinine missing for PC subjects: {missing_lb}")
     if missing_conc:
-        warnings.append(f"PC concentration missing for {missing_conc}/{len(pc_rows)} rows; PopPK MDV=1 for those rows.")
+        warnings.append(f"PC concentration missing for {missing_conc}/{len(pc_rows)} rows; "
+                        "MDV=1 in ADPC, NCA_INPUT and POPPK_INPUT for those rows.")
     return warnings
 
 
@@ -683,8 +669,6 @@ def make_analysis_inputs(
     attach_context(pc_rows, fixture_context)
     if not pc_rows:
         raise ValueError("PC.csv has no concentration rows.")
-    if all((is_missing_observation(row) or _conc(row) == "") and not is_censored_result(row) for row in pc_rows):
-        raise ValueError("PC.csv has no usable concentration values.")
 
     dm_by_subject = _first_by_subject(dm_rows)
     ex_by_subject = _first_by_subject(ex_rows)
@@ -711,6 +695,8 @@ def make_analysis_inputs(
         origins=origins,
         ex_rows_by_subject=ex_rows_by_subject,
     )
+    if not any(row["MDV"] == "0" or row["BLQ"] == "1" for row in adpc_rows):
+        raise ValueError("PC.csv has no usable concentration values.")
     analysis_rows, concentration_unit = _harmonize_concentrations(adpc_rows)
     nca_rows = _make_nca(analysis_rows)
     poppk_rows = _make_poppk(

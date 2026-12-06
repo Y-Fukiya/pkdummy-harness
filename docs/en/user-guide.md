@@ -338,7 +338,7 @@ These CSV fixtures exercise the SDTM → ADaM → NCA / PopPK processing chain. 
 
 With `--subjects-csv`, a difference between subject IDs and PC IDs produces a warning in the manifest and standard output. Enable `--strict-subject-match` if such a difference must stop the run.
 
-By default the tool reads `DV` for PC, falling back to `CP` or `IPRED`. Missing concentrations in every row cause an error. Partly missing concentrations produce a warning.
+By default the tool reads `DV` or a recorded PC result. An empty measurement stays missing. Legacy files without measurement columns can supply `CP` or `IPRED`. Use `--pc-conc-col` to select a particular column explicitly. Missing concentrations in every row cause an error. Partly missing concentrations produce a warning.
 
 The tool inherits units from columns such as `DV_UNIT`, `DVU`, `CONC_UNIT`, `PCSTRESU` and `PCORRESU`. Use `--pc-conc-unit` to set the unit explicitly.
 

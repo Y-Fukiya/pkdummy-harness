@@ -122,6 +122,35 @@ def test_run_repeated_oral_demo_creates_expected_workflow_shapes(tmp_path: Path)
     assert all(float(row["TIME_H"]) == float(row["TAD_H"]) for row in ss_input)
 
 
+def test_repeated_demo_uses_the_spec_lloq_in_observed_nca(tmp_path: Path) -> None:
+    config = yaml.safe_load((ROOT / "harness_examples" / "demo_repeated_oral_trough_ss_50.yml").read_text(encoding="utf-8"))
+    config["simulation"]["n_subjects"] = 2
+    drugs = tmp_path / "drugs"
+    spec_file = shutil.copytree(ROOT / "drugs" / "apixaban", drugs / "apixaban") / "spec_pk1_oral.yml"
+    spec = yaml.safe_load(spec_file.read_text(encoding="utf-8"))
+    spec["assay"] = {"lloq": {"value": 0.2, "unit": "µg/mL"}}
+    spec_file.write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+
+    result = run_repeated_oral_demo(config=config, out_dir=tmp_path / "out", drugs_dir=drugs)
+
+    assert result.status == "WARN"
+    assert {row["LLOQ"] for row in read_csv(result.files["clinical_samples"])} == {"200"}
+    pc = {(row["USUBJID"], float(row["TIME_H"])): row for row in read_csv(result.files["pc_csv"])}
+    ss = read_csv(result.files["nca_ss_input_csv"])
+    for row in ss:
+        actual = pc[row["USUBJID"], float(row["ABS_TIME_H"])]
+        if actual["PCSTRESC"].startswith("<"):
+            assert (row["DV"], row["BLQ"], row["MDV"]) == ("", "1", "1")
+        else:
+            assert float(row["DV"]) == pytest.approx(float(actual["PCSTRESN"]))
+            assert (row["BLQ"], row["MDV"]) == ("0", "0")
+    assert len(ss) == 18
+    assert sum(row["BLQ"] == "1" for row in ss) == 13
+    for row in read_csv(result.files["nca_ss_summary_csv"]):
+        assert not row["AUCTAU_SS"]
+        assert int(row["N_POINTS"]) == sum(s["MDV"] == "0" for s in ss if s["USUBJID"] == row["USUBJID"])
+
+
 def test_run_repeated_oral_demo_rejects_explicit_empty_sampling_list(tmp_path: Path) -> None:
     config = yaml.safe_load((ROOT / "harness_examples" / "demo_repeated_oral_trough_ss_50.yml").read_text(encoding="utf-8"))
     config["out_dir"] = str(tmp_path / "out")

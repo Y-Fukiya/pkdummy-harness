@@ -270,8 +270,10 @@ trace("ggsave", where=asNamespace("ggplot2"), print=FALSE, tracer=quote({
   points <- do.call(rbind, lapply(c(1, 3), function(i) {
     data.frame(layer=i, group=layers[[i]]$group, x=layers[[i]]$x, y=layers[[i]]$y)
   }))
-  write.csv(points, paste0(filename, ".csv"), row.names=FALSE)
-  writeLines(plot$labels$y, paste0(filename, ".axis"))
+  cli <- commandArgs(trailingOnly=TRUE)
+  capture <- file.path(cli[[match("--out-dir", cli) + 1L]], basename(filename))
+  write.csv(points, paste0(capture, ".csv"), row.names=FALSE)
+  writeLines(plot$labels$y, paste0(capture, ".axis"))
 }))
 source("tools/report_pk_fixture.R")
 """, encoding="utf-8")
@@ -334,3 +336,55 @@ def test_report_counts_flagged_numeric_results_as_scheduled_missing(tmp_path: Pa
     assert [(r["TIME_H"], r["n"], r["missing"], r["mean"]) for r in summary] == [
         ("0", "2", "0", "0"), ("1", "2", str(len(flags)), "6"), ("2", "0", "1", ""),
     ]
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_direct_report_failed_rerun_keeps_previous_generation(tmp_path: Path) -> None:
+    adpc = tmp_path / "ADPC.csv"
+    out = tmp_path / "report [A]"
+    rows = [dict(USUBJID=sid, TIME_H=t, AVAL=c, AVALU="ng/mL", AGE=age)
+            for sid, age, value in (("A", 24, 2), ("B", 37, 8)) for t, c in ((0, 0), (1, value))]
+    write_csv(adpc, rows, list(rows[0]))
+    cmd = ["Rscript", str(ROOT / "tools/report_pk_fixture.R"), "--adpc", str(adpc), "--out-dir", str(out)]
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    write_csv(adpc, rows[:2], list(rows[0]))
+    report = out / "REPORT.md"
+    report.chmod(0o444)
+    try:
+        result = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+        assert result.returncode != 0 and "read-only" in result.stderr
+        assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    finally:
+        report.chmod(0o644)
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    manifest = yaml.safe_load((out / "REPORT_MANIFEST.yml").read_text())
+    assert manifest["counts"]["subjects"] == 1
+    assert all(Path(v).is_file() and Path(v).parent == out for v in manifest["outputs"].values())
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript is required")
+def test_publication_rollback_uses_literal_paths(tmp_path: Path) -> None:
+    out, other, stage = (tmp_path / name for name in ("report [A]", "report A", "staged"))
+    for folder in (out, other, stage):
+        folder.mkdir()
+    (out / "first.csv").write_text("previous")
+    (other / "first.csv").write_text("neighbor")
+    (stage / "first.csv").write_text("new")
+    (stage / "second.csv").write_text("new")
+    # Inject failure after the first staged file was actually moved into place.
+    script = """
+args <- commandArgs(TRUE)
+scope <- new.env()
+sys.source(args[1], scope)
+scope$file.rename <- function(from, to) {
+  if (identical(from, file.path(args[2], "second.csv"))) FALSE else base::file.rename(from, to)
+}
+scope$publish_report(args[2], args[3], c("first.csv", "second.csv"))
+"""
+    result = subprocess.run(["Rscript", "--vanilla", "-e", script, str(ROOT / "tools/report_artifacts.R"),
+                             str(stage), str(out)], capture_output=True, text=True)
+    assert result.returncode != 0 and "Cannot install a report output" in result.stderr
+    assert (out / "first.csv").read_text() == "previous"
+    assert (other / "first.csv").read_text() == "neighbor"
+    assert not (out / ".pk-report-publish").exists() and not (out / "second.csv").exists()

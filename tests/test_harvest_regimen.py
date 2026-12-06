@@ -647,3 +647,54 @@ def test_uncertain_table_stratum_is_held(tmp_path, monkeypatch, header, cell):
     code, job = run_spl_job(tmp_path, monkeypatch, body)
     assert code == 2 and "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
     assert not (tmp_path / "drugs/candidate/spec_pk1_oral.yml").exists()
+
+
+@pytest.mark.parametrize("dose_token,job_dose,expected", [
+    ("1,250-mg", 250, 2), ("1,250-mg", 1250, 0), ("1,25-mg", 25, 2),
+])
+def test_grouped_dose_cannot_supply_a_different_cl(tmp_path, monkeypatch, dose_token, job_dose, expected):
+    body = f"After a {dose_token} dose, CL/F was 4 L/h. After a {job_dose}-mg dose, V/F was 18 L."
+    code, job = run_spl_job(tmp_path, monkeypatch, body, dose_mg=job_dose)
+    assert code == expected
+    if code:
+        assert "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
+        assert not (tmp_path / "drugs/candidate/spec_pk1_oral.yml").exists()
+    else:
+        assert job["pk"]["clearance"]["value"] == 4
+
+
+@pytest.mark.parametrize("header,cell,job_dose,wrong,right", [
+    ("Dose (mg)", "250", 250, "After a 1,250-mg dose", "After a 250-mg dose"),
+    ("Dose (mg)", "10", 10, "After a 10 mg kg⁻¹ dose", "After a 10-mg dose"),
+    ("Dose (mg)", "10", 10, "After a 10 mg kg-1 dose", "After a 10-mg dose"),
+    ("Day of study", "1", 10, "On Days 2 and 7", "On Day 1"),
+])
+def test_qualified_f_selects_the_applicable_source(tmp_path, monkeypatch, header, cell, job_dose, wrong, right):
+    table = stratified_spl(header, [("Systemic clearance", cell, "4", "L/h"), ("Systemic volume of distribution", cell, "18", "L")])
+    body = table + f"{wrong}, absolute oral bioavailability was 64%."
+    monkeypatch.setattr(harvest, "elink_pubmed_to_pmc", lambda ids: [])
+    monkeypatch.setattr(harvest, "efetch_pubmed_abstract", lambda pmid: f"{right}, absolute oral bioavailability was 50%.")
+    code, job = run_spl_job(tmp_path, monkeypatch, body, pubmed={"pmid": "1234"}, dose_mg=job_dose)
+    assert code == 0 and job["pk"]["bioavailability_frac"] == 0.5
+    pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+    assert pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == "pubmed"
+    assert wrong in pk["pk_raw"]["text"]
+
+
+@pytest.mark.parametrize("header,selected,other,condition,value", [
+    ("Sex (M/F)", "M (n=8)", "F", "sex", "male"),
+    ("Day of study", "−1", "7", "day", "-1"),
+])
+@pytest.mark.parametrize("separate", [False, True])
+def test_extra_structured_f_group_preserves_the_complete_pair(tmp_path, monkeypatch, header, selected, other, condition, value, separate):
+    pair = [("Systemic clearance", selected, "4", "L/h"), ("Systemic volume of distribution", selected, "18", "L")]
+    fs = [("Absolute oral bioavailability", other, "64", "%"), ("Absolute oral bioavailability", selected, "50", "%")]
+    body = stratified_spl(header, fs) + stratified_spl(header, pair) if separate else stratified_spl(header, pair + fs)
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 0 and "UNRESOLVED_STUDY_CONDITIONS" not in job["reason_codes"]
+    assert job["pk"]["bioavailability_frac"] == 0.5
+    for param in ("clearance", "volume"):
+        estimate = next(e for e in job["evidence"] if e["param"] == param and not e.get("reason"))
+        assert estimate["study_conditions"][condition] == value
+    pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+    assert selected in pk["pk_raw"]["text"] and pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == "dailymed"
