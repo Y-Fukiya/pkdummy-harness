@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 from typing import Any
 
 if __package__:
@@ -83,8 +84,13 @@ def measurement_text(value: float) -> str:
 
 
 def converted_concentration(value: float, source: str, target: str) -> float:
-    factor = concentration_multiplier(target) / concentration_multiplier(source)
-    result = value * factor
+    source_scale = concentration_multiplier(source)
+    target_scale = concentration_multiplier(target)
+    result = value
+    if source_scale != target_scale:
+        # Reported decimals and these metric unit factors scale in base ten.
+        # Convert before returning a float so a value exactly at LLOQ stays there.
+        result = float(Decimal(str(value)) * Decimal(str(target_scale)) / Decimal(str(source_scale)))
     if not math.isfinite(result) or (value != 0 and result == 0):
         raise ValueError(f"Concentration {value} cannot be represented in {target}")
     return result
@@ -105,9 +111,8 @@ def pc_limit(row: dict[str, Any], unit: str, *, assay_limit: float | None = None
             limits.append(positive_number(value, field))
     if limits and any(not math.isclose(value, limits[0], rel_tol=1e-12, abs_tol=0) for value in limits[1:]):
         raise ValueError(f"Conflicting PC censoring limits: {limits} {unit}")
-    if assay_limit is not None:
-        limits.append(assay_limit)
-    return measured_limit(row, unit, max(limits, default=None))
+    sample_limit = measured_limit(row, unit, limits[0] if limits else None)
+    return sample_limit if sample_limit is not None else assay_limit
 
 
 def measured_limit(row: dict[str, Any], unit: str, declared: float | None = None) -> float | None:

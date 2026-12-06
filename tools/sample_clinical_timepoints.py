@@ -13,6 +13,8 @@ import csv
 import math
 import random
 import sys
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -198,19 +200,63 @@ def _find_exact(rows: list[dict[str, str]], time_col: str, target_time: float) -
     return closest
 
 
+def _crosses_dose(
+    from_h: float, from_phase: str, to_h: float, to_phase: str, doses: list[float],
+) -> bool:
+    if from_h == to_h:
+        return False
+    if from_h > to_h:
+        from_h, to_h = to_h, from_h
+        from_phase, to_phase = to_phase, from_phase
+    # A dose at the earlier endpoint intervenes only when that collection is
+    # pre-dose. A dose at the later endpoint intervenes when it is post-dose.
+    first = bisect_left(doses, from_h) if from_phase == "PREDOSE" else bisect_right(doses, from_h)
+    stop = bisect_right(doses, to_h) if to_phase == "POSTDOSE" else bisect_left(doses, to_h)
+    return first < stop
+
+
 def _find_nearest(
-    rows: list[dict[str, str]],
-    time_col: str,
-    target_time: float,
-    max_window_h: float | None,
+    rows: list[dict[str, str]], time_col: str, target_time: float, max_window_h: float | None,
+    requested_phase: str, doses: list[float], nominal_dose: float | None,
 ) -> dict[str, str]:
-    nearest = min(rows, key=lambda row: abs(float(row[time_col]) - target_time))
-    distance = abs(float(nearest[time_col]) - target_time)
-    if max_window_h is not None and distance > max_window_h:
-        raise ValueError(
-            f"No source row within {max_window_h:g} h of requested time {target_time:g} h."
-        )
-    return nearest
+    if nominal_dose is not None and _crosses_dose(nominal_dose, requested_phase, target_time, "", doses):
+        raise ValueError(f"Actual sampling time {target_time:g} h crosses the requested {requested_phase} dose at {nominal_dose:g} h.")
+    best = None
+    best_key = (True, math.inf)
+    for row in rows:
+        source_time = float(row[time_col])
+        distance = abs(source_time - target_time)
+        if max_window_h is not None and distance > max_window_h:
+            continue
+        phase = row.get("DOSE_PHASE", "")
+        collection_phase = phase
+        if nominal_dose is not None and source_time != nominal_dose:
+            # An interval sample is post-dose relative to its preceding dose and
+            # pre-dose relative to its following dose. At the dose itself the
+            # explicitly recorded ordering, including an unknown order, applies.
+            collection_phase = "PREDOSE" if source_time < nominal_dose else "POSTDOSE"
+            if phase == "POSTDOSE" and not bisect_right(doses, source_time):
+                continue
+            if phase == "PREDOSE" and bisect_left(doses, source_time) == len(doses):
+                continue
+        if requested_phase and collection_phase in {"PREDOSE", "POSTDOSE"} and collection_phase != requested_phase:
+            continue
+        if _crosses_dose(source_time, phase, target_time, requested_phase, doses):
+            continue
+        # An unlabelled exact observation stays eligible. For off-grid
+        # candidates prefer one explicitly on the requested side of the dose.
+        key = (bool(distance and requested_phase and collection_phase != requested_phase), distance)
+        if key < best_key:
+            best_key, best = key, row
+    if best is None:
+        window = f" within {max_window_h:g} h" if max_window_h is not None else ""
+        raise ValueError(f"No compatible source row{window} for nearest sampling at {target_time:g} h.")
+    if nominal_dose is not None and requested_phase != best.get("DOSE_PHASE"):
+        best = {**best, "DOSE_PHASE": requested_phase}
+        reported_phase = dose_phase(best.get("PCTPT"))
+        if reported_phase and reported_phase != requested_phase:
+            best["PCTPT"] = "Pre-dose" if requested_phase == "PREDOSE" else "Post-dose"
+    return best
 
 
 def _bracket_rows(
@@ -294,7 +340,7 @@ def _merge_row(
     if lower_time != target_time or upper_time != target_time:
         if "IPRED_0PLUS" in row:
             row["IPRED_0PLUS"] = ""
-        if "DOSE_PHASE" in row:
+        if lower is not upper and "DOSE_PHASE" in row:
             row["DOSE_PHASE"] = "POSTDOSE" if target_time > 0 else ""
     for evid_col in ("evid", "EVID"):
         if evid_col in row:
@@ -313,6 +359,9 @@ def _sample_one(
     target_time: float,
     method: Method,
     nearest_window_h: float | None,
+    requested_phase: str,
+    doses: list[float],
+    nominal_dose: float | None,
 ) -> dict[str, str]:
     if method == "exact":
         exact = _find_exact(rows, time_col, target_time)
@@ -332,7 +381,7 @@ def _sample_one(
             eligible = [row for row in rows if float(row[time_col]) > 0]
             if not eligible:
                 raise ValueError("No postdose observation available for nearest sampling after the IV bolus.")
-        nearest = _find_nearest(eligible, time_col, target_time, nearest_window_h)
+        nearest = _find_nearest(eligible, time_col, target_time, nearest_window_h, requested_phase, doses, nominal_dose)
         return _merge_row(
             lower=nearest,
             upper=nearest,
@@ -364,6 +413,53 @@ def _actual_time(
         return nominal_time_h
     jitter_h = rng.uniform(-jitter_min / 60.0, jitter_min / 60.0)
     return max(0.0, nominal_time_h + jitter_h)
+
+
+def _prepare_dose_phases(
+    rows: list[dict[str, str]], fieldnames: list[str], time_col: str, legacy_bolus_arms: set[str] | None,
+) -> dict[str, list[float]]:
+    doses: dict[str, set[float]] = defaultdict(set)
+    tied_orders: dict[tuple[str, float], list[float]] = defaultdict(list)
+    for row in rows:
+        if simulation_event_id(row) in {1, 4}:
+            subject = simulation_subject_id(row)
+            time = _to_float(row[time_col])
+            if subject and time is not None and math.isfinite(time):
+                doses[subject].add(time)
+                order = _to_float(row.get("ROW_ORDER"))
+                if order is not None and math.isfinite(order):
+                    tied_orders[subject, time].append(order)
+
+    # Earlier analytical IV bolus exports contain post-bolus C(0+) at zero.
+    legacy_fields = {"SEX_CHAR", "ARM", "evid", "amt", "CP", "IPRED", "DV", "DOSE_MG"}
+    old_analytic = "DOSE_PHASE" not in fieldnames and legacy_fields.issubset(fieldnames)
+    has_phase = "DOSE_PHASE" in fieldnames
+    for row in rows:
+        if simulation_event_id(row) != 0:
+            continue
+        subject = simulation_subject_id(row)
+        time = _to_float(row[time_col])
+        if not subject or time is None:
+            continue
+        explicit = {dose_phase(row.get(field)) for field in ("DOSE_PHASE", "TPT", "PCTPT")} - {""}
+        order = _to_float(row.get("ROW_ORDER"))
+        dose_orders = tied_orders.get((subject, time))
+        if dose_orders and order is not None:
+            if order < min(dose_orders):
+                explicit.add("PREDOSE")
+            elif order > max(dose_orders):
+                explicit.add("POSTDOSE")
+        if len(explicit) > 1:
+            raise ValueError(f"Conflicting pre/post-dose source labels or event order for subject {subject!r} at {time:g} h.")
+        phase = next(iter(explicit), "")
+        if not phase and old_analytic and legacy_bolus_arms and row["ARM"] in legacy_bolus_arms:
+            phase = "POSTDOSE"
+        if phase:
+            row["DOSE_PHASE"] = phase
+            has_phase = True
+    if has_phase and "DOSE_PHASE" not in fieldnames:
+        fieldnames.append("DOSE_PHASE")
+    return {subject: sorted(times) for subject, times in doses.items()}
 
 
 def sample_clinical_timepoints(
@@ -403,27 +499,7 @@ def sample_clinical_timepoints(
                 row[key] = "" if hours is None else str(hours)
             for key in unit_columns:
                 row[key] = "h"
-    # Older analytical exports have a post-bolus C(0+) at time zero. Identify
-    # that version by its generator schema and the source spec's bolus arms.
-    old_analytic = {"SEX_CHAR", "ARM", "evid", "amt", "CP", "IPRED", "DV", "DOSE_MG"}
-    if "DOSE_PHASE" not in fieldnames and old_analytic.issubset(fieldnames) and legacy_bolus_arms:
-        fieldnames.append("DOSE_PHASE")
-        for row in rows:
-            if row["ARM"] in legacy_bolus_arms:
-                row["DOSE_PHASE"] = "POSTDOSE"
-    # Earlier mrgsolve exports include numeric event ordering even without
-    # phase labels. Resolve an observed tie from that order, regardless of DV.
-    if "DOSE_PHASE" not in fieldnames and {"ROW_ORDER", "V_I", "CL_I", "EVID"}.issubset(fieldnames):
-        dose_order = {
-            (simulation_subject_id(r), _to_float(r[time_col])): _to_float(r["ROW_ORDER"])
-            for r in rows if simulation_event_id(r) == 1
-        }
-        fieldnames.append("DOSE_PHASE")
-        for row in rows:
-            tie = dose_order.get((simulation_subject_id(row), _to_float(row[time_col])))
-            order = _to_float(row["ROW_ORDER"])
-            if simulation_event_id(row) == 0 and tie is not None and order is not None and order != tie:
-                row["DOSE_PHASE"] = "PREDOSE" if order < tie else "POSTDOSE"
+    doses_by_subject = _prepare_dose_phases(rows, fieldnames, time_col, legacy_bolus_arms)
     grouped = _group_observations(rows, time_col=time_col)
 
     rng = random.Random(seed)
@@ -438,6 +514,12 @@ def sample_clinical_timepoints(
     # Numeric-looking subject IDs sort before longer text IDs while keeping stable lexical order.
     for subject_id in sorted(grouped, key=lambda v: (len(v), v)):
         subject_rows = grouped[subject_id]
+        recorded_doses = doses_by_subject.get(subject_id, [])
+        doses = recorded_doses
+        # With no event rows, a declared collection at the single-dose origin
+        # still identifies the zero-hour boundary for nearest sampling.
+        if not doses and any(float(row[time_col]) == 0 and dose_phase(row.get("DOSE_PHASE")) for row in subject_rows):
+            doses = [0.0]
         actual_times: set[str] = set()
         for point in sampling_schedule:
             target_time = _actual_time(point.nominal_time_h, jitter_min=jitter_min, rng=rng)
@@ -448,6 +530,7 @@ def sample_clinical_timepoints(
                     "Check the sampling times and the jitter setting."
                 )
             actual_times.add(actual_time)
+            label_phase = dose_phase(point.tpt)
             sampled = _sample_one(
                 subject_rows,
                 time_col=time_col,
@@ -455,12 +538,14 @@ def sample_clinical_timepoints(
                 target_time=target_time,
                 method=method,
                 nearest_window_h=nearest_window_h,
+                requested_phase=label_phase,
+                doses=doses,
+                nominal_dose=point.nominal_time_h if label_phase and point.nominal_time_h in recorded_doses else None,
             )
             sampled["NOMTIME_H"] = _format_float(point.nominal_time_h)
             sampled["TIME_H"] = actual_time
             source_phase = dose_phase(sampled.get("DOSE_PHASE"))
             label = point.tpt
-            label_phase = dose_phase(label)
             if label_phase and source_phase and label_phase != source_phase:
                 raise ValueError(f"Schedule label {label!r} conflicts with DOSE_PHASE={source_phase} at {target_time:g} h")
             phase = source_phase or label_phase

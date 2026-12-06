@@ -237,3 +237,67 @@ def test_report_pk_fixture_creates_summaries_markdown_and_plots(tmp_path: Path) 
     assert "Demo PK Fixture Report" in report
     assert "concentration_profile_linear.png" in report
     assert "concentration_profile_log.png" in report
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_report_counts_text_ids_without_numeric_or_missing_value_conversion(tmp_path: Path) -> None:
+    adpc = tmp_path / "ADPC.csv"
+    fields = ["USUBJID", "TIME_H", "AVAL", "AVALU", "AGE"]
+    rows = [{"USUBJID": subject, "TIME_H": time, "AVAL": value, "AVALU": "ng/mL", "AGE": age}
+            for subject, age in [("001", 20), ("1", 40), ("NA", 60)] for time, value in [(0, 0), (1, 2)]]
+    write_csv(adpc, rows, fields)
+    out = tmp_path / "report"
+    cmd = ["Rscript", "tools/report_pk_fixture.R", "--adpc", str(adpc), "--out-dir", str(out)]
+    subprocess.run(cmd, cwd=ROOT, check=True, capture_output=True)
+    assert yaml.safe_load((out / "REPORT_MANIFEST.yml").read_text())["counts"]["subjects"] == 3
+    assert "- Subjects: 3" in (out / "REPORT.md").read_text()
+    age_row = next(r for r in read_csv(out / "subject_numeric_summary.csv") if r["variable"] == "AGE")
+    assert age_row["n"] == "3" and age_row["mean"] == "40"
+
+    write_csv(adpc, [dict(rows[0], USUBJID="   ")], fields)
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode != 0 and "non-empty USUBJID" in result.stderr
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_report_uses_a_common_unit_for_observations_and_mean_curves(tmp_path: Path) -> None:
+    # Inspect actual ggplot layers, including the transformed log-axis coordinates.
+    inspect = tmp_path / "inspect.R"
+    inspect.write_text("""
+library(ggplot2)
+trace("ggsave", where=asNamespace("ggplot2"), print=FALSE, tracer=quote({
+  layers <- ggplot2::ggplot_build(plot)$data
+  points <- do.call(rbind, lapply(c(1, 3), function(i) {
+    data.frame(layer=i, group=layers[[i]]$group, x=layers[[i]]$x, y=layers[[i]]$y)
+  }))
+  write.csv(points, paste0(filename, ".csv"), row.names=FALSE)
+  writeLines(plot$labels$y, paste0(filename, ".axis"))
+}))
+source("tools/report_pk_fixture.R")
+""", encoding="utf-8")
+    fields = ["USUBJID", "TIME_H", "AVAL", "AVALU", "PARAMCD"]
+    base = [{"USUBJID": sid, "TIME_H": t, "AVAL": c, "AVALU": "ng/mL", "PARAMCD": "CONC"}
+            for sid, values in [("A", (1, 4)), ("B", (2, 8))] for t, c in enumerate(values)]
+    mixed = [dict(r, AVAL=r["AVAL"] / 1000, AVALU="µg/mL") if r["USUBJID"] == "B" else r for r in base]
+    for name, rows in (("normal", base), ("mixed", mixed)):
+        folder = tmp_path / name
+        write_csv(folder / "ADPC.csv", rows, fields)
+        cmd = ["Rscript", str(inspect), "--adpc", str(folder / "ADPC.csv"), "--out-dir", str(folder)]
+        subprocess.run(cmd, cwd=ROOT, check=True, capture_output=True)
+    for scale in ("linear", "log"):
+        name = f"concentration_profile_{scale}.png"
+        for suffix in (".csv", ".axis", ""):
+            assert (tmp_path / "mixed" / (name + suffix)).read_bytes() == (tmp_path / "normal" / (name + suffix)).read_bytes()
+        assert "(ng/mL)" in (tmp_path / "mixed" / (name + ".axis")).read_text()
+    one_hour = [r for r in read_csv(tmp_path / "mixed/concentration_profile_linear.png.csv") if r["x"] == "1"]
+    assert sorted(float(r["y"]) for r in one_hour if r["layer"] == "1") == [4, 8]
+    assert [float(r["y"]) for r in one_hour if r["layer"] == "3"] == [6]
+    summary = [r for r in read_csv(tmp_path / "mixed/concentration_summary.csv") if r["TIME_H"] == "1"]
+    assert {(r["AVALU"], float(r["mean"])) for r in summary} == {("ng/mL", 4), ("µg/mL", 0.008)}
+
+    for unit, message in (("", "partially labelled"), ("pmol/L", "Cannot combine")):
+        path = tmp_path / "invalid/ADPC.csv"
+        write_csv(path, [*base[:-1], dict(base[-1], AVALU=unit)], fields)
+        result = subprocess.run(["Rscript", "tools/report_pk_fixture.R", "--adpc", str(path),
+                                 "--out-dir", str(path.parent)], cwd=ROOT, capture_output=True, text=True)
+        assert result.returncode != 0 and message in result.stderr

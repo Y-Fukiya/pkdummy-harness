@@ -628,6 +628,33 @@ def test_predose_measurement_leaves_single_dose_metrics_unchanged(predose):
     assert compute_subject_metrics(with_predose) == compute_subject_metrics(profile)
 
 
+def test_terminal_sample_at_converted_lloq_remains_quantifiable():
+    rows = [{"ID": 1, "TIME": t, "CP": c, "CONC_UNIT": "ug/mL"}
+            for t, c in enumerate([0, 0.036, 0.018, 0.009, 0.0045])]
+    rows[0].update(DOSE_PHASE="Pre-dose", IPRED_0PLUS=0.072)
+    targets = {"targets": {"t_half": {"value": 1, "unit": "h"}}}
+    results = []
+    for value, unit in [(0.009, "µg/mL"), (9, "ng/mL")]:
+        spec = {"assay": {"lloq": {"value": value, "unit": unit}}}
+        results.append(validate_simulation_rows(rows, {}, targets, spec=spec, manifest={}))
+    assert results[0] == results[1]
+    subject = results[1].subject_metrics["1"]
+    assert subject.half_life_h == pytest.approx(1) and subject.tlast_h == 3
+    assert subject.auc0_inf == pytest.approx(0.0945 + 0.009 / math.log(2))
+
+
+def test_all_below_limit_subject_does_not_contribute_a_peak_to_the_population():
+    rows = [{"ID": sid, "TIME": t, "CP": c * factor, "LLOQ": 9}
+            for sid, factor in [(1, 1), (2, 0.01)]
+            for t, c in enumerate([0, 36, 72, 36, 18, 9])]
+    targets = {"targets": {"tmax": {"value": 2, "unit": "h", "summary": "median"}}}
+    result = validate_simulation_rows(rows, {}, targets, spec={}, manifest={})
+    assert result.subject_metrics["2"].cmax is None and result.subject_metrics["2"].tmax_h is None
+    assert result.subject_metrics["1"].auc0_last is not None  # The predose zero still anchors the AUC.
+    assert result.summary["cmax_mean"] == 72 and result.summary["tmax_h_median"] == 2
+    assert result.comparisons[0].status == "OK"
+
+
 @pytest.mark.parametrize("unit", ["h", "min"])
 @pytest.mark.parametrize("peak_at_zero", [True, False])
 def test_zero_target_requires_exact_match_in_any_unit(unit, peak_at_zero):

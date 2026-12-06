@@ -327,7 +327,10 @@ def compute_subject_metrics(
     for sid, observations in grouped.items():
         ordered = sorted(observations.items())
         usable = [(t, c) for t, (c, limit) in ordered if c is not None and c >= 0 and (c == 0 or c >= limit)]
-        peak_time, peak = max(usable, key=lambda p: p[1], default=(None, None))
+        # A leading zero can anchor the AUC even when it is below the assay limit.
+        # Only quantified results can determine Cmax and Tmax.
+        peak_candidates = ((t, c) for t, c in usable if c >= observations[t][1])
+        peak_time, peak = max(peak_candidates, key=lambda p: p[1], default=(None, None))
         floor = max(peak * NUMERICAL_FLOOR_RELATIVE, solver_floors.get(sid, 0.0)) if peak is not None else None
         eligible = [(t, c is not None and c > (floor or 0) and c >= limit) for t, (c, limit) in ordered]
         quant_times = [t for t, valid in eligible if valid]

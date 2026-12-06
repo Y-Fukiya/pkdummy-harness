@@ -251,6 +251,29 @@ def test_single_adnca_retains_full_concentration_subject_population(tmp_path: Pa
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_single_adnca_preserves_text_identifiers(tmp_path: Path) -> None:
+    subjects = {"001": 3, "1": 30, "NA": 7}
+    rows = [
+        dict(STUDYID="0042", USUBJID=subject, SUBJID=subject, TIME_H=time, AVAL=value, AVALU="ng/mL")
+        for subject, peak in subjects.items() for time, value in [(0, 0), (1, peak)]
+    ]
+    path = tmp_path / "ADPC.csv"
+    write_csv(path, rows, list(rows[0]))
+    result = run_adnca(["--adpc", str(path), "--out-dir", str(tmp_path / "out")])
+    assert result.returncode == 0, result.stdout
+    long = read_csv(tmp_path / "out/ADNCA.csv")
+    wide = read_csv(tmp_path / "out/ADNCA_WIDE.csv")
+    assert {r["USUBJID"]: float(r["AVAL"]) for r in long if r["PARAMCD"] == "CMAX"} == subjects
+    assert {r["USUBJID"]: float(r["CMAX"]) for r in wide} == subjects
+    assert all(r["SUBJID"] == r["USUBJID"] and r["STUDYID"] == "0042" for r in long + wide)
+
+    for invalid in ("", "   "):
+        write_csv(path, [dict(rows[0], USUBJID=invalid)], list(rows[0]))
+        result = run_adnca(["--adpc", str(path), "--out-dir", str(tmp_path / "invalid")])
+        assert result.returncode != 0 and "non-empty USUBJID" in result.stdout
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
 def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -> None:
     analysis = tmp_path / "analysis_inputs"
     adpc_fields = ["STUDYID", "USUBJID", "SUBJID", "PARAMCD", "AVAL", "AVALU", "TIME_H", "MDV", "BLQ", "DOSE_MG", "DOSE_UNIT", "ROUTE"]
@@ -284,6 +307,20 @@ def test_make_adnca_repeated_mode_uses_ss_and_trough_summaries(tmp_path: Path) -
     assert {row["ANL01FL"] for row in adnca if row["PARAMCD"] == "TRG0H"} == {"N"}
     assert (out_dir / "steady_state_profile_linear.png").exists()
     assert (out_dir / "steady_state_profile_log.png").exists()
+
+    numeric_ids = {"S-001": "001", "S-002": "1"}
+    numeric_inputs = tmp_path / "numeric_inputs"
+    for path in analysis.glob("*.csv"):
+        records = read_csv(path)
+        for row in records:
+            row["USUBJID"] = numeric_ids[row["USUBJID"]]
+        write_csv(numeric_inputs / path.name, records, list(records[0]))
+    numeric_out = tmp_path / "numeric_adnca"
+    result = run_adnca(["--analysis-dir", str(numeric_inputs), "--out-dir", str(numeric_out)])
+    assert result.returncode == 0, result.stdout
+    assert {r["USUBJID"] for r in read_csv(numeric_out / "ADNCA_WIDE.csv")} == {"001", "1"}
+    expected = {(numeric_ids[r["USUBJID"]], r["PARAMCD"]): r["AVAL"] for r in adnca}
+    assert {(r["USUBJID"], r["PARAMCD"]): r["AVAL"] for r in read_csv(numeric_out / "ADNCA.csv")} == expected
 
     unit_analysis = tmp_path / "unit_analysis"
     shutil.copytree(analysis, unit_analysis)

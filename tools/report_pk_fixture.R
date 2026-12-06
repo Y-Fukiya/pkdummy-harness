@@ -77,7 +77,11 @@ safe_read_csv <- function(path) {
   if (!file.exists(path)) {
     stop(paste("Input CSV not found:", path), call. = FALSE)
   }
-  read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
+  # Preserve the subject key before R infers numeric and missing values.
+  data <- read.csv(path, colClasses = "character", check.names = FALSE, na.strings = character())
+  other <- names(data) != "USUBJID"
+  data[other] <- lapply(data[other], type.convert, as.is = TRUE, na.strings = "NA")
+  data
 }
 
 ensure_ggplot2 <- function() {
@@ -158,9 +162,6 @@ concentration_summary <- function(adpc) {
     stop("ADPC.csv must contain TIME_H.", call. = FALSE)
   }
   conc <- adpc
-  if ("PARAMCD" %in% names(conc)) {
-    conc <- conc[is.na(conc$PARAMCD) | conc$PARAMCD == "" | conc$PARAMCD == "CONC", , drop = FALSE]
-  }
   conc$AVAL_NUM <- as_num(conc$AVAL)
   conc$TIME_H_NUM <- as_num(conc$TIME_H)
   conc$TPT_VALUE <- as.character(coalesce_col(conc, "TPT", ""))
@@ -228,6 +229,27 @@ plot_concentrations <- function(adpc, out_dir) {
   if (nrow(plot_df) == 0) {
     stop("No plottable rows: TIME_H and AVAL must contain numeric values.", call. = FALSE)
   }
+  units <- trimws(as.character(coalesce_col(plot_df, "AVALU", "")))
+  missing_unit <- is.na(units) | !nzchar(units)
+  label_unit <- ""
+  if (!all(missing_unit)) {
+    if (any(missing_unit)) stop("A partially labelled concentration profile requires AVALU for every plotted value.", call. = FALSE)
+    label_unit <- units[[1]]
+    if (length(unique(units)) > 1L) {
+      # Concentrations per mg/L, matching the mixed-unit conversion in make_adnca.R.
+      scales <- c("ng/ml" = 1000, "ug/ml" = 1, "mg/l" = 1, "mg/ml" = 0.001,
+                  "ug/l" = 1000, "ng/l" = 1e6, "g/l" = 0.001, "g/ml" = 1e-6)
+      key <- tolower(gsub(" ", "", units, fixed = TRUE))
+      key <- gsub("mcg", "ug", key, fixed = TRUE)
+      key <- gsub("[\u00b5\u03bc]", "u", key)
+      factors <- unname(scales[key])
+      if (anyNA(factors)) stop(paste("Cannot combine concentration units:", paste(unique(units), collapse = ", ")), call. = FALSE)
+      plot_df$AVAL_NUM <- plot_df$AVAL_NUM * (1000 / factors)
+      if (any(!is.finite(plot_df$AVAL_NUM))) stop("Non-finite concentration after unit conversion.", call. = FALSE)
+      label_unit <- "ng/mL"
+    }
+  }
+  unit_suffix <- if (nzchar(label_unit)) paste0(" (", label_unit, ")") else ""
   mean_df <- stats::aggregate(AVAL_NUM ~ TIME_H_NUM, data = plot_df, FUN = mean)
 
   linear_path <- file.path(out_dir, "concentration_profile_linear.png")
@@ -236,7 +258,7 @@ plot_concentrations <- function(adpc, out_dir) {
     ggplot2$geom_point(color = "grey35", alpha = 0.5, size = 1.2) +
     ggplot2$geom_line(data = mean_df, ggplot2$aes(x = TIME_H_NUM, y = AVAL_NUM, group = 1), inherit.aes = FALSE, color = "#b2182b", linewidth = 1.0) +
     ggplot2$geom_point(data = mean_df, ggplot2$aes(x = TIME_H_NUM, y = AVAL_NUM), inherit.aes = FALSE, color = "#b2182b", size = 1.8) +
-    ggplot2$labs(x = "Time (h)", y = paste0("Concentration", if ("AVALU" %in% names(plot_df)) paste0(" (", first_non_missing(plot_df$AVALU), ")") else ""), title = "Concentration-time profile") +
+    ggplot2$labs(x = "Time (h)", y = paste0("Concentration", unit_suffix), title = "Concentration-time profile") +
     ggplot2$theme_minimal(base_size = 12)
   ggplot2$ggsave(linear_path, p, width = 8, height = 5, dpi = 150)
 
@@ -255,7 +277,7 @@ plot_concentrations <- function(adpc, out_dir) {
       ggplot2$geom_line(data = log_mean_df, ggplot2$aes(x = TIME_H_NUM, y = AVAL_NUM, group = 1), inherit.aes = FALSE, color = "#2166ac", linewidth = 1.0) +
       ggplot2$geom_point(data = log_mean_df, ggplot2$aes(x = TIME_H_NUM, y = AVAL_NUM), inherit.aes = FALSE, color = "#2166ac", size = 1.8) +
       ggplot2$scale_y_log10() +
-      ggplot2$labs(x = "Time (h)", y = paste0("Concentration, log10 scale", if ("AVALU" %in% names(plot_df)) paste0(" (", first_non_missing(plot_df$AVALU), ")") else ""), title = "Concentration-time profile, log scale") +
+      ggplot2$labs(x = "Time (h)", y = paste0("Concentration, log10 scale", unit_suffix), title = "Concentration-time profile, log scale") +
       ggplot2$theme_minimal(base_size = 12)
     ggplot2$ggsave(log_path, p_log, width = 8, height = 5, dpi = 150)
   }
@@ -354,10 +376,18 @@ main <- function() {
     stop(paste("ADPC.csv is missing required columns:", paste(missing_required, collapse = ", ")), call. = FALSE)
   }
 
+  if (any(is.na(adpc$USUBJID) | trimws(adpc$USUBJID) == "")) {
+    stop("ADPC.csv must contain non-empty USUBJID values.", call. = FALSE)
+  }
   subject_df <- subject_first_rows(adpc)
   subject_numeric <- numeric_summary(subject_df, c("AGE", "WT", "HEIGHT_CM", "BMI", "BSA", "CREAT_MG_DL", "DOSE_MG"))
   subject_categorical <- categorical_summary(subject_df, c("SEX", "ARM", "ACTARM", "ROUTE"))
-  conc_summary <- concentration_summary(adpc)
+  concentrations <- adpc
+  if ("PARAMCD" %in% names(adpc)) {
+    keep <- is.na(adpc$PARAMCD) | adpc$PARAMCD == "" | adpc$PARAMCD == "CONC"
+    concentrations <- adpc[keep, , drop = FALSE]
+  }
+  conc_summary <- concentration_summary(concentrations)
 
   subject_numeric_path <- file.path(opts$out_dir, "subject_numeric_summary.csv")
   subject_categorical_path <- file.path(opts$out_dir, "subject_categorical_summary.csv")
@@ -365,10 +395,10 @@ main <- function() {
   report_path <- file.path(opts$out_dir, "REPORT.md")
   manifest_path <- file.path(opts$out_dir, "REPORT_MANIFEST.yml")
 
+  plot_paths <- plot_concentrations(concentrations, opts$out_dir)
   write_table(subject_numeric_path, subject_numeric)
   write_table(subject_categorical_path, subject_categorical)
   write_table(concentration_summary_path, conc_summary)
-  plot_paths <- plot_concentrations(adpc, opts$out_dir)
   write_report(report_path, opts$title, opts$adpc, subject_numeric, subject_categorical, conc_summary, plot_paths, length(unique(adpc$USUBJID)), nrow(adpc))
   outputs <- list(
     report_md = report_path,

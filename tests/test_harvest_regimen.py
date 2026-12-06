@@ -539,3 +539,67 @@ def test_matching_dose_prose_and_table_estimates_must_agree(tmp_path, monkeypatc
         assert not (tmp_path / "drugs/candidate").exists()
     else:
         assert job["pk"]["clearance"]["value"] == 5
+
+
+@pytest.mark.parametrize("header", ["Sex", "Gender"])
+@pytest.mark.parametrize("volume_group,expected", [("Female", 2), ("Male", 0)])
+def test_sex_column_selects_one_group_for_the_pair(tmp_path, monkeypatch, header, volume_group, expected):
+    table = stratified_spl(header, [("CL/F", "Male", "5", "L/h"), ("V/F", volume_group, "20", "L")])
+    code, job = run_spl_job(tmp_path, monkeypatch, table)
+    assert code == expected
+    assert (tmp_path / "drugs/candidate/spec_pk1_oral.yml").exists() == (expected == 0)
+    if code:
+        assert "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
+
+
+@pytest.mark.parametrize("volume_day,expected", [(1, 0), (7, 2)])
+def test_same_sentence_must_resolve_to_one_study_day(tmp_path, monkeypatch, volume_day, expected):
+    code, job = run_spl_job(tmp_path, monkeypatch, f"On day 1, CL/F was 5 L/h and on day {volume_day}, V/F was 20 L.")
+    assert code == expected
+    if code:
+        assert "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
+        assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("statement,expected", [
+    ("After a 100 mg dose, absolute oral bioavailability was 80%.", None),
+    ("After a 10 mg dose, absolute oral bioavailability was 80%.", 0.8),
+    ("Absolute oral bioavailability was 80% of baseline.", None),
+    ("In healthy adult women, absolute oral bioavailability was 80%.", None),
+    ("In healthy adult men, absolute oral bioavailability was 80%.", 0.8),
+    ("In healthy adult women, absolute oral bioavailability was 80%. "
+     "In healthy adult men, absolute oral bioavailability was 60%.", 0.6),
+])
+@pytest.mark.parametrize("from_pubmed", [False, True])
+def test_f_must_apply_to_selected_cl_and_v(tmp_path, monkeypatch, statement, expected, from_pubmed):
+    table = stratified_spl("Population", [("Systemic clearance", "Healthy adult men", "5", "L/h"),
+                                         ("Systemic volume of distribution", "Healthy adult men", "20", "L")])
+    if from_pubmed:
+        monkeypatch.setattr(harvest, "elink_pubmed_to_pmc", lambda ids: [])
+        monkeypatch.setattr(harvest, "efetch_pubmed_abstract", lambda pmid: statement)
+        code, job = run_spl_job(tmp_path, monkeypatch, table, pubmed={"pmid": "1234"})
+    else:
+        code, job = run_spl_job(tmp_path, monkeypatch, table + statement)
+    assert job["pk"]["bioavailability_frac"] == expected
+    spec = tmp_path / "drugs/candidate/spec_pk1_oral.yml"
+    if expected is None:
+        assert code == 2 and "UNCONFIRMED_BIOAVAILABILITY" in job["reason_codes"]
+        assert not spec.exists()
+    else:
+        assert code == 0 and yaml.safe_load(spec.read_text(encoding="utf-8"))["model"]["theta"]["F1"] == expected
+        assert job["field_sources"]["bioavailability_frac"] == ("pubmed" if from_pubmed else "dailymed")
+
+
+@pytest.mark.parametrize("first_group,expected_f,source", [("women", 0.6, "pubmed"), ("men", 0.8, "dailymed")])
+def test_f_source_follows_the_measurement_compatible_with_the_final_pair(tmp_path, monkeypatch, first_group, expected_f, source):
+    first = f"In healthy adult {first_group}, absolute oral bioavailability was 80%."
+    second = ("In healthy adult men, systemic clearance was 5 L/h. In healthy adult men, systemic volume of distribution was 20 L. "
+              "In healthy adult men, absolute oral bioavailability was 60%.")
+    monkeypatch.setattr(harvest, "elink_pubmed_to_pmc", lambda ids: [])
+    monkeypatch.setattr(harvest, "efetch_pubmed_abstract", lambda pmid: second)
+    code, job = run_spl_job(tmp_path, monkeypatch, first, pubmed={"pmid": "1234"})
+    assert code == 0 and job["pk"]["bioavailability_frac"] == expected_f
+    pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
+    assert pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == job["field_sources"]["bioavailability_frac"] == source
+    assert {e["fraction"] for e in pk["pk_parsed"]["evidence"] if e["param"] == "bioavailability"
+            and e["source_id"] == source and not e.get("reason")} == {expected_f}

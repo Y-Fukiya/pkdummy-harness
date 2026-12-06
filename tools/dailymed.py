@@ -205,7 +205,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         condition_columns = [j for j, h in enumerate(headers) if j not in {param_col, val_col, unit_col}
                              and j not in population_columns + analyte_columns + dose_columns
                              and re.search(r"\b(?:day|period|occasion|visit|arm|group|regimen|condition|treatment|"
-                                           r"intervention|formulation|co[- ]?administration|co[- ]?medication|food|meal|route)\b", h, re.I)]
+                                           r"intervention|formulation|co[- ]?administration|co[- ]?medication|food|meal|route|sex|gender)\b", h, re.I)]
         context_columns = sorted(set(population_columns + analyte_columns + dose_columns + condition_columns
                                      + [j for j, h in enumerate(headers) if "weight" in h.lower()]))
         heading_terms = []

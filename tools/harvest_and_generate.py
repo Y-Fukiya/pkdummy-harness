@@ -38,7 +38,7 @@ import yaml
 
 from tools.dailymed import search_spls, pick_best_setid, fetch_spl_xml, extract_relevant_text_from_spl_xml
 from tools.ncbi_eutils import esearch, elink_pubmed_to_pmc, efetch_pmc_fulltext_xml, efetch_pubmed_abstract, strip_xml_to_text
-from tools.pk_extract import extract_pk_from_text, rescue_extract_pk_from_text
+from tools.pk_extract import extract_pk_from_text, rescue_extract_pk_from_text, select_study_bioavailability
 from tools.template_gen import generate_drug_folder, normalize_route, require_matching_pk_basis, slugify
 from tools.dose_regimen import positive_number
 
@@ -478,6 +478,8 @@ def main() -> int:
                         pk_merged = merge_pk(pk_merged, pm["pk"], source="pubmed")
             except Exception as e:
                 sources_meta.append({"type": "pubmed", "error": str(e)})
+
+        select_study_bioavailability(pk_merged, dose_mg)
 
         # Combine harvested text for rescue passes and diagnostics
         combined_text = "\n\n".join(pk_text_parts)

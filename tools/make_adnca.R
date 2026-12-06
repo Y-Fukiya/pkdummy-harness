@@ -81,7 +81,11 @@ coalesce_col <- function(df, col, default = NA) {
 
 safe_read_csv <- function(path) {
   if (!file.exists(path)) stop(paste("Input CSV not found:", path), call. = FALSE)
-  read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, na.strings = c("", "NA"))
+  # IDs are character fields: "001", "1", and "NA" can identify different subjects.
+  data <- read.csv(path, colClasses = "character", check.names = FALSE, na.strings = "")
+  other <- !names(data) %in% c("ID", "USUBJID", "SUBJID", "STUDYID")
+  data[other] <- lapply(data[other], type.convert, as.is = TRUE, na.strings = c("", "NA"))
+  data
 }
 
 write_csv <- function(path, data) {

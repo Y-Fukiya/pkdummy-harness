@@ -285,3 +285,79 @@ def test_sampling_respects_missing_flags_on_either_endpoint(tmp_path, flags):
         for target in (0.25, 1.75):
             with pytest.raises(ValueError, match="missing or censored"):
                 sample_clinical_timepoints(path, out, times_h=[target], method=method)
+
+
+@pytest.mark.parametrize("label_field", ["TPT", "PCTPT"])
+def test_original_postdose_label_is_evidence_before_sampling_relabels_the_row(tmp_path, label_field):
+    raw, out = tmp_path / "source.csv", tmp_path / "samples.csv"
+    raw.write_text(f"ID,time,DV,MDV,{label_field}\n1,0,5,0,Post-dose\n")
+    sample_clinical_timepoints(raw, out, times_h=[0], predose_mdv1=True)
+    row = read_csv(out)[0]
+    assert (row["TPT"], row["DOSE_PHASE"], row["DV"], row["MDV"]) == ("Post-dose", "POSTDOSE", "5", "0")
+
+
+@pytest.mark.parametrize("event", [1, 4])
+def test_tied_dose_event_order_agrees_with_explicit_source_labels(tmp_path, event):
+    raw, out = tmp_path / "source.csv", tmp_path / "samples.csv"
+    data = f"ID,time,evid,ROW_ORDER,DV,MDV,TPT\n1,0,{event},9,,1,Dose\n1,0,0,10,5,0,"
+    raw.write_text(data + "\n")
+    sample_clinical_timepoints(raw, out, times_h=[0], predose_mdv1=True)
+    row = read_csv(out)[0]
+    assert (row["DOSE_PHASE"], row["DV"], row["MDV"]) == ("POSTDOSE", "5", "0")
+    raw.write_text(data + "Pre-dose\n")
+    with pytest.raises(ValueError, match="Conflicting pre/post-dose"):
+        sample_clinical_timepoints(raw, out, times_h=[0])
+
+
+def test_nearest_uses_compatible_observation_at_a_repeated_dose(tmp_path):
+    raw, schedule, out = [tmp_path / name for name in ("raw.csv", "schedule.csv", "out.csv")]
+    raw.write_text("ID,time,EVID,DV,MDV,TPT\n1,0,1,,1,Dose\n1,12,4,,1,Dose\n"
+                   "1,11.96,0,999,1,Pre-dose\n1,12.01,0,5,0,Post-dose\n")
+    schedule.write_text("NOMTIME_H,TPT\n12,Pre-dose\n")
+    args = dict(schedule=load_schedule_csv(schedule), method="nearest")
+    sample_clinical_timepoints(raw, out, nearest_window_h=0.05, **args)
+    row = read_csv(out)[0]
+    assert (row["DV"], row["MDV"], row["DOSE_PHASE"]) == ("", "1", "PREDOSE")
+    with pytest.raises(ValueError, match="No compatible source"):
+        sample_clinical_timepoints(raw, out, nearest_window_h=0.02, **args)
+
+
+def test_nearest_respects_recorded_dose_even_when_sources_are_unlabelled(tmp_path):
+    raw, out = tmp_path / "source.csv", tmp_path / "samples.csv"
+    raw.write_text("ID,time,EVID,DV,MDV\n1,0,1,,1\n1,12,4,,1\n"
+                   "1,11.99,0,99,0\n1,12.1,0,5,0\n")
+    sample_clinical_timepoints(raw, out, times_h=[12.01], method="nearest", nearest_window_h=0.2)
+    assert read_csv(out)[0]["DV"] == "5"
+    with pytest.raises(ValueError, match="No compatible source"):
+        sample_clinical_timepoints(raw, out, times_h=[12.01], method="nearest", nearest_window_h=0.03)
+
+
+def test_nearest_preserves_unlabelled_exact_missing_collection(tmp_path):
+    raw, schedule, out = [tmp_path / name for name in ("raw.csv", "schedule.csv", "out.csv")]
+    raw.write_text("ID,time,EVID,DV,MDV,TPT\n1,0,1,,1,Dose\n"
+                   "1,0,0,,1,\n1,0.02,0,5,0,Post-dose\n")
+    schedule.write_text("NOMTIME_H,TPT\n0,Post-dose\n")
+    sample_clinical_timepoints(raw, out, schedule=load_schedule_csv(schedule), method="nearest")
+    row = read_csv(out)[0]
+    assert (row["DV"], row["MDV"]) == ("", "1")
+
+
+@pytest.mark.parametrize(("label", "seed", "expected"), [
+    ("Pre-dose", 1, "3.8"), ("Post-dose", 2, "8.2"),
+])
+def test_nearest_jitter_uses_the_scheduled_dose_as_phase_reference(tmp_path, label, seed, expected):
+    raw, schedule, out = [tmp_path / name for name in ("raw.csv", "schedule.csv", "out.csv")]
+    # The 11.5h observation follows dose 1 and also precedes dose 2.
+    # The 12.5h observation precedes dose 3 and also follows dose 2.
+    raw.write_text("ID,time,EVID,DV,DOSE_PHASE,PCTPT\n1,0,1,,DOSE,\n"
+                   "1,11.5,0,3.8,POSTDOSE,Post-dose\n1,12,0,4,PREDOSE,Pre-dose\n1,12,1,,DOSE,\n"
+                   "1,12.5,0,8.2,PREDOSE,Interval visit\n1,24,1,,DOSE,\n")
+    schedule.write_text(f"NOMTIME_H,TPT\n12,{label}\n")
+    kwargs = dict(schedule=load_schedule_csv(schedule), method="nearest",
+                  jitter_min=36, nearest_window_h=0.1)
+    sample_clinical_timepoints(raw, out, seed=seed, **kwargs)
+    row = read_csv(out)[0]
+    assert (row["DV"], row["DOSE_PHASE"], row["TPT"]) == (expected, label.replace("-", "").upper(), label)
+    assert row["PCTPT"] == ("Pre-dose" if label == "Pre-dose" else "Interval visit")
+    with pytest.raises(ValueError, match="crosses the requested"):
+        sample_clinical_timepoints(raw, out, seed=3 - seed, **kwargs)

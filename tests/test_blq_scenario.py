@@ -1,4 +1,5 @@
 import csv
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -75,6 +76,27 @@ def test_threshold_is_strict_and_has_concentration_units():
     assert _pc_result(0.025, "µg/mL", (50.0, "ng/mL"))["PCORRES"] == "<0.05"
     with pytest.raises(ValueError, match="Unsupported concentration unit"):
         _pc_result(0.1, "µg/mL", (50.0, "IU/mL"))
+
+
+def test_equal_decimal_assay_limits_preserve_strict_boundary_after_unit_conversion():
+    limits = [(9, "ng/mL"), (0.009, "µg/mL")]
+    for limit in limits:
+        assert _pc_result(0.009, "µg/mL", limit)["PCSTRESN"] == "0.009"
+        just_below = math.nextafter(0.009, 0)
+        assert _pc_result(just_below, "µg/mL", limit)["PCORRES"] == "<0.009"
+
+
+@pytest.mark.parametrize("sample_limit", [0.005, 0.02])
+def test_sample_limit_from_qualifier_takes_precedence_over_assay_default(sample_limit):
+    qualifier = {"PCORRES": f"<{sample_limit}"}
+    spec_limit = (0.009, "µg/mL")
+    for sample in (qualifier, {**qualifier, "PCLLOQ": sample_limit}):
+        result = _pc_result(None, "µg/mL", spec_limit, sample=sample)
+        assert float(result["PCLLOQ"]) == sample_limit
+        assert result["PCORRES"] == qualifier["PCORRES"]
+    with pytest.raises(ValueError, match="disagrees"):
+        _pc_result(None, "µg/mL", spec_limit, sample={**qualifier, "PCLLOQ": 0.009})
+    assert _pc_result(0.007, "µg/mL", spec_limit)["PCORRES"] == "<0.009"
 
 
 def test_unused_legacy_zero_does_not_mask_a_sample_limit():

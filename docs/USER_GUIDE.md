@@ -446,6 +446,8 @@ Rscript tools/report_pk_fixture.R \
 | `concentration_profile_log.png` | log10濃度スケールのggplot。非陽性濃度は除外 |
 | `REPORT_MANIFEST.yml` | 入力、出力、件数、安全策 |
 
+濃度の集計表は採血時点と入力単位ごとに計算します。濃度図では、対応する質量濃度単位が混在する場合、各点を `ng/mL` に換算して平均を求めます。描画する全行で単位が空なら軸の単位を省略します。一部だけが空の場合や換算できない組み合わせではエラーになります。
+
 このレポートはfixture確認用です。submission-ready ADaMレポート、VPC/GOF、臨床薬理モデル妥当化の代替ではありません。
 
 ### ADNCA-likeデータと濃度プロットを作る場合

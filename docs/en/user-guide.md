@@ -454,6 +454,8 @@ The command writes the following files.
 | `concentration_profile_log.png` | Log10 plot omitting nonpositive concentrations |
 | `REPORT_MANIFEST.yml` | Inputs, outputs, counts and safeguards |
 
+The concentration table groups values by sampling time and reported unit. When several supported mass concentration units occur, the plots convert each observation to `ng/mL` before calculating the mean curve. An entirely unlabelled profile omits the unit from its axis label. A partially labelled profile or an unsupported combination of units causes an error.
+
 This report supports fixture review. It does not provide a submission-ready ADaM report, a VPC/GOF analysis or clinical model qualification.
 
 ### Create ADNCA-like data and plots

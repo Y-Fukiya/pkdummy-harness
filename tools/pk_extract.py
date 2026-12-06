@@ -67,16 +67,42 @@ def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Dec
         terms.append((match[1].casefold(), match[2].strip().casefold()))
     # The sampling day and the treatment are independent qualifiers.
     if not any(k in {"treatment", "regimen", "arm", "condition", "coadministration", "co-administration"} for k, _ in terms):
-        treatment = re.search(r"\b(?:alone|monotherapy|steady[- ]state|plus\s+[a-z][^,;.]*|"
+        treatments = re.finditer(r"\b(?:alone|monotherapy|steady[- ]state|plus\s+[a-z][^,;.]*|"
                               r"co[- ]?administ\w*[^,;.]*|concomitant[^,;.]*)\b", text, re.I)
-        if treatment:
-            terms.append(("study_context", treatment.group().strip().casefold()))
-    for sex in re.findall(r"\b(male|female|men|women)\b", text, re.I):
-        terms.append(("sex", {"men": "male", "women": "female"}.get(sex.casefold(), sex.casefold())))
+        for treatment in treatments:
+            value = treatment.group().strip().casefold()
+            if value in {"steady state", "steady-state"}:
+                terms.append(("sampling_phase", "steady state"))
+            else:
+                terms.append(("study_context", "monotherapy" if value == "alone" else value))
+    sex_terms = {"men": "male", "males": "male", "women": "female", "females": "female"}
+    # A pooled population explicitly described as such is a single study group.
+    sex_text = re.sub(r"\b(?:men and women|women and men|males? and females?|females? and males?)\b",
+                      "pooled-sex", text, flags=re.I)
+    for sex in re.findall(r"\b(pooled-sex|males?|females?|men|women)\b", sex_text.casefold()):
+        terms.append(("sex", sex_terms.get(sex, sex)))
+    for cell in re.findall(r"\b(?:sex|gender)\s*:\s*([MF])\b", text, re.I):
+        terms.append(("sex", {"m": "male", "f": "female"}[cell.casefold()]))
     # An unlabeled mass (e.g. 10 mg), unlike a bare 10, carries its own units.
     doses = {source_dose_mg("Dose", match[0]) for match in re.finditer(
         rf"(?<![\w.]){NUM}\s*(?:mg|mcg|[µμu]g|g)\b(?:\s*/\s*[a-z0-9]+)?", text, re.I)}
+    for match in re.finditer(rf"\b((?:dose|strength)\s*\((?:mg|mcg|[µμu]g|g)\))\s*:\s*({NUM})\b", text, re.I):
+        doses.add(source_dose_mg(match[1], match[2]))
     return terms, doses
+
+
+def _reported_conditions(text: str) -> tuple:
+    terms, doses = study_conditions(text)
+    terms.extend(("dose_mg", format(d.normalize(), "f") if d is not None else "unsupported") for d in doses)
+    return tuple(sorted(set(terms)))
+
+
+def _conflicting_conditions(terms) -> bool:
+    return len(set(terms)) != len(dict(terms)) or ("dose_mg", "unsupported") in terms
+
+
+def _job_conditions(dose_mg):
+    return {("dose_mg", format(Decimal(str(dose_mg)).normalize(), "f"))} if dose_mg is not None else set()
 
 
 # Capture the entire denominator. Only units understood by the converter can be adopted.
@@ -133,6 +159,13 @@ class Candidate:
     pos: int
     value_raw: str
     study: tuple = ()
+    conditions: tuple = ()
+
+    def evidence(self, parameter: str, context: str) -> dict:
+        observation = {"param": parameter, "value_raw": self.value_raw, "context": context}
+        if self.conditions:
+            observation["study_conditions"] = dict(self.conditions)
+        return observation
 
 
 # Organ-specific or intrinsic clearance cannot stand in for whole-body clearance.
@@ -211,7 +244,7 @@ _OTHER_F_ROUTE = re.compile(
 _F_CHANGE = re.compile(
     r"\b(?:low(?:er|est)|high(?:er|est)|greater|smaller|less|more|decreas(?:e|ed)|increas(?:e|ed)|"
     r"reduc(?:ed|tion)|change|difference|of that (?:with|of|for|observed|obtained|after)|"
-    r"(?:below|above) (?:the )?(?:baseline|reference|control)|relative to|of (?:the )?(?:reference|comparator|value|exposure))\b", re.I
+    r"(?:below|above) (?:the )?(?:baseline|reference|control)|relative to|of (?:the )?(?:baseline|reference|comparator|value|exposure))\b", re.I
 )
 
 
@@ -240,6 +273,42 @@ def _f_context_reason(context: str, route: str, multiple_populations: bool) -> O
     if observed != {expected} or _OTHER_F_ROUTE.search(context):
         return "bioavailability_route_unconfirmed"
     return None
+
+
+def select_study_bioavailability(pk: dict, dose_mg: Optional[float]) -> None:
+    """Validate absolute F observations against the job and the selected CL/V source conditions."""
+    evidence = pk.get("evidence", [])
+    sources = pk.get("field_sources", {})
+    reference = _job_conditions(dose_mg)
+    for entry in evidence:
+        field = entry.get("param")
+        if field in {"clearance", "volume"} and not entry.get("reason") and entry.get("source_id") == sources.get(field):
+            reference.update(entry.get("study_conditions", {}).items())
+
+    observations = [e for e in evidence if e.get("param") == "bioavailability" and "fraction" in e]
+    if not observations:
+        return
+    applicable = []
+    for entry in observations:
+        if _conflicting_conditions(reference | set(_reported_conditions(entry["context"]))):
+            entry["reason"] = "different_bioavailability_study_conditions"
+        else:
+            entry.pop("reason", None)
+            applicable.append(entry)
+
+    # Preserve the harvester's source preference if its F actually applies to the chosen CL/V.
+    preferred = [e for e in applicable if e.get("source_id") == sources.get("bioavailability_frac")]
+    selected = preferred or applicable
+    values = {e["fraction"] for e in selected}
+    if len(values) == 1:
+        pk["bioavailability_frac"] = selected[0]["fraction"]
+        if "field_sources" in pk and selected[0].get("source_id"):
+            sources["bioavailability_frac"] = selected[0]["source_id"]
+    else:
+        pk["bioavailability_frac"] = None
+        sources.pop("bioavailability_frac", None)
+        for entry in selected:
+            entry["reason"] = "conflicting_bioavailability_values"
 
 
 def _infer_basis(kind: str, label: str, *, iv_study: bool = False) -> str:
@@ -297,19 +366,17 @@ def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str
                     evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
                                      "reason": "different_analyte_or_population"})
                     continue
-                study = ()
+                conditions = _reported_conditions(before + " " + after)
+                if _conflicting_conditions(set(conditions) | _job_conditions(dose_mg)):
+                    evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
+                                     "reason": "unresolved_study_conditions"})
+                    continue
                 if "MATCHED_PKROW:" in clause:
                     study = (("matched_table", True),)
-                elif "PKROW:" not in clause:
-                    # Exclude the parameter and number themselves from the study descriptor.
-                    terms, doses = study_conditions(before + " " + after)
-                    if doses:
-                        if None in doses or len(doses) != 1 or (dose_mg is not None and Decimal(str(dose_mg)) not in doses):
-                            evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
-                                             "reason": "unresolved_study_conditions"})
-                            continue
-                        terms.append(("dose_mg", doses.pop()))
-                    study = tuple(sorted(set(terms)))
+                elif "PKROW:" in clause:
+                    study = ()
+                else:
+                    study = conditions
                 unit = _conversion_unit(value.group("unit"))
                 if re.search(r"kg|kilogram", unit, re.I) and _NONSTANDARD_WEIGHT.search(clause):
                     evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
@@ -333,7 +400,7 @@ def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str
                 )
                 basis = _infer_basis(kind, keyword, iv_study=iv_study)
                 candidates.append(Candidate(number, unit, snippet, keyword,
-                                            basis, value.start("number"), match.start(), raw_value, study))
+                                            basis, value.start("number"), match.start(), raw_value, study, conditions))
     return candidates
 
 
@@ -443,7 +510,7 @@ def _extract_pkrow_segments(text: str) -> List[str]:
 
 
 def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: str = "auto",
-                          drug_name: Optional[str] = None) -> Dict[str, Any]:
+                          drug_name: Optional[str] = None, dose_mg: Optional[float] = None) -> Dict[str, Any]:
     """Best-effort extraction from synthesized `PKROW:` segments.
 
     DailyMed extraction renders SPL tables into segments like:
@@ -480,7 +547,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
     cl_cands: List[Candidate] = []
     v_cands: List[Candidate] = []
     hl_cands: List[Tuple[float, str, str, int]] = []
-    f_cands: List[Tuple[float, bool, str, str, int]] = []
+    f_cands: list[dict] = []
 
     # Parse each segment as: label + numeric + optional unit
     # Example: "Clearance 5.2 L/h" / "Apparent oral clearance (CL/F) 1.1 L/hr".
@@ -533,13 +600,10 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
                 unresolved.append({"param": "bioavailability", "value_raw": seg, "context": ctx,
                                    "reason": "absolute_bioavailability_unconfirmed"})
                 continue
-            is_percent = False
-            if unit.strip().startswith("%") or "percent" in unit.lower():
-                is_percent = True
-            score = 1
-            if "absolute" in lbl:
-                score += 2
-            f_cands.append((val, is_percent, f"{numexpr}{unit}".strip(), ctx, score))
+            fraction = val / 100 if unit.lower() in {"%", "percent"} else val
+            if 0 < fraction <= 1:
+                f_cands.append({"param": "bioavailability", "value_raw": f"{numexpr}{unit}", "context": ctx,
+                                "fraction": fraction})
             continue
 
         # Clearance / Volume routing based on label.
@@ -599,7 +663,12 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
             continue
         row_iv = bool(re.search(_IV_STUDY + r"\s*$", label, re.I)) and not re.search(r"\boral\b", label, re.I)
         basis = _infer_basis(kind, label, iv_study=row_iv)
-        candidate = Candidate(val, unit, ctx, label, basis, 0, i, f"{numexpr} {source_unit}")
+        conditions = _reported_conditions(label)
+        if _conflicting_conditions(set(conditions) | _job_conditions(dose_mg)):
+            unresolved.append({"param": kind, "value_raw": seg, "context": ctx, "reason": "unresolved_study_conditions"})
+            continue
+        candidate = Candidate(val, unit, ctx, label, basis, 0, i, f"{numexpr} {source_unit}",
+                              study=conditions, conditions=conditions)
         (cl_cands if is_cl else v_cands).append(candidate)
 
     out: Dict[str, Any] = {
@@ -614,14 +683,15 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         "diagnostics": {"pkrow_segments": len(segs), "clearance_candidates": len(cl_cands), "volume_candidates": len(v_cands)},
     }
 
-    # Select best candidates with the same scorer as the main extractor.
+    # Apply the same group and estimate selection to fallback rows.
+    cl_cands, v_cands = _compatible_pair(cl_cands, v_cands, out["evidence"])
     cl = _best(cl_cands, kind="clearance", text_len=max(1, len(raw_text)), route=route, prefer_basis=pref)
     if cl:
         pq = convert_clearance(cl.value, cl.unit_raw)
         out["clearance"] = {"value": pq.value, "unit": pq.unit}
         out["clearance_basis"] = cl.basis
         out["notes"].extend(pq.notes)
-        out["evidence"].append({"param": "clearance", "value_raw": cl.value_raw, "context": cl.context[:400]})
+        out["evidence"].append(cl.evidence("clearance", cl.context[:400]))
 
     v = _best(v_cands, kind="volume", text_len=max(1, len(raw_text)), route=route, prefer_basis=pref)
     if v:
@@ -629,7 +699,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         out["volume"] = {"value": pq.value, "unit": pq.unit}
         out["volume_basis"] = v.basis
         out["notes"].extend(pq.notes)
-        out["evidence"].append({"param": "volume", "value_raw": v.value_raw, "context": v.context[:400]})
+        out["evidence"].append(v.evidence("volume", v.context[:400]))
 
     if hl_cands:
         val, unit, ctx, _ = sorted(hl_cands, key=lambda x: x[3], reverse=True)[0]
@@ -638,17 +708,8 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
         out["notes"].extend(pq.notes)
         out["evidence"].append({"param": "half_life", "value_raw": f"{val} {unit}", "context": ctx[:400]})
 
-    if len({val / 100 if pct else val for val, pct, *_ in f_cands}) > 1:
-        for _, _, raw, context, _ in f_cands:
-            out["evidence"].append({"param": "bioavailability", "value_raw": raw, "context": context,
-                                    "reason": "conflicting_bioavailability_values"})
-    elif f_cands:
-        val, is_percent, value_raw, ctx, _ = sorted(f_cands, key=lambda x: x[4], reverse=True)[0]
-        if is_percent:
-            val = val / 100.0
-        if 0 < val <= 1:
-            out["bioavailability_frac"] = float(val)
-            out["evidence"].append({"param": "bioavailability", "value_raw": value_raw or str(val), "context": ctx[:400]})
+    out["evidence"].extend(f_cands)
+    select_study_bioavailability(out, dose_mg)
 
     if out.get("clearance") or out.get("volume"):
         out["notes"].append("Extracted one or more PK parameters from DailyMed PKROW table segments.")
@@ -714,7 +775,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["clearance"] = {"value": pq.value, "unit": pq.unit}
         res["clearance_basis"] = cl.basis
         res["notes"].extend(pq.notes)
-        res["evidence"].append({"param": "clearance", "value_raw": cl.value_raw, "context": ctx})
+        res["evidence"].append(cl.evidence("clearance", ctx))
 
     # Volume
     res["diagnostics"].update({
@@ -728,7 +789,7 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["volume"] = {"value": pq.value, "unit": pq.unit}
         res["volume_basis"] = v.basis
         res["notes"].extend(pq.notes)
-        res["evidence"].append({"param": "volume", "value_raw": v.value_raw, "context": ctx})
+        res["evidence"].append(v.evidence("volume", ctx))
 
     # Add a note on basis selection when we succeeded.
     if res.get("clearance") or res.get("volume"):
@@ -773,7 +834,6 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         rf"(?P<number>{PM}|{RANGE}|{NUM})\s*(?P<pct>%|percent)?(?![\w%]|\.\d)",
         re.I,
     )
-    f_values = set()
     multiple_populations = bool(_OTHER_POPULATION.search(text))
     for clause in _CLAUSE_END.split(text):
         for match in pattern.finditer(clause):
@@ -799,15 +859,9 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
             elif not 0 < fraction <= 1:
                 evidence["reason"] = "outside_fraction_range"
             else:
-                f_values.add(fraction)
+                evidence["fraction"] = fraction
             res["evidence"].append(evidence)
-    if len(f_values) == 1:
-        res["bioavailability_frac"] = f_values.pop()
-    elif f_values:
-        for item in res["evidence"]:
-            if item["param"] == "bioavailability" and "reason" not in item:
-                item["reason"] = "conflicting_bioavailability_values"
-
+    select_study_bioavailability(res, dose_mg)
     return res
 
 
@@ -822,7 +876,7 @@ def rescue_extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis:
         return base
 
     if base.get("diagnostics", {}).get("has_pkrow"):
-        pkrow = extract_pk_from_pkrow(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
+        pkrow = extract_pk_from_pkrow(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
         # Merge, preferring base then pkrow for gaps
         merged = dict(base)
         for field in ("clearance", "volume"):
@@ -831,11 +885,8 @@ def rescue_extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis:
                 merged[field + "_basis"] = pkrow.get(field + "_basis")
         if merged.get("half_life_h") is None:
             merged["half_life_h"] = pkrow.get("half_life_h")
-        f_values = {part["bioavailability_frac"] for part in (base, pkrow) if part["bioavailability_frac"] is not None}
-        conflicts = any(item.get("reason") == "conflicting_bioavailability_values"
-                        for part in (base, pkrow) for item in part["evidence"])
-        merged["bioavailability_frac"] = f_values.pop() if len(f_values) == 1 and not conflicts else None
         merged["evidence"] = (base.get("evidence") or []) + (pkrow.get("evidence") or [])
+        select_study_bioavailability(merged, dose_mg)
         merged["notes"] = (base.get("notes") or []) + (pkrow.get("notes") or [])
         md = dict(base.get("diagnostics") or {})
         md.update({"pkrow_rescue_used": True})
