@@ -1041,10 +1041,13 @@ def test_fill_time_respects_timestamp_precision_and_optional_nominal_source(tmp_
     assert (pc["PCSTRESN"], pc["NOMTIME_H"], pc["PCDTC"]) == ("123.4", "1", row["PCDTC"])
 
 
-def test_filling_minute_precision_pc_preserves_subminute_analysis_time(tmp_path):
+@pytest.mark.parametrize("include_predose", [False, True])
+def test_filling_minute_precision_pc_preserves_subminute_analysis_time(tmp_path, include_predose):
     samples = tmp_path / "samples.csv"
+    predose = "TEST,TEST-001,1,A,0,0,Pre-dose,0,0,ng/mL,PREDOSE\n" if include_predose else ""
     samples.write_text(
         "STUDYID,USUBJID,ID,ARM,TIME_H,NOMTIME_H,TPT,TPTNUM,DV,DV_UNIT,DOSE_PHASE\n"
+        f"{predose}"
         "TEST,TEST-001,1,A,0.01,0.01,Early Post-dose,1,47,ng/mL,POSTDOSE\n"
         "TEST,TEST-001,1,A,1,1,1 h,2,23,ng/mL,POSTDOSE\n"
         "TEST,TEST-001,1,A,2,2,2 h,3,12,ng/mL,POSTDOSE\n"
@@ -1052,8 +1055,10 @@ def test_filling_minute_precision_pc_preserves_subminute_analysis_time(tmp_path)
         encoding="utf-8",
     )
     skeleton = tmp_path / "PC.csv"
+    predose = "TEST,TEST-001,0,2026-01-01T08:00\n" if include_predose else ""
     skeleton.write_text(
         "STUDYID,USUBJID,PCTPTNUM,PCDTC\n"
+        f"{predose}"
         "TEST,TEST-001,1,2026-01-01T08:00\n"
         "TEST,TEST-001,2,2026-01-01T09:00\n"
         "TEST,TEST-001,3,2026-01-01T10:00\n"
@@ -1065,12 +1070,12 @@ def test_filling_minute_precision_pc_preserves_subminute_analysis_time(tmp_path)
         pc_csv=skeleton, out_dir=tmp_path / "domains",
     )
     analysis = make_analysis_inputs(sdtm_like_dir=domains.out_dir, out_dir=tmp_path / "analysis")
-    adpc = read_csv(analysis.files["ADPC"])[0]
+    adpc = next(row for row in read_csv(analysis.files["ADPC"]) if row["DOSE_PHASE"] == "POSTDOSE")
     assert (adpc["TIME_H"], adpc["ADTM"], adpc["AVAL"], adpc["DOSE_PHASE"]) == (
         "0.01", "2026-01-01T08:00", "47", "POSTDOSE",
     )
-    assert read_csv(analysis.files["NCA_INPUT"])[0]["TIME_H"] == "0.01"
-    assert next(row for row in read_csv(analysis.files["POPPK_INPUT"]) if row["EVID"] == "0")["TIME"] == "0.01"
+    assert next(row for row in read_csv(analysis.files["NCA_INPUT"]) if row["DOSE_PHASE"] == "POSTDOSE")["TIME_H"] == "0.01"
+    assert next(row for row in read_csv(analysis.files["POPPK_INPUT"]) if row["DOSE_PHASE"] == "POSTDOSE")["TIME"] == "0.01"
 
 
 @pytest.mark.parametrize(("elapsed", "expect_error"), [("PT1H", False), ("PT90H", True)])
