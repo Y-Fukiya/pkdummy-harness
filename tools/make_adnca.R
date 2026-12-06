@@ -102,18 +102,21 @@ safe_read_csv <- function(path, as_text = FALSE) {
   data
 }
 
+number_text <- function(values) {
+  text <- as.character(values)
+  rounded <- is.finite(values) & as_num(text) != values
+  text[rounded] <- sprintf("%.17g", values[rounded])
+  text
+}
+
 write_csv <- function(path, data) {
   # write.csv normally formats doubles with 15 significant digits. Preserve
   # distinctions between measured values that would otherwise print identically.
   quote_columns <- which(vapply(data, is.character, logical(1)))
   for (field in names(data)[vapply(data, is.double, logical(1))]) {
     values <- data[[field]]
-    text <- as.character(values)
-    rounded <- is.finite(values) & as_num(text) != values
-    if (any(rounded)) {
-      text[rounded] <- sprintf("%.17g", values[rounded])
-      data[[field]] <- text
-    }
+    text <- number_text(values)
+    if (any(text != as.character(values), na.rm = TRUE)) data[[field]] <- text
   }
   utils::write.csv(data, path, row.names = FALSE, na = "", quote = quote_columns)
 }
@@ -183,10 +186,12 @@ profile_concentrations <- function(values, units, fallback_unit, unit_column, ta
   original <- as_num(values)
   converted <- as_num(normalized$text)
   converted[!normalized$decimal] <- original[!normalized$decimal] * factors[!normalized$decimal]
-  if (any(!is.finite(converted) | (converted == 0 & original != 0))) {
+  nonzero <- ifelse(normalized$decimal, normalized$text != "0", original != 0)
+  if (any(!is.finite(converted) | (converted == 0 & nonzero))) {
     stop(paste("Unit conversion produced an unrepresentable concentration using", unit_column), call. = FALSE)
   }
-  list(values = converted, unit = target_unit, decimal_rank = normalized$rank)
+  list(values = converted, unit = target_unit, decimal_rank = normalized$rank,
+       decimal_text = ifelse(normalized$decimal, normalized$text, NA_character_))
 }
 
 read_adpc_records <- function(path) {
@@ -204,6 +209,36 @@ read_adpc_records <- function(path) {
   d
 }
 
+# The arithmetic mean of decimal readings is an integer sum divided by the
+# replicate count. Keep the decimal digits through that division for peak
+# comparisons, even on R builds where decimal-to-double conversion loses an ulp.
+replicate_decimal_mean <- function(keys, last_place) {
+  if (anyNA(keys)) return(list(text = NA_character_, exact = FALSE))
+  if (length(unique(keys)) == 1L) return(list(text = keys[[1L]], exact = TRUE))
+  positive <- strsplit(keys[keys != "0"], "e", fixed = TRUE)
+  coefficients <- lapply(positive, function(pair) rev(utf8ToInt(pair[1L]) - 48L))
+  exponents <- vapply(positive, function(pair) as.numeric(pair[2L]), numeric(1))
+  base_place <- min(exponents)
+  count <- length(keys)
+  digits <- numeric(max(exponents + lengths(coefficients)) - base_place + ceiling(log10(count)) + 1L)
+  for (i in seq_along(coefficients)) {
+    positions <- exponents[i] - base_place + seq_along(coefficients[[i]])
+    digits[positions] <- digits[positions] + coefficients[[i]]
+  }
+  for (j in seq_len(length(digits) - 1L)) {
+    digits[j + 1L] <- digits[j + 1L] + digits[j] %/% 10
+    digits[j] <- digits[j] %% 10
+  }
+  quotient <- c(rev(digits), numeric(base_place - last_place))
+  remainder <- 0
+  for (j in seq_along(quotient)) {
+    dividend <- remainder * 10 + quotient[j]
+    quotient[j] <- dividend %/% count
+    remainder <- dividend %% count
+  }
+  list(text = paste0(paste0(quotient, collapse = ""), "e", last_place), exact = remainder == 0)
+}
+
 profile_from_adpc <- function(d) {
   d <- d[!excluded_adpc_rows(d), , drop = FALSE]
   d$TIME_H_NUM <- as_num(d$TIME_H)
@@ -215,28 +250,40 @@ profile_from_adpc <- function(d) {
   if (nrow(d) == 0) stop("No usable concentration rows in ADPC.csv.", call. = FALSE)
   profile <- profile_concentrations(d$AVAL, coalesce_col(d, "AVALU", ""), "ng/mL", "AVALU")
   d$CONC_NUM <- profile$values
-  d$CONC_RANK <- profile$decimal_rank
+  d$CONC_TEXT <- profile$decimal_text
+  d$CONC_EXACT <- !is.na(d$CONC_TEXT)
   d$AVALU <- profile$unit
   # Multiple records at the same nominal time are reduced to their arithmetic
   # mean before NCA.  The original ADPC rows remain untouched on disk.
   pieces <- split(d, paste(d$USUBJID, sprintf("%.17g", d$TIME_H_NUM + 0), sep = "\r"))
+  # Relative to the finest input place, distinct means differ by at least
+  # 1 / max_count^2. Retain that many places and enough for double output.
+  nonzero <- profile$decimal_text[!is.na(profile$decimal_text) & profile$decimal_text != "0"]
+  max_count <- max(vapply(pieces, nrow, integer(1)))
+  extra_places <- 18 + ceiling(log10(max_count))
+  last_place <- min(c(0, as_num(sub("^.*e", "", nonzero)))) - extra_places
   reduced <- lapply(pieces, function(x) {
     first <- x[1, , drop = FALSE]
     if (nrow(x) > 1L) {
       first$CONC_NUM <- mean(x$CONC_NUM)
-      first$CONC_RANK <- NA_integer_
+      average <- replicate_decimal_mean(x$CONC_TEXT, last_place)
+      first$CONC_TEXT <- average$text
+      first$CONC_EXACT <- average$exact
     }
     first
   })
   out <- do.call(rbind, reduced)
+  reduced_decimal <- decimal_concentrations(out$CONC_TEXT, rep(0, nrow(out)))
+  out$CONC_RANK <- reduced_decimal$rank
+  out$CONC_TEXT <- reduced_decimal$text
   rownames(out) <- NULL
   out[order(out$USUBJID, out$TIME_H_NUM), , drop = FALSE]
 }
 
-log_down_trap <- function(t1, c1, t2, c2) {
+log_down_trap <- function(t1, c1, t2, c2, log_down = c2 > 0 && c2 < c1) {
   dt <- t2 - t1
   if (dt <= 0) stop("NCA profile times must be strictly increasing.", call. = FALSE)
-  if (c1 > 0 && c2 > 0 && c2 < c1) {
+  if (log_down && c2 < c1) {
     change <- c1 - c2
     relative_change <- change / c2
     log_ratio <- if (is.finite(relative_change)) log1p(relative_change) else log(c1) - log(c2)
@@ -256,23 +303,26 @@ auc_between_bounds <- function(time, conc, bounds) {
   edges <- vapply(bounds, function(bound) which.min(abs(time - bound)), integer(1))
   sampled <- abs(time[edges] - bounds) <= 1e-9
   edge_times <- ifelse(sampled, time[edges], bounds)
-  edge_values <- conc[edges]
-  for (i in which(!sampled)) {
-    # Availability has already excluded scheduled but missing boundaries.
-    left <- findInterval(bounds[i], time)
-    right <- left + 1L
-    fraction <- (bounds[i] - time[left]) / (time[right] - time[left])
-    c1 <- conc[left]
-    c2 <- conc[right]
-    edge_values[i] <- if (0 < c2 && c2 < c1) {
-      c1^(1 - fraction) * c2^fraction
-    } else {
-      c1 + fraction * (c2 - c1)
+  # Clip each observed segment and retain its interpolation rule. A segment
+  # ending at zero stays linear even when both clipped endpoints are positive.
+  if (diff(edge_times) <= 0 || any(diff(time) <= 0)) stop("NCA profile times must be strictly increasing.", call. = FALSE)
+  left <- which(head(time, -1L) < edge_times[2L] & tail(time, -1L) > edge_times[1L])
+  sum(vapply(left, function(i) {
+    t1 <- time[i]
+    t2 <- time[i + 1L]
+    c1 <- conc[i]
+    c2 <- conc[i + 1L]
+    log_down <- c2 > 0 && c2 < c1
+    at <- function(t) {
+      if (t == t1) return(c1)
+      if (t == t2) return(c2)
+      fraction <- (t - t1) / (t2 - t1)
+      if (log_down) c1^(1 - fraction) * c2^fraction else c1 + fraction * (c2 - c1)
     }
-  }
-  interior <- time > edge_times[1L] & time < edge_times[2L]
-  auc_profile(c(edge_times[1L], time[interior], edge_times[2L]),
-              c(edge_values[1L], conc[interior], edge_values[2L]))
+    start <- max(t1, edge_times[1L])
+    end <- min(t2, edge_times[2L])
+    log_down_trap(start, at(start), end, at(end), log_down)
+  }, numeric(1)))
 }
 
 terminal_fit <- function(time, conc, min_points = 3) {
@@ -344,15 +394,36 @@ single_nca <- function(adpc, covs) {
       AUCEXTRAP = if (!is.na(auc0inf) && auc0inf > 0) (auc0inf - auc0tl) / auc0inf * 100 else NA_real_,
       N_OBS = length(time)
     )
+    observed_text <- d$CONC_TEXT[at_or_after_dose]
+    # Nonterminating means are calculated quantities: report the numeric
+    # estimate, keeping the longer decimal expansion only for ordering.
+    observed_text[!d$CONC_EXACT[at_or_after_dose]] <- NA_character_
+    measured_metrics <- c(CMAX = observed_text[cmax_idx], CLAST = observed_text[last_idx])
     for (paramcd in names(metric_values)) {
       value <- metric_values[[paramcd]]
       if (!is.finite(value)) value <- NA_real_
+      exact <- NA_character_
+      if (paramcd %in% names(measured_metrics)) {
+        key <- measured_metrics[[paramcd]]
+        if (!is.na(key) && key != decimal_concentrations(number_text(value), 0)$text) {
+          # Keep normalized measurement digits when the R double lost precision.
+          parts <- strsplit(key, "e", fixed = TRUE)[[1L]]
+          exact <- key
+          if (length(parts) == 2L) {
+            point <- nchar(parts[1L]) + as_num(parts[2L])
+            if (point > 0 && point < nchar(parts[1L])) {
+              exact <- paste0(substr(parts[1L], 1, point), ".", substring(parts[1L], point + 1))
+            }
+          }
+        }
+      }
       unit <- if (paramcd == "AUCEXTRAP") "%" else if (grepl("AUC", paramcd)) auc_unit(concentration_unit) else if (paramcd %in% c("CMAX", "CLAST")) concentration_unit else if (paramcd %in% c("TMAX", "TLAST", "HL_LAMZ")) "h" else if (paramcd == "N_OBS") "count" else "1/h"
       rows[[length(rows) + 1]] <- data.frame(
         USUBJID = usubjid,
         PARAMCD = paramcd,
         PARAM = paste0(paramcd, " (single-dose NCA)"),
         AVAL = value,
+        measured_text = exact,
         AVALU = unit,
         ANL01FL = if (is.finite(value)) "Y" else "N",
         NCA_METHOD = "linear-up/log-down; terminal fit if >=3 decreasing points",
@@ -361,6 +432,12 @@ single_nca <- function(adpc, covs) {
     }
   }
   out <- do.call(rbind, rows)
+  exact <- !is.na(out$measured_text)
+  if (any(exact)) {
+    out$AVAL <- number_text(out$AVAL)
+    out$AVAL[exact] <- out$measured_text[exact]
+  }
+  out$measured_text <- NULL
   merge(out, covs, by = "USUBJID", all.x = TRUE, sort = FALSE)
 }
 
@@ -585,6 +662,15 @@ repeated_nca <- function(analysis_dir, scheduled, covs, manifest_path, adpc_unit
       # Comparing the implied concentration difference avoids spurious errors
       # when the extrema almost coincide and R rounds them to the same double.
       tolerance <- 1e-8 * variation + 8 * .Machine$double.eps * measured
+      # The legacy Python writer rounded each DV independently to 12
+      # significant digits after computing the summary. Each extreme can
+      # differ from its stored value by half of its twelfth significant place.
+      tokens <- profile$decimal_text
+      if (all(!is.na(tokens) & nchar(sub("e.*", "", tokens)) <= 12L)) {
+        extrema <- c(measured, expected[["CMIN_SS"]])
+        rounding <- 0.5 * 10^(floor(log10(extrema)) - 11)
+        tolerance <- tolerance + sum(rounding)
+      }
       if (fluctuation < 0 || !is.finite(implied_range) || abs(implied_range - variation) > tolerance) {
         stop(paste("NCA_SS_SUMMARY.csv FLUCT_PCT_SS does not match the quantified steady-state profile for", ss_ids[i]),
              call. = FALSE)

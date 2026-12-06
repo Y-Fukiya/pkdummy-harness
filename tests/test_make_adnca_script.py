@@ -600,6 +600,7 @@ def test_replicate_peaks_keep_decimal_order(tmp_path: Path) -> None:
     expected = {sid: (1 if sid == "mean_tied" else 2, 247.56719658084538) for sid in profiles}
     wide = read_csv(tmp_path / "ADNCA_WIDE.csv")
     assert {r["USUBJID"]: (float(r["TMAX"]), float(r["CMAX"])) for r in wide} == expected
+    assert all(float(r["CLAST"]) == 247.56719658084538 for r in wide)
     long = {(r["USUBJID"], r["PARAMCD"]): r["AVAL"] for r in read_csv(tmp_path / "ADNCA.csv")}
     assert {sid: (float(long[sid, "TMAX"]), float(long[sid, "CMAX"])) for sid in profiles} == expected
 
@@ -647,6 +648,13 @@ def test_fluctuation_after_legacy_measurement_rounding(tmp_path: Path) -> None:
     result = run_adnca(args)
     assert result.returncode == 0, result.stdout
     assert float(read_csv(out / "ADNCA_WIDE.csv")[0]["FLUCTSS"]) == float(summary["FLUCT_PCT_SS"])
+
+    # At this scale the two extrema can each hide at most 5e-12 ng/mL.
+    # An implied range 1.1e-11 above the recorded range exceeds that allowance.
+    summary["FLUCT_PCT_SS"] = "0.00399949016501"
+    write_csv(tmp_path / "NCA_SS_SUMMARY.csv", [summary], list(summary))
+    result = run_adnca(args)
+    assert result.returncode != 0 and "FLUCT_PCT_SS does not match" in result.stdout
 
     # At full precision even an error within the old writer's rounding envelope fails.
     for row, value in zip(ss, source):
