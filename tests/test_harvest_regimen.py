@@ -807,3 +807,20 @@ def test_extra_structured_f_group_preserves_the_complete_pair(tmp_path, monkeypa
         assert estimate["study_conditions"][condition] == value
     pk = yaml.safe_load((tmp_path / "drugs/candidate/pk.yml").read_text(encoding="utf-8"))
     assert selected in pk["pk_raw"]["text"] and pk["pk_parsed"]["field_sources"]["bioavailability_frac"] == "dailymed"
+
+
+@pytest.mark.parametrize("statement,expected", [
+    ("Absolute oral bioavailability was 50% after a 2.4 mg dose, with Cmax of 100 ng/mL.", 0.5),
+    ("Absolute oral bioavailability was 50% after a 2.4 mg dose, with peak plasma levels of 100 ng/mL.", 0.5),
+    ("Absolute oral bioavailability was 50% after two tablets each containing 2.4 mg.", None),
+])
+def test_f_requires_matching_total_dose_not_concentration_or_tablet_strength(tmp_path, monkeypatch, statement, expected):
+    body = "Systemic clearance was 5 L/h. Systemic volume of distribution was 50 L. " + statement
+    code, job = run_spl_job(tmp_path, monkeypatch, body, dose_mg=2.4)
+    assert job["pk"]["bioavailability_frac"] == expected
+    spec = tmp_path / "drugs/candidate/spec_pk1_oral.yml"
+    if expected is None:
+        assert code == 2 and "UNCONFIRMED_BIOAVAILABILITY" in job["reason_codes"]
+        assert not spec.exists()
+    else:
+        assert code == 0 and yaml.safe_load(spec.read_text(encoding="utf-8"))["model"]["theta"]["F1"] == expected
