@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from tools.dose_regimen import validate_dose_reference
-from tools.export_dose_citations import projections
+from tools.export_dose_citations import projection_matches, projections
 from tools.export_fixture_context import resolve_fixture_context
 from tools.run_demo_set import _arms, make_demo_sim_full, run_demo_set
 from tools.template_gen import generate_drug_folder, make_targets_yml
@@ -65,6 +65,21 @@ def test_published_csv_distinguishes_duration_evidence_and_matches_its_checksum(
             assert row["source_locator"] in section
     assert "lang_pair: /en/dose-sources/" in japanese
     assert "lang_pair: /dose-sources/" in english
+
+
+@pytest.mark.parametrize("filename,accept_crlf", [
+    ("SOURCE_REFERENCED_DOSES.md", True), ("dose-sources.md", True),
+    ("DOSE_CITATIONS.csv", False), ("DOSE_CITATIONS.csv.sha256", False),
+])
+def test_dose_projection_accepts_checkout_line_endings_only_for_pages(tmp_path, filename, accept_crlf):
+    output = tmp_path / filename
+    generated = "日本語・English\n10 mg\n".encode("utf-8")
+    output.write_bytes(generated)
+    assert projection_matches(output, generated)
+    output.write_bytes(generated.replace(b"\n", b"\r\n"))
+    assert projection_matches(output, generated) is accept_crlf
+    output.write_bytes(output.read_bytes().replace(b"10 mg", b"20 mg"))
+    assert not projection_matches(output, generated)
 
 
 @pytest.mark.parametrize(
@@ -232,6 +247,7 @@ def test_invalid_reference_does_not_replace_existing_scientific_files(tmp_path):
     reference = copy.deepcopy(spec["regimen"]["dose_reference"])
     with pytest.raises(ValueError, match="disagrees"):
         generate_drug_folder(tmp_path, "Test", "iv", 100, "", [],
-                             {"clearance": {"value": 1, "unit": "L/h"}, "volume": {"value": 10, "unit": "L"}},
+                             {"clearance": {"value": 1, "unit": "L/h"}, "volume": {"value": 10, "unit": "L"},
+                              "clearance_basis": "systemic", "volume_basis": "systemic"},
                              dose_reference=reference)
     assert (drug_dir / "pk.yml").read_text(encoding="utf-8") == "existing data\n"

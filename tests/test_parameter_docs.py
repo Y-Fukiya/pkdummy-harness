@@ -14,6 +14,16 @@ def test_public_table_and_downloads_use_corrected_execution_parameters(tmp_path)
     assert float(adopted["omeprazole", "model.theta.CL"]) == 37.44
     assert float(adopted["apixaban", "model.theta.F1"]) == 0.5
     assert float(adopted["sildenafil", "model.theta.CL"]) == 41
+    assert float(adopted["clarithromycin", "model.theta.CL"]) == 58.1
+    clarithromycin = {row["parameter"]: row for row in rows if row["drug"] == "clarithromycin"}
+    assert clarithromycin["model.theta.CL"]["source_id"] == "source_2"
+    assert "unconfirmed" in clarithromycin["model.theta.F1"]["notes"]
+    assert clarithromycin["model.theta.F1"]["clinical_assessment"] == "clinical_hold"
+    assert "CL_systemic_L_per_h_at_70kg" not in clarithromycin
+    assert "V_systemic_L_at_70kg" not in clarithromycin
+    sildenafil_cl = next(row for row in rows if row["drug"] == "sildenafil" and
+                         row["parameter"] == "CL_systemic_L_per_h_at_70kg")
+    assert sildenafil_cl["conversion_formula"] == "derived.CL_abs_L_per_h_at_70kg"
     table_rows = (tmp_path / "PARAMETERS.md").read_text(encoding="utf-8").splitlines()
     apixaban = next(line for line in table_rows if line.startswith("| apixaban |"))
     assert [float(value.strip()) for value in apixaban.split("|")[3:7]] == [3.3, 21, 1.2, 0.5]

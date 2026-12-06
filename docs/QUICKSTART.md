@@ -61,6 +61,7 @@ make examples-check
 READMEだけで第三者が動かせるかまでまとめて確認する場合:
 
 ```bash
+python3 -m pip install -r requirements-dev.txt
 make acceptance-check
 ```
 
@@ -272,6 +273,8 @@ python3 tools/run_workflow.py \
   --pc-csv existing/PC_skeleton.csv \
   --out-dir outputs/<run>/workflow
 ```
+
+`--times`、設定の `sampling.times_h`、採血予定CSVでは、予定時刻を重複なく指定します。外部の `sim_full.csv` は被験者・時刻ごとに濃度観測行（`EVID=0`）を1行にしてください。同時刻の投与行（`EVID=1`）も入力できます。
 
 `PC` skeletonは `USUBJID + PCTPTNUM` を優先して照合します。次に `USUBJID + PCTPT`、最後に `USUBJID + PCELTM/TIME` を使います。
 既存skeletonは実行前に最低限の列チェックを受けます。`DM` は `USUBJID`、`VS` は `USUBJID/VSTESTCD/VSSTRESN`、`LB` は `USUBJID/LBTESTCD/LBSTRESN`、`PC` は `USUBJID` と時点照合列が必要です。

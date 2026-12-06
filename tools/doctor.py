@@ -8,6 +8,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict, dataclass
 from typing import Callable
 
@@ -68,13 +69,23 @@ def run_doctor(
     python_package_exists: PackageExists = _default_python_package_exists,
     r_package_exists: PackageExists = _default_r_package_exists,
 ) -> DoctorResult:
+    def check_r_package(package: str, *, level: str, ok_message: str, missing_message: str) -> DependencyCheck:
+        name = f"R_package:{package}"
+        try:
+            available = r_package_exists(package)
+        except subprocess.TimeoutExpired:
+            return DependencyCheck(name, "WARN", level, f"Rscript timed out while checking {package}.")
+        except OSError as exc:
+            return DependencyCheck(name, "WARN", level, f"Could not run Rscript to check {package}: {exc}")
+        return _check(name, ok=available, level=level, ok_message=ok_message, missing_message=missing_message)
+
     checks = [
         _check(
             "python3",
-            ok=command_exists("python3"),
+            ok=sys.version_info >= (3, 10),
             level="required",
-            ok_message="Python CLI is available.",
-            missing_message="python3 is required for the CLI harness.",
+            ok_message=f"Running Python {sys.version.split()[0]}.",
+            missing_message="Python 3.10 or newer is required for the CLI harness.",
         ),
         _check(
             "python_package:yaml",
@@ -90,23 +101,20 @@ def run_doctor(
             ok_message="Rscript is available for reporting tools.",
             missing_message="Rscript is missing; Python-only workflows still run, but R reports will not.",
         ),
-        _check(
-            "R_package:ggplot2",
-            ok=r_package_exists("ggplot2"),
+        check_r_package(
+            "ggplot2",
             level="recommended",
             ok_message="ggplot2 is available for concentration plots.",
             missing_message="ggplot2 is missing; report_pk_fixture.R cannot make ggplot figures.",
         ),
-        _check(
-            "R_package:yaml",
-            ok=r_package_exists("yaml"),
+        check_r_package(
+            "yaml",
             level="recommended",
             ok_message="yaml is available for the mrgsolve runner.",
             missing_message="yaml is missing; tools/mrgsolve_runner.R cannot read spec_pk1_*.yml.",
         ),
-        _check(
-            "R_package:mrgsolve",
-            ok=r_package_exists("mrgsolve"),
+        check_r_package(
+            "mrgsolve",
             level="recommended",
             ok_message="mrgsolve is available for ODE PopPK simulation.",
             missing_message="mrgsolve is missing; the Python analytical_demo path remains available.",
@@ -118,9 +126,8 @@ def run_doctor(
             ok_message="Quarto is available for DOCX report rendering.",
             missing_message="Quarto is missing; DOCX report rendering is optional.",
         ),
-        _check(
-            "R_package:simpop",
-            ok=r_package_exists("simpop"),
+        check_r_package(
+            "simpop",
             level="optional",
             ok_message="simpop is available for optional subject generation.",
             missing_message="simpop is missing; built-in fallback subject fixtures can still be used.",

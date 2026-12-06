@@ -19,7 +19,7 @@ Every `pk.yml` must declare `simulation_validity.status`. New entries default to
 | `not_assessed` | Clinical model validity has yet to be assessed. |
 | `clinical_hold` | The record identifies a reason to withhold clinical adoption. A reason is required. |
 
-Seven drugs are on hold and 30 are unassessed. Five retain their earlier holds after source corrections. Felodipine has an unresolved blood/plasma basis mismatch. For abciximab the model cannot distinguish free drug from platelet-bound drug. The atlas reports a source correction only for the five entries with a recorded correction. The 2 October 2026 audit describes its own input snapshot.
+Eight drugs are on hold and 29 are unassessed. For clarithromycin, the original study and clearance definition for 58.1 L/h remain unverified. Five retain their earlier holds after source corrections. Felodipine has an unresolved blood/plasma basis mismatch. For abciximab the model cannot distinguish free drug from platelet-bound drug. The atlas reports a source correction only for the five entries with a recorded correction. The 2 October 2026 audit describes its own input snapshot.
 
 ### Automated half-life screen
 

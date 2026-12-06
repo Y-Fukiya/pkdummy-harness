@@ -19,13 +19,23 @@ from typing import Any
 import yaml
 
 try:
-    from .assay import is_censored_result, spec_lloq
+    from .assay import IPRED_UNIT_FIELDS, bolus_right_limit_unit, converted_concentration, original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from .cli_output import print_cli_message
+    from .dose_regimen import positive_number
     from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
+    from .pc_timing import dose_phase
+    from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
+    from .simulation_assessment import uses_held_clearance_assumption
 except ImportError:  # direct script invocation
-    from assay import is_censored_result, spec_lloq
+    from assay import IPRED_UNIT_FIELDS, bolus_right_limit_unit, converted_concentration, original_qualifier, is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
+    from cli_output import print_cli_message
+    from dose_regimen import positive_number
     from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
+    from pc_timing import dose_phase
+    from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
+    from simulation_assessment import uses_held_clearance_assumption
 
 try:
     from tools import __version__ as HARNESS_VERSION
@@ -37,7 +47,7 @@ except Exception:  # pragma: no cover - allows running as a loose script
 # numbers below are fixture-level sanity recalculations, not a formal NCA. See
 # docs and tests/test_nca_recalc_ground_truth.py for the characterised behaviour.
 NCA_RECALC_METHOD = (
-    "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; "
+    "fixture_nca_v3; interval=from_dose_time_zero; auc=linear_trapezoid_to_last_quantifiable; "
     "lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; "
     "auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median"
 )
@@ -54,7 +64,10 @@ HALF_LIFE_SUMMARIES = {
     "median": "half_life_h_median",
 }
 # These are descriptions of the source value, not population estimators.
-HALF_LIFE_SOURCE_DESCRIPTIONS = {"range_midpoint_fixture", "reported_approximate"}
+HALF_LIFE_SOURCE_DESCRIPTIONS = {
+    "range_midpoint_fixture": "the midpoint of a reported range",
+    "reported_approximate": "an approximate reported value",
+}
 
 
 CONC_COLUMNS = ["CP", "IPRED", "DV", "CONC"]
@@ -102,6 +115,15 @@ class SimulationTolerances:
     warn_rel: float = 0.25
     fail_rel: float = 0.50
     terminal_points: int = 3
+
+    def __post_init__(self) -> None:
+        for field, value in (("warn_rel", self.warn_rel), ("fail_rel", self.fail_rel)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"{field} must be a finite non-negative number")
+        if self.warn_rel > self.fail_rel:
+            raise ValueError("warn_rel must be less than or equal to fail_rel")
+        if not isinstance(self.terminal_points, int) or self.terminal_points < 3:
+            raise ValueError("terminal_points must be an integer of at least 3")
 
 
 @dataclass(frozen=True)
@@ -158,16 +180,6 @@ def _to_float(value: Any) -> float | None:
     return x
 
 
-def _is_observation(row: dict[str, Any]) -> bool:
-    evid = _to_float(row.get("evid") if "evid" in row else row.get("EVID"))
-    if evid is not None and evid != 0:
-        return False
-    mdv = _to_float(row.get("MDV") if "MDV" in row else row.get("mdv"))
-    if mdv is not None and mdv == 1:
-        return False
-    return True
-
-
 def _concentration(row: dict[str, Any]) -> float | None:
     for col in CONC_COLUMNS:
         if col in row:
@@ -190,14 +202,28 @@ def _row_value_case_insensitive(row: dict[str, Any], keys: list[str]) -> str:
 
 
 def infer_concentration_unit(rows: list[dict[str, Any]], default: str = "ng/mL") -> str:
-    if not rows:
-        return default
-    keys = {key.lower() for key in UNIT_COLUMNS}
-    fields = [key for key in rows[0] if key.lower() in keys]
-    declared = dict.fromkeys(str(row[key]).strip() for row in rows for key in fields if row.get(key))
+    unit_fields = {key.lower() for key in UNIT_COLUMNS}
+    observations = [row for row in rows if simulation_event_id(row) == 0]
+    if (not any(_to_float(row.get("IPRED")) is not None for row in observations)
+            and any(_to_float(row.get("IPRED_0PLUS")) is not None for row in observations)):
+        unit_fields.difference_update(field.lower() for field in IPRED_UNIT_FIELDS)
+    declared = {}
+    for row in observations:
+        right_limit_only = _to_float(row.get("IPRED")) is None and _to_float(row.get("IPRED_0PLUS")) is not None
+        row_units = [str(value).strip() for field, value in row.items()
+                     if field.lower() in unit_fields and value is not None and str(value).strip()
+                     and not (right_limit_only and field.upper() in IPRED_UNIT_FIELDS)
+                     and not (field.upper() == "PCORRESU" and original_qualifier(row))]
+        if row_units:
+            declared.update(dict.fromkeys(row_units))
+        elif not is_missing_observation(row) and not is_censored_result(row) and _concentration(row) is not None:
+            # The bolus right limit has its own units and is converted to the profile unit.
+            declared[default] = None
+    if not declared:
+        declared[default] = None
     if len({concentration_multiplier(unit) for unit in declared}) > 1:
         raise ValueError(f"Mixed concentration units in simulation CSV: {list(declared)}")
-    return next(iter(declared), default)
+    return next(iter(declared))
 
 
 def _auc_unit(conc_unit: str) -> str:
@@ -212,11 +238,6 @@ def _auc_multiplier_from_mg_per_l(conc_unit: str) -> float | None:
         return concentration_multiplier(conc_unit)
     except ValueError:
         return None
-
-
-def _subject_id(row: dict[str, Any]) -> str:
-    value = row.get("ID") if "ID" in row else row.get("id")
-    return str(value or "").strip()
 
 
 @dataclass(frozen=True)
@@ -266,26 +287,32 @@ def compute_subject_metrics(
     *,
     tolerances: SimulationTolerances | None = None,
     assay_lloq: float | None = None,
+    concentration_unit: str | None = None,
     solver_amount_floor_scaled: float | None = None,
 ) -> dict[str, SubjectMetrics]:
     tolerances = tolerances or SimulationTolerances()
-    if tolerances.terminal_points < 3:
-        raise ValueError("terminal_points must be at least 3")
     if assay_lloq is not None and (not math.isfinite(assay_lloq) or assay_lloq < 0):
         raise ValueError("assay LLOQ must be finite and non-negative")
+    concentration_unit = concentration_unit or infer_concentration_unit(rows)
     time_scale = simulation_time_scale(rows)
     solver_floors: dict[str, float] = {}
     grouped: dict[str, dict[float, tuple[float | None, float]]] = {}
     for row in rows:
-        sid = _subject_id(row)
-        if not sid:
-            continue
-        observations = grouped.setdefault(sid, {})
-        time_h = simulation_time_hours(row, time_scale)
-        if time_h is None or _to_float(row.get("evid", row.get("EVID"))) not in (None, 0):
-            continue
-        if not _is_observation(row):
-            observations.setdefault(time_h, (None, 0.0))
+        sid = simulation_subject_id(row)
+        if sid and simulation_event_id(row) in {1, 4}:
+            dose_time = simulation_time_hours(row, time_scale)
+            if dose_time != 0:
+                recorded = "missing" if dose_time is None else f"{dose_time:g} h"
+                raise ValueError(f"Single-dose NCA requires the dosing event for {sid!r} at time 0 h, got {recorded}")
+        if sid and sid not in grouped:
+            grouped[sid] = {}
+    for sid, time_h, row in simulation_observations(rows, time_scale):
+        limit = pc_limit(row, concentration_unit, assay_limit=assay_lloq)
+        if time_h < 0:
+            continue  # These single-dose metrics start at the dose time (0 h).
+        observations = grouped[sid]
+        if is_missing_observation(row):
+            observations[time_h] = (None, 0.0)
             continue
         if solver_amount_floor_scaled is not None:
             volume = _to_float(row.get("V_I"))
@@ -295,20 +322,23 @@ def compute_subject_metrics(
         conc = _concentration(row)
         # Synthetic single-bolus model profile has a right limit at t=0.
         # Keep the raw predose observation unchanged.
-        if time_h == 0 and row.get("DOSE_PHASE") == "PREDOSE":
+        if time_h == 0 and dose_phase(row.get("DOSE_PHASE")) == "PREDOSE":
             right_limit = _to_float(row.get("IPRED_0PLUS"))
             if right_limit is not None and right_limit > 0:
-                conc = right_limit
+                source_unit = bolus_right_limit_unit(row) or concentration_unit
+                conc = converted_concentration(right_limit, source_unit, concentration_unit)
         if is_censored_result(row):
             conc = None
-        limit = _to_float(_row_value_case_insensitive(row, ["LLOQ", "PCLLOQ"])) or 0.0
-        observations[time_h] = (conc, max(limit, assay_lloq or 0.0))
+        observations[time_h] = (conc, limit or 0.0)
 
     metrics = {}
     for sid, observations in grouped.items():
         ordered = sorted(observations.items())
         usable = [(t, c) for t, (c, limit) in ordered if c is not None and c >= 0 and (c == 0 or c >= limit)]
-        peak_time, peak = max(usable, key=lambda p: p[1], default=(None, None))
+        # A leading zero can anchor the AUC even when it is below the assay limit.
+        # Only quantified results can determine Cmax and Tmax.
+        peak_candidates = ((t, c) for t, c in usable if c >= observations[t][1])
+        peak_time, peak = max(peak_candidates, key=lambda p: p[1], default=(None, None))
         floor = max(peak * NUMERICAL_FLOOR_RELATIVE, solver_floors.get(sid, 0.0)) if peak is not None else None
         eligible = [(t, c is not None and c > (floor or 0) and c >= limit) for t, (c, limit) in ordered]
         quant_times = [t for t, valid in eligible if valid]
@@ -423,12 +453,6 @@ def summarize_metrics(metrics: dict[str, SubjectMetrics], *, concentration_unit:
     }
 
 
-def _relative_error(observed: float, expected: float) -> float:
-    if expected == 0:
-        return abs(observed - expected)
-    return abs(observed - expected) / abs(expected)
-
-
 def _status_for_error(rel_error: float, tolerances: SimulationTolerances) -> str:
     if rel_error > tolerances.fail_rel:
         return "FAIL"
@@ -448,20 +472,28 @@ def _add_comparison(
     unit: str,
     tolerances: SimulationTolerances,
 ) -> None:
-    exp = _to_float(expected)
-    if exp is None:
+    if expected is None:
         return
-    if observed is None:
+    exp = _to_float(expected)
+    if exp is None or isinstance(expected, bool):
+        raise ValueError(f"{label}: expected a finite numeric reference value. Got {expected!r}.")
+    if observed is None or not math.isfinite(observed):
         comparisons.append(Comparison(label, None, exp, None, unit, "NOT_ESTIMABLE"))
         warnings.append(f"{label}: not estimable (expected={exp:g} {unit})")
         return
-    rel_error = _relative_error(float(observed), float(exp))
-    status = _status_for_error(rel_error, tolerances)
+    if exp == 0:
+        rel_error = None
+        status = "OK" if observed == 0 else "FAIL"
+        detail = "zero target requires an exact match"
+    else:
+        rel_error = abs(observed - exp) / abs(exp)
+        status = _status_for_error(rel_error, tolerances)
+        detail = f"rel_error={rel_error:.3g}"
     comparison = Comparison(label, float(observed), float(exp), rel_error, unit, status)
     comparisons.append(comparison)
     msg = (
         f"{label}: observed={comparison.observed:g} {unit}, "
-        f"expected={comparison.expected:g} {unit}, rel_error={comparison.rel_error:.3g}"
+        f"expected={comparison.expected:g} {unit}, {detail}"
     )
     if status == "FAIL":
         failures.append(msg)
@@ -504,42 +536,95 @@ def _half_life_comparison(target: dict[str, Any], override: str | None = None) -
 
 
 def _target_observed(summary: dict[str, Any], metric: str, target: dict[str, Any]) -> float | None:
-    summary_name = str(target.get("summary") or "").strip().lower()
-    if metric == "auc":
-        if summary_name in {"mean", "arithmetic_mean"}:
-            return summary.get("auc0_inf_mean")
-        if summary_name == "median":
-            return summary.get("auc0_inf_median")
-        return summary.get("auc0_inf_geomean")
-    if metric == "cmax":
-        if summary_name in {"mean", "arithmetic_mean"}:
-            return summary.get("cmax_mean")
-        if summary_name == "median":
-            return summary.get("cmax_median")
-        return summary.get("cmax_geomean")
-    if metric == "tmax":
-        if summary_name == "median":
-            return summary.get("tmax_h_median")
-        return summary.get("tmax_h_mean")
     if metric == "t_half":
         _, method, _ = _half_life_comparison(target)
         return summary.get(HALF_LIFE_SUMMARIES[method])
-    return None
+
+    prefixes = {"auc": "auc0_inf", "cmax": "cmax", "tmax": "tmax_h"}
+    suffixes = {"mean": "mean", "arithmetic_mean": "mean", "median": "median"}
+    default = "mean"
+    if metric in {"auc", "cmax"}:
+        suffixes["geometric_mean"] = "geomean"
+        default = "geomean"
+    if metric == "auc":
+        suffixes["fixture_consistency_check"] = default
+    declared = set()
+    for field in ("summary", "summary_stat"):
+        name = target.get(field)
+        if name is None:
+            continue
+        normalized = str(name).strip().lower()
+        if normalized not in suffixes:
+            raise ValueError(f"Unsupported statistic {name!r} in targets.{metric}.{field}.")
+        declared.add(suffixes[normalized])
+    if len(declared) > 1:
+        raise ValueError(f"Conflicting targets.{metric}.summary and targets.{metric}.summary_stat")
+    suffix = next(iter(declared), default)
+    return summary.get(f"{prefixes[metric]}_{suffix}")
 
 
-def _dose_mg(targets: dict[str, Any], rows: list[dict[str, str]]) -> float | None:
-    dose = (((targets.get("scenario") or {}).get("dose") or {}).get("value"))
-    value = _to_float(dose)
-    if value is not None:
-        return value
+class NoCommonDose(ValueError):
+    """The observed population cannot be compared with one exposure target."""
+
+
+def simulation_dose_mg(targets: dict[str, Any], rows: list[dict[str, Any]]) -> float | None:
+    """Resolve the common single dose, checking declarations against recorded amounts."""
+    scenario = targets.get("scenario") or {}
+    regimen = scenario.get("regimen")
+    if regimen is not None and str(regimen).strip().lower().replace("_", "-").replace(" ", "-") not in {"single", "single-dose"}:
+        raise ValueError(f"Single-dose NCA requires a single-dose scenario, got regimen {regimen!r}")
+    scenario_dose = scenario.get("dose")
+    declared = None
+    if scenario_dose is not None:
+        if not isinstance(scenario_dose, dict) or scenario_dose.get("unit") != "mg":
+            raise ValueError("scenario.dose must specify a finite positive amount in mg")
+        declared = positive_number(scenario_dose.get("value"), "scenario.dose.value")
+
+    by_subject: dict[str, set[float]] = {}
+    dosed_subjects = set()
     for row in rows:
-        value = _to_float(row.get("DOSE_MG") if "DOSE_MG" in row else row.get("dose_mg"))
-        if value is not None and value > 0:
-            return value
-    return None
+        subject = simulation_subject_id(row)
+        if not subject:
+            continue
+        subject_doses = by_subject.setdefault(subject, set())
+        fields = [("DOSE_MG", row.get("DOSE_MG", row.get("dose_mg")))]
+        if simulation_event_id(row) in {1, 4}:
+            if subject in dosed_subjects:
+                raise ValueError(f"Single-dose NCA cannot compare multiple dosing events for subject {subject!r}")
+            dosed_subjects.add(subject)
+            if any((_to_float(row.get(key, row.get(key.lower()))) or 0) > 0 for key in ("ADDL", "SS")):
+                raise ValueError(f"Single-dose NCA cannot compare a repeated or steady-state dose for subject {subject!r}")
+            fields.append(("AMT", row.get("AMT", row.get("amt"))))
+        for field, raw in fields:
+            if raw is None or str(raw).strip().upper() in {"", "NA", "NULL", "."}:
+                continue
+            units = [row.get("DOSE_UNIT", row.get("dose_unit"))]
+            if field == "AMT":
+                units.append(row.get("AMT_UNIT", row.get("amt_unit")))
+            for unit in units:
+                if unit and str(unit).strip().lower() != "mg":
+                    raise ValueError(f"Simulation {field} for {subject!r} requires mg, got {unit!r}")
+            value = positive_number(raw, f"Simulation {field} for {subject!r}")
+            if declared is not None and not math.isclose(declared, value, rel_tol=1e-9):
+                raise ValueError(f"Simulation {field} for {subject!r} is {value:g} mg "
+                                 f"but scenario.dose is {declared:g} mg")
+            subject_doses.add(value)
+
+    for subject, values in by_subject.items():
+        if len(values) > 1 and not math.isclose(min(values), max(values), rel_tol=1e-9):
+            raise ValueError(f"Conflicting simulation doses for {subject!r}: {min(values):g} and {max(values):g} mg")
+    if declared is not None:
+        return declared
+    doses = sorted({value for values in by_subject.values() for value in values})
+    if len(doses) > 1 and not math.isclose(doses[0], doses[-1], rel_tol=1e-9):
+        amounts = ", ".join(f"{dose:g}" for dose in doses)
+        raise NoCommonDose(f"Multiple single-dose groups ({amounts} mg). Compare exposure by dose group.")
+    if doses and not all(by_subject.values()):
+        raise NoCommonDose("A recorded dose is missing for part of the population.")
+    return doses[0] if doses else None
 
 
-def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any]) -> tuple[float, str]:
+def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any], spec: dict[str, Any] | None = None) -> tuple[float, str]:
     """Resolve the systemic input fraction for AUC from explicitly classified CL."""
     parsed = pk.get("pk_parsed") or {}
     scenario = targets.get("scenario") or {}
@@ -547,6 +632,11 @@ def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any]) -> tuple[float, 
     basis = parsed.get("clearance_basis")
     target = (targets.get("targets") or {}).get("auc") or {}
     target_basis = target.get("basis")
+    if route in {"po", "sl"} and spec and uses_held_clearance_assumption(pk, spec):
+        f1 = _to_float((spec["model"].get("theta") or {}).get("F1"))
+        if target_basis != "dose_over_cl" or f1 != 1.0:
+            raise ValueError("the held fixture requires F1=1 and a dose_over_cl AUC target")
+        return 1.0, "Dose / fixture CL (source basis unconfirmed)"
     if basis not in {"apparent", "systemic"}:
         raise ValueError("clearance_basis must identify systemic CL or apparent CL/F")
     if route not in {"iv", "po", "sl", "sc", "subcutaneous", "im", "intramuscular"}:
@@ -572,6 +662,10 @@ def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any]) -> tuple[float, 
     return values[0], f"F × Dose / CL (F={values[0]:g})"
 
 
+def _assay_limit(spec: dict[str, Any], concentration_unit: str) -> float | None:
+    return lloq_for_unit(spec_lloq(spec), concentration_unit)
+
+
 def validate_simulation(
     sim_csv: Path,
     pk_yml: Path,
@@ -582,46 +676,92 @@ def validate_simulation(
     solver_manifest_path: Path | None = None,
     half_life_comparison_statistic: str | None = None,
 ) -> ValidationResult:
-    tolerances = tolerances or SimulationTolerances()
     rows = read_csv_rows(sim_csv)
     pk = load_yaml(pk_yml)
     targets = load_yaml(targets_yml)
-    concentration_unit = infer_concentration_unit(rows)
-    auc_unit = _auc_unit(concentration_unit)
     if spec_yml is None and pk_yml.parent == targets_yml.parent:
         specs = list(pk_yml.parent.glob("spec_pk1_*.yml"))
         if len(specs) > 1:
             raise ValueError("Multiple specs found; specify the simulation spec for LLOQ")
         spec_yml = next(iter(specs), None)
-    assay = spec_lloq(load_yaml(spec_yml)) if spec_yml else None
-    assay_lloq = None
-    if assay is not None:
-        value, unit = assay
-        assay_lloq = value * concentration_multiplier(concentration_unit) / concentration_multiplier(unit or concentration_unit)
+    spec = load_yaml(spec_yml) if spec_yml else {}
     manifest_path = solver_manifest_path or Path(f"{sim_csv}.manifest.yml")
     manifest = load_yaml(manifest_path) if solver_manifest_path is not None or manifest_path.is_file() else {}
+    return validate_simulation_rows(rows, pk, targets, spec=spec, manifest=manifest, tolerances=tolerances,
+                                    half_life_comparison_statistic=half_life_comparison_statistic)
+
+
+def validate_simulation_rows(
+    rows: list[dict[str, Any]], pk: dict[str, Any], targets: dict[str, Any], *,
+    spec: dict[str, Any], manifest: dict[str, Any], tolerances: SimulationTolerances | None = None,
+    half_life_comparison_statistic: str | None = None,
+) -> ValidationResult:
+    """Apply the same dose, unit, assay and solver checks to in-memory simulation rows."""
+    tolerances = tolerances or SimulationTolerances()
+    model_units = (spec.get("model") or {}).get("units") or {}
+    concentration_unit = infer_concentration_unit(rows, default=str(model_units.get("conc") or "ng/mL").strip())
+    assay_lloq = _assay_limit(spec, concentration_unit)
+    dose_warning = None
+    try:
+        dose_mg = simulation_dose_mg(targets, rows)
+    except NoCommonDose as exc:
+        dose_mg = None
+        dose_warning = str(exc)
     solver_atol = (manifest.get("settings") or {}).get("solver_atol_mg") if manifest.get("engine") == "mrgsolve" else None
     scaled_floor = None
     if solver_atol is not None:
         solver_atol = _to_float(solver_atol)
         units = manifest.get("units") or {}
         multiplier = _to_float(units.get("concentration_multiplier"))
-        if not solver_atol or solver_atol <= 0 or not multiplier or multiplier <= 0 or concentration_multiplier(str(units.get("concentration"))) != concentration_multiplier(concentration_unit):
+        manifest_unit = str(units.get("concentration"))
+        expected_multiplier = concentration_multiplier(manifest_unit)
+        if not solver_atol or solver_atol <= 0 or expected_multiplier != concentration_multiplier(concentration_unit):
             raise ValueError("Invalid mrgsolve solver tolerance or concentration units in the simulation manifest")
+        if multiplier is None or not math.isclose(multiplier, expected_multiplier, rel_tol=1e-9, abs_tol=1e-12):
+            raise ValueError(f"mrgsolve manifest concentration_multiplier={units.get('concentration_multiplier')!r} "
+                             f"is inconsistent with {manifest_unit} (expected {expected_multiplier:g})")
         # The current R runner treats 10*atol as its absolute amount noise band.
         scaled_floor = 10.0 * solver_atol * multiplier
     subject_metrics = compute_subject_metrics(rows, tolerances=tolerances, assay_lloq=assay_lloq,
+                                              concentration_unit=concentration_unit,
                                               solver_amount_floor_scaled=scaled_floor)
+    return compare_subject_metrics(
+        subject_metrics, pk, targets, spec=spec, concentration_unit=concentration_unit,
+        dose_mg=dose_mg, dose_warning=dose_warning, solver_atol_mg=solver_atol, tolerances=tolerances,
+        half_life_comparison_statistic=half_life_comparison_statistic,
+    )
+
+
+def compare_subject_metrics(
+    subject_metrics: dict[str, SubjectMetrics],
+    pk: dict[str, Any],
+    targets: dict[str, Any],
+    *,
+    spec: dict[str, Any],
+    concentration_unit: str,
+    dose_mg: float | None,
+    solver_atol_mg: float | None,
+    dose_warning: str | None = None,
+    tolerances: SimulationTolerances | None = None,
+    half_life_comparison_statistic: str | None = None,
+) -> ValidationResult:
+    """Recalculate report summaries and comparisons from per-subject estimates."""
+    tolerances = tolerances or SimulationTolerances()
+    auc_unit = _auc_unit(concentration_unit)
     summary = summarize_metrics(subject_metrics, concentration_unit=concentration_unit)
     # Self-describe the provenance of these recalculated numbers.
-    summary["solver_atol_mg"] = solver_atol
-    summary["assay_lloq"] = assay_lloq
+    summary["solver_atol_mg"] = solver_atol_mg
+    summary["warn_rel"] = tolerances.warn_rel
+    summary["fail_rel"] = tolerances.fail_rel
+    summary["assay_lloq"] = _assay_limit(spec, concentration_unit)
     summary["harness_version"] = HARNESS_VERSION
     summary["nca_recalc_method"] = NCA_RECALC_METHOD
     comparisons: list[Comparison] = []
     warnings: list[str] = []
     failures: list[str] = []
 
+    if dose_warning:
+        warnings.append(f"{dose_warning} Skipped pooled AUC, Cmax and clearance-derived AUC comparisons.")
     if not any(m.n_points >= 2 for m in subject_metrics.values()):
         failures.append("no usable observation concentration profile with at least two points found")
     if summary["n_lambda_z_estimable"] < summary["n_subjects"]:
@@ -654,6 +794,10 @@ def validate_simulation(
     for label, metric, unit in target_specs:
         target = target_map.get(metric if metric != "t_half" else "t_half") or {}
         if target:
+            if metric == "auc" and str(target.get("type", "AUC0-inf")).strip().lower() not in {"auc0-inf", "auc0-∞"}:
+                raise ValueError(f"Unsupported targets.auc.type {target['type']!r}. Expected AUC0-inf.")
+            if dose_warning and metric in {"auc", "cmax"}:
+                continue
             observed = summary["half_life_comparison_observed_h"] if metric == "t_half" else _target_observed(summary, metric, target)
             target_unit = str(target.get("unit") or unit)
             if metric == "auc":
@@ -697,15 +841,16 @@ def validate_simulation(
             unit="h",
             tolerances=tolerances,
         )
-    dose = _dose_mg(targets, rows)
     cl_abs = _to_float(derived.get("CL_abs_L_per_h_at_70kg"))
-    if dose and cl_abs and cl_abs > 0:
+    if cl_abs and cl_abs > 0 and dose_mg is None and not dose_warning:
+        warnings.append("derived.CL_abs implied AUC skipped: no dose declared in the scenario or recorded for the subjects.")
+    if dose_mg and cl_abs and cl_abs > 0:
         multiplier = _auc_multiplier_from_mg_per_l(concentration_unit)
         if multiplier is None:
             warnings.append(f"derived.CL_abs implied AUC skipped: unsupported concentration unit {concentration_unit!r}")
         else:
             try:
-                factor, formula = _cl_auc_factor(pk, targets)
+                factor, formula = _cl_auc_factor(pk, targets, spec)
             except ValueError as exc:
                 warnings.append(f"derived.CL_abs implied AUC skipped: {exc}")
             else:
@@ -716,7 +861,7 @@ def validate_simulation(
                     failures,
                     label="derived.CL_abs implied AUC",
                     observed=summary.get("auc0_inf_geomean"),
-                    expected=factor * dose * multiplier / cl_abs,
+                    expected=factor * dose_mg * multiplier / cl_abs,
                     unit=auc_unit,
                     tolerances=tolerances,
                 )
@@ -747,6 +892,44 @@ def _fmt(value: Any) -> str:
     if isinstance(value, float):
         return f"{value:.6g}"
     return str(value)
+
+
+def _half_life_report_note(result: ValidationResult) -> str:
+    summary = result.summary
+    labels = {comparison.label for comparison in result.comparisons}
+    notes: list[str] = []
+    if "targets.t_half" in labels:
+        method = summary["half_life_comparison_statistic"]
+        observed = summary["half_life_comparison_observed_h"]
+        estimate = f"{_fmt(observed)} h" if observed is not None else "not estimable"
+        notes.append(
+            f"Half-life target comparison uses `{method}` ({estimate}), "
+            f"selected by `{summary['half_life_comparison_statistic_source']}`."
+        )
+        declaration = summary["half_life_target_declared_summary"]
+        declared = _half_life_statistic_name(declaration, "targets.t_half.summary", allow_description=True)
+        declared_value = summary["half_life_at_declared_target_summary_h"]
+        if declared is None:
+            notes.append("The reference value has no declared population statistic.")
+        elif declared in HALF_LIFE_SOURCE_DESCRIPTIONS:
+            notes.append(f"The target is {HALF_LIFE_SOURCE_DESCRIPTIONS[declared]} (`{declaration}`). "
+                         "The reference value has no declared population statistic.")
+        else:
+            notes.append(f"The target declares `{declaration}`.")
+            if declared_value is not None and declared != method:
+                notes.append(f"The corresponding observed summary is {_fmt(declared_value)} h.")
+    else:
+        notes.append("No numerical half-life target comparison is available for `targets.t_half`.")
+
+    source_rows = [f"`{label}`" for label in ("pk_parsed.half_life_h", "derived.ke_1_per_h implied half-life") if label in labels]
+    if source_rows:
+        notes.append(
+            f"The population statistic for {' and '.join(source_rows)} is the median, "
+            "which describes a typical simulated subject with less influence from extreme individual estimates."
+        )
+    if summary["n_lambda_z_estimable"] == 0:
+        notes.append("No subject has an estimable terminal half-life.")
+    return " ".join(notes)
 
 
 def render_markdown(
@@ -791,17 +974,12 @@ def render_markdown(
         "10 × recorded solver atol (mg) × concentration multiplier / individual V (L) when available. "
         "The 20% extrapolation and adjusted R² thresholds flag fixture estimates for review. Flagged estimates are retained.",
         "",
-        f"Half-life target comparison uses `{result.summary['half_life_comparison_statistic']}` "
-        f"({_fmt(result.summary['half_life_comparison_observed_h'])} h), selected by "
-        f"`{result.summary['half_life_comparison_statistic_source']}`. "
-        f"The target declares `{result.summary['half_life_target_declared_summary'] or 'unspecified'}`. "
-        f"The corresponding observed summary is {_fmt(result.summary['half_life_at_declared_target_summary_h'])} h. "
-        "The `targets.t_half` row checks the selected population statistic. "
-        "The `pk_parsed.half_life_h` and CL/V-derived half-life rows use the median to describe a typical "
-        "simulated subject with less influence from extreme individual estimates. When the reference values "
-        "coincide, the two checks can still give different relative errors and statuses.",
+        _half_life_report_note(result),
         "",
         "## Comparisons",
+        "",
+        f"Relative error thresholds: WARN above {result.summary['warn_rel']}, FAIL above {result.summary['fail_rel']}. "
+        "A zero target requires an exact match because its relative error is undefined.",
         "",
         "| Check | Observed | Expected | Relative error | Status |",
         "| --- | ---: | ---: | ---: | --- |",
@@ -848,15 +1026,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warn-rel", type=float, default=0.25, help="relative error threshold for warnings")
     parser.add_argument("--fail-rel", type=float, default=0.50, help="relative error threshold for failures")
     args = parser.parse_args(argv)
+    try:
+        tolerances = SimulationTolerances(warn_rel=args.warn_rel, fail_rel=args.fail_rel)
+    except ValueError as exc:
+        parser.error(str(exc))
 
-    run = validate_simulation_run(
-        args.sim_csv,
-        args.pk,
-        args.targets,
-        spec_yml=args.spec,
-        half_life_comparison_statistic=args.half_life_comparison_statistic,
-        tolerances=SimulationTolerances(warn_rel=args.warn_rel, fail_rel=args.fail_rel),
-    )
+    try:
+        run = validate_simulation_run(
+            args.sim_csv,
+            args.pk,
+            args.targets,
+            spec_yml=args.spec,
+            half_life_comparison_statistic=args.half_life_comparison_statistic,
+            tolerances=tolerances,
+        )
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        print_cli_message(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     result = run.final_result
     if args.out_md:
         args.out_md.parent.mkdir(parents=True, exist_ok=True)
@@ -865,9 +1051,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Simulation validation: {result.status}")
     print(f"Validation attempts: {len(run.attempts)}/1")
     for failure in result.failures:
-        print(f"- FAIL: {failure}")
+        print_cli_message(f"- FAIL: {failure}")
     for warning in result.warnings:
-        print(f"- WARN: {warning}")
+        print_cli_message(f"- WARN: {warning}")
     return 1 if result.status == "FAILED" else 0
 
 

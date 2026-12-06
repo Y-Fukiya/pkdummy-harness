@@ -16,7 +16,7 @@ import yaml
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.make_downstream_adapters import make_downstream_adapters
+from tools.make_downstream_adapters import make_downstream_adapters, standardize_nca_concentrations
 from tools.validate_downstream_adapters import AdapterValidationResult, validate_adapter_dir
 
 
@@ -67,8 +67,6 @@ def _to_float(value: Any) -> float | None:
 
 
 def _format_number(value: float, digits: int = 12) -> str:
-    if abs(value) < 1e-12:
-        value = 0.0
     return f"{value:.{digits}g}"
 
 
@@ -90,15 +88,14 @@ def _linear_auc(points: list[tuple[float, float]]) -> float:
 def _nca_rows(analysis_dir: Path) -> list[dict[str, str]]:
     nca_path = analysis_dir / "NCA_INPUT.csv"
     if nca_path.exists():
-        return _read_csv(nca_path)
-    adpc_rows = _read_csv(analysis_dir / "ADPC.csv")
+        return standardize_nca_concentrations(_read_csv(nca_path), value_field="CONC", unit_field="CONC_UNIT")
+    adpc_rows = standardize_nca_concentrations(_read_csv(analysis_dir / "ADPC.csv"), value_field="AVAL", unit_field="AVALU")
     return [
         {
             "USUBJID": row.get("USUBJID", ""),
             "TIME_H": row.get("TIME_H", ""),
-            "CONC": row.get("AVAL", ""),
-            "BLQ": row.get("BLQ", ""),
-            "CONC_UNIT": row.get("AVALU", ""),
+            "CONC": row["AVAL"],
+            "CONC_UNIT": row["AVALU"],
             "DOSE_MG": row.get("DOSE_MG", ""),
             "ROUTE": row.get("ROUTE", ""),
         }
@@ -118,10 +115,8 @@ def _make_nca_summary(analysis_dir: Path, out_csv: Path) -> tuple[int, list[str]
         subject_rows = by_subject[usubjid]
         points: list[tuple[float, float]] = []
         for row in subject_rows:
-            if row.get("BLQ") == "1":
-                continue
             time_h = _to_float(row.get("TIME_H"))
-            conc = _to_float(row.get("CONC"))
+            conc = _to_float(row["CONC"])
             if time_h is not None and conc is not None:
                 points.append((time_h, conc))
         points = sorted(points)
@@ -137,7 +132,7 @@ def _make_nca_summary(analysis_dir: Path, out_csv: Path) -> tuple[int, list[str]
                 "CMAX": cmax,
                 "TMAX_H": cmax_time,
                 "AUCLAST": _linear_auc(points),
-                "AUC_UNIT": f"{first.get('CONC_UNIT', 'ng/mL')}*h",
+                "AUC_UNIT": f"{first['CONC_UNIT']}*h",
                 "DOSE_MG": first.get("DOSE_MG", ""),
                 "ROUTE": first.get("ROUTE", ""),
             }

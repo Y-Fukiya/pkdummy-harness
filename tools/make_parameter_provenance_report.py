@@ -250,7 +250,7 @@ def _pk_rows(
             "bioavailability",
             parsed.get("bioavailability_frac"),
             "fraction",
-            "pk_parsed.bioavailability_frac",
+            "bioavailability_frac",
         ),
         (
             "derived.CL_abs_L_per_h_at_70kg",
@@ -312,8 +312,14 @@ def _pk_rows(
                 metadata["conversion_formula"] = {
                     "derived.CL_abs_L_per_h_at_70kg": "pk_parsed.clearance.value after unit/body-weight normalization",
                     "derived.V_abs_L_at_70kg": "pk_parsed.volume.value after unit/body-weight normalization",
-                    "derived.CL_systemic_L_per_h_at_70kg": "derived.CL_apparent_L_per_h_at_70kg * pk_parsed.bioavailability_frac",
-                    "derived.V_systemic_L_at_70kg": "derived.V_apparent_L_at_70kg * pk_parsed.bioavailability_frac",
+                    "derived.CL_systemic_L_per_h_at_70kg": (
+                        "derived.CL_abs_L_per_h_at_70kg" if parsed.get("clearance_basis") == "systemic"
+                        else "derived.CL_apparent_L_per_h_at_70kg * pk_parsed.bioavailability_frac"
+                    ),
+                    "derived.V_systemic_L_at_70kg": (
+                        "derived.V_abs_L_at_70kg" if parsed.get("volume_basis") == "systemic"
+                        else "derived.V_apparent_L_at_70kg * pk_parsed.bioavailability_frac"
+                    ),
                     "derived.ke_1_per_h": "derived.CL_abs_L_per_h_at_70kg / derived.V_abs_L_at_70kg",
                 }.get(source_field, "")
             if reference_status == "source_url_present_not_parameter_mapped":
@@ -394,6 +400,8 @@ def _model_rows(
                 mapping_status = "not_recorded"
                 status = "fixture_override_needs_review"
             notes = "Compare with pk.yml derived CL and confirm apparent/systemic basis."
+            if parsed.get("clearance_basis") == "unknown":
+                notes = "The source supports the numerical value. Its clearance definition remains unconfirmed."
         elif parameter == "V":
             reference_value = derived.get("V_abs_L_at_70kg")
             reference_field = "derived.V_abs_L_at_70kg"
@@ -418,11 +426,12 @@ def _model_rows(
             if route in {"oral", "po", "sl", "sublingual"}:
                 basis = str(parsed.get("clearance_basis") or "").lower()
                 status = f"fixture_policy_{basis}_parameters"
-                notes = (
-                    "Systemic CL/V uses the selected bioavailability as F1; inspect its source and selection policy."
-                    if basis == "systemic"
-                    else "Apparent CL/F and V/F use F1=1; this is a parameterization policy, not a claim of complete bioavailability."
-                )
+                if basis == "systemic":
+                    notes = "Systemic CL/V uses the selected bioavailability as F1; inspect its source and selection policy."
+                elif basis == "apparent":
+                    notes = "Apparent CL/F and V/F use F1=1; this is a parameterization policy, not a claim of complete bioavailability."
+                else:
+                    notes = "The clearance basis is unconfirmed. The fixture specification sets F1 for simulation."
             else:
                 status = "fixture_policy_no_external_source"
                 notes = "F1 is a model parameterization policy, not an independent source claim."
@@ -492,9 +501,10 @@ def _target_rows(*, slug: str, pk: dict[str, Any], targets: dict[str, Any], spec
             continue
         basis = _text(target.get("basis") or target.get("target_basis"))
         source_field = _text(target.get("source_value"))
-        reference_status = "derived_target" if basis == "dose_over_cl" else "target_without_source_mapping"
+        derived_auc = basis in {"dose_over_cl", "f_dose_over_cl"}
+        reference_status = "derived_target" if derived_auc else "target_without_source_mapping"
         notes = _text(target.get("summary"))
-        if basis == "dose_over_cl":
+        if derived_auc:
             notes = f"Computed target; source_value={source_field or 'not recorded'}. Not an independent literature AUC."
         rows.append(
             _row(

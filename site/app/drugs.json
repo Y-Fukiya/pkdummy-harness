@@ -6294,8 +6294,11 @@
     {
       "slug": "clarithromycin",
       "simulation_validity": {
-        "status": "not_assessed",
-        "reasons": []
+        "status": "clinical_hold",
+        "reasons": [
+          "The review in source_2 reports adult mean clearances of 29.2–58.1 L/h. The original study and clearance definition for the upper bound remain unverified. The teaching model uses 58.1 L/h with F1=1.",
+          "Source_3 reports V/F of 172 L after repeated oral dosing. Combining this value with the clearance from source_2 does not establish a jointly estimated parameter set."
+        ]
       },
       "fixture_assessment": {
         "half_life_check": {
@@ -6347,7 +6350,16 @@
         }
       ],
       "fixture_context_i18n": {
-        "reasons": [],
+        "reasons": [
+          {
+            "en": "The review in source_2 reports adult mean clearances of 29.2–58.1 L/h. The original study and clearance definition for the upper bound remain unverified. The teaching model uses 58.1 L/h with F1=1.",
+            "ja": "source_2の総説が報告する成人の平均クリアランスの範囲は29.2–58.1 L/hです。上限値の元試験とクリアランスの定義は未確認です。教材のモデルでは58.1 L/hをF1=1と組み合わせて使用しています。"
+          },
+          {
+            "en": "Source_3 reports V/F of 172 L after repeated oral dosing. Combining this value with the clearance from source_2 does not establish a jointly estimated parameter set.",
+            "ja": "source_3では反復経口投与後のV/Fを172 Lと推定しています。モデルはこの値とsource_2のクリアランスを組み合わせており、両者を同じ試験で同時に推定した根拠はありません。"
+          }
+        ],
         "correction_notes": [],
         "fixture_limitations": {
           "dose_dependent_pk": {
@@ -6419,21 +6431,24 @@
         },
         "bioavailability_frac": 0.525,
         "weight_ref_kg_for_abs": 70.0,
-        "clearance_basis": "apparent",
-        "volume_basis": "apparent"
+        "clearance_basis": "unknown",
+        "clearance_basis_source": "unresolved",
+        "clearance_basis_note": "Rodvold (source_2) reports a range of adult mean total body clearances. The route and calculation for the 58.1 L/h endpoint have not been verified.",
+        "volume_basis": "apparent",
+        "bioavailability_for_basis_conversion": false,
+        "volume_basis_note": "The 172 L estimate is V/F from the repeated oral study in source_3. No absolute F for that volume estimate was established. The captured F range is retained separately."
       },
       "derived": {
         "ke_1_per_h": 0.3377906976744186,
         "CL_abs_L_per_h_at_70kg": 58.1,
         "V_abs_L_at_70kg": 172.0,
-        "CL_apparent_L_per_h_at_70kg": 58.1,
+        "CL_apparent_L_per_h_at_70kg": null,
         "V_apparent_L_at_70kg": 172.0,
-        "CL_systemic_L_per_h_at_70kg": 30.5025,
-        "V_systemic_L_at_70kg": 90.3,
+        "CL_systemic_L_per_h_at_70kg": null,
+        "V_systemic_L_at_70kg": null,
         "notes": [
-          "Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).",
-          "Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs as apparent and set F1=1.",
-          "Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels typically report systemic parameters."
+          "The teaching model retains 58.1 L/h and 172 L with F1=1. Its elimination rate is the ratio of those inputs. The clearance definition for 58.1 L/h remains unverified.",
+          "Source_3 reports V/F of 172 L. The bioavailability midpoint from other data is unsuitable for deriving a source-supported systemic volume for this study."
         ]
       },
       "provenance": {
@@ -6452,9 +6467,10 @@
           },
           "role": "simulation_parameter",
           "reviewer_status": "checked",
-          "reviewer_note": "PubMed source_2 reports mean adult total body clearance of 29.2 to 58.1 L/h. The fixture uses the upper bound as apparent CL/F and does not treat this range as an individual estimate.",
+          "basis": "unknown",
+          "reviewer_note": "Source_2 verifies the numerical range of adult mean total body clearances. The route and calculation for its upper bound remain unresolved. The existing oral fixture uses 58.1 L/h with F1=1 as a modeling assumption.",
           "source_review_status": "checked",
-          "fixture_limitation_status": "not_applicable",
+          "fixture_limitation_status": "acknowledged",
           "source_locator": "PubMed abstract",
           "exact_quote": "total body clearance and renal clearance in adults have ranged from 29.2 to 58.1 L/h and 6.7 to 12.8 L/h, respectively.",
           "selection": {
@@ -6551,7 +6567,7 @@
             "phase": "terminal",
             "value": 5.0,
             "unit": "h",
-            "summary": "arithmetic_mean",
+            "summary": "range_midpoint_fixture",
             "variability": {
               "type": "sd",
               "value": 1.25
@@ -6565,7 +6581,8 @@
           }
         },
         "notes": [
-          "AUC is computed as Dose/CL (assuming CL is apparent CL/F for oral, and systemic CL for IV).",
+          "AUC is the integration check for the existing fixture with F1=1 and CL=58.1 L/h. The review reports 58.1 L/h as a range endpoint. Its clearance definition remains unverified.",
+          "The 5-hour check value is the midpoint of the combined label range (3–7 h) across two regimens.",
           "Variability fields are placeholders unless you replace them with drug-specific PopPK values.",
           "AUC target provenance: computed as Dose/CL from the extracted CL used by this fixture. It is an integration consistency check, not an independent literature AUC or clinical validity claim. To validate against a literature AUC, replace targets.auc.value/unit/summary and add the source, raw text, unit conversion, and derivation note.",
           "Parameter-pair policy: spec theta uses CL and V from pk.yml derived absolute values as the independent simulation parameters. The literature t_half is retained as a target/check and is not used to recalibrate CL or V automatically.",
@@ -6637,6 +6654,7 @@
         },
         "model": {
           "template": "pk1_oral_ode",
+          "fixture_clearance_basis": "apparent",
           "units": {
             "conc": "ng/mL",
             "mult": 1000
@@ -6649,7 +6667,7 @@
             "ALAG1": 0.5
           },
           "notes": [
-            "Default assumes CL and V from sources are apparent (CL/F, V/F). Set theta.F1 to your chosen bioavailability AND adjust CL/V accordingly if your sources report systemic CL/V.",
+            "The teaching model retains CL=58.1 L/h and F1=1. Source_2 confirms the range endpoint but its clearance definition remains unverified. V=172 L is the V/F estimated in a separate repeated oral study (source_3).",
             "Demo theta policy: CL and V are the independent simulation parameters for this 1-compartment fixture. t_half is checked downstream and is not used to recalibrate theta.",
             "Known stress-test label: library validation flags CL/V/t_half structural mismatch for this drug, so terminal t_half WARN/FAILED can be expected in demo validation."
           ]
@@ -6672,8 +6690,8 @@
         "provenance_field_count": 3,
         "needs_review_count": 0,
         "evidence_claim_count": 5,
-        "evidence_unresolved_count": 0,
-        "evidence_citation_gap_count": 0,
+        "evidence_unresolved_count": 1,
+        "evidence_citation_gap_count": 1,
         "strict_status": "PASS",
         "open_review_count": 0,
         "known_limitation_count": 2,
@@ -6728,12 +6746,12 @@
         "summary": {
           "claim_count": 5,
           "checked_summary_count": 1,
-          "fixture_check_count": 2,
-          "unresolved_count": 0,
+          "fixture_check_count": 1,
+          "unresolved_count": 1,
           "value_verified_count": 2,
           "exact_quote_count": 3,
           "source_locator_count": 3,
-          "citation_gap_count": 0
+          "citation_gap_count": 1
         },
         "claims": [
           {
@@ -6748,7 +6766,7 @@
             "evidence_status": "checked_summary",
             "evidence_level": "value_verified",
             "fixture_derived": false,
-            "evidence_summary": "PubMed source_2 reports mean adult total body clearance of 29.2 to 58.1 L/h. The fixture uses the upper bound as apparent CL/F and does not treat this range as an individual estimate.",
+            "evidence_summary": "Source_2 verifies the numerical range of adult mean total body clearances. The route and calculation for its upper bound remain unresolved. The existing oral fixture uses 58.1 L/h with F1=1 as a modeling assumption.",
             "exact_quote": "total body clearance and renal clearance in adults have ranged from 29.2 to 58.1 L/h and 6.7 to 12.8 L/h, respectively.",
             "source_locator": "PubMed abstract",
             "missing": []
@@ -6788,21 +6806,25 @@
             "missing": []
           },
           {
-            "claim_id": "clarithromycin-bioavailability_frac-fixture-context",
-            "claim_type": "fixture_assumption",
+            "claim_id": "clarithromycin-bioavailability_frac-unmapped",
+            "claim_type": "pk_parameter",
             "parameter": "bioavailability",
             "source_field": "pk_parsed.bioavailability_frac",
             "source_id": null,
             "raw_value": 0.525,
             "normalized_value": 0.525,
-            "normalized_unit": "fraction",
-            "evidence_status": "fixture_check",
-            "evidence_level": "fixture_check",
-            "fixture_derived": true,
-            "evidence_summary": "The parsed F value is contextual only because CL/V are apparent CL/F and V/F; the simulation convention uses F1=1 and does not claim an observed absolute bioavailability.",
+            "normalized_unit": null,
+            "evidence_status": "needs_source_mapping",
+            "evidence_level": "unresolved",
+            "fixture_derived": false,
+            "evidence_summary": "Parsed parameter exists, but no value-level source mapping has been registered.",
             "exact_quote": null,
             "source_locator": null,
-            "missing": []
+            "missing": [
+              "source_id",
+              "source_locator",
+              "exact_quote"
+            ]
           },
           {
             "claim_id": "clarithromycin-targets-auc",
@@ -16486,7 +16508,7 @@
         ],
         "reasons": [
           "The reported Vss of 105 L is used as the one-compartment V. With systemic CL of 41 L/h, this approximation does not reproduce the reported terminal half-life range of 3–5 h. The selected 4 h midpoint remains a check-only fixture reference.",
-          "The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1. The 50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent concentration-time qualification."
+          "EMA product information (source_7, section 5.2) reports both total body CL of 41 L/h and Vss of 105 L. The 50 mg dose follows the adult label. Use of Vss as the model volume, KA, lag time, IIV and residual error require evaluation against independent concentration-time data."
         ]
       },
       "fixture_assessment": {
@@ -16537,8 +16559,8 @@
             "ja": "報告されたVss 105 Lを1-コンパートメントのVとして使用しています。全身CL 41 L/hと組み合わせたこの近似では、報告された終末相半減期の範囲3–5 hを再現しません。採用した中点4 hは、引き続き計算用fixtureの検証専用の参照値です。"
           },
           {
-            "en": "The selected systemic CL comes from source_2 and the volume from the oral/IV study in source_1. The 50 mg dose follows the adult label. Vss mapping, KA, lag, IIV and residual errors require independent concentration-time qualification.",
-            "ja": "systemic CLと分布容積は別の原著に由来します。50 mgは成人の添付文書に基づいて選びました。Vssの対応、KA、ラグ時間、IIV、残差誤差を含め、濃度推移の独立した適格性確認が必要です。"
+            "en": "EMA product information (source_7, section 5.2) reports both total body CL of 41 L/h and Vss of 105 L. The 50 mg dose follows the adult label. Use of Vss as the model volume, KA, lag time, IIV and residual error require evaluation against independent concentration-time data.",
+            "ja": "採用した全身CL 41 L/hと定常状態の分布容積（Vss）105 LはいずれもEMA製品情報（source_7、第5.2節）に基づきます。50 mgは成人用の添付文書に基づく用量です。Vssをモデルの分布容積として使う仮定、KA、ラグタイム、個体間変動、残差誤差には、独立した濃度–時間データによる検証が必要です。"
           }
         ],
         "correction_notes": [

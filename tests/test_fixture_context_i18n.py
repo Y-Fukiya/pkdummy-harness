@@ -195,7 +195,7 @@ def test_real_catalog_covers_all_37_context_texts_without_altering_english():
     assert len(translations) == 37
     active = [entry for entry in translations.values() if any(entry.values())]
     assert len(active) == 13
-    assert sum(len(entry["reasons"]) for entry in active) == 16
+    assert sum(len(entry["reasons"]) for entry in active) == 18
     assert sum(len(entry["correction_notes"]) for entry in active) == 11
     assert sum(len(entry["fixture_limitations"]) for entry in active) == 10
     bundle = build_bundle(ROOT)

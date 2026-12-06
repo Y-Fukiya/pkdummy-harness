@@ -287,9 +287,13 @@
       }
     },
     "status": "OK",
-    "created_at": "2026-12-03T20:57:40+0900",
+    "created_at": "2026-12-06T18:14:56+0900",
     "engine": "mrgsolve",
     "package_version": "1.7.2",
+    "output_checksum": {
+      "algorithm": "sha256",
+      "digest": "33207a017073b7e375a55a78f9c1591ce2da17e85a6dcf0e5038a9b52c450d84"
+    },
     "route": "iv_infusion",
     "settings": {
       "subjects": 50,
@@ -522,9 +526,11 @@
       "concentration_unit": "ng/mL",
       "auc_unit": "ng*h/mL",
       "solver_atol_mg": 1e-12,
+      "warn_rel": 0.25,
+      "fail_rel": 0.5,
       "assay_lloq": null,
       "harness_version": "0.12.2",
-      "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
+      "nca_recalc_method": "fixture_nca_v3; interval=from_dose_time_zero; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
       "half_life_comparison_statistic": "median",
       "half_life_comparison_statistic_source": "runtime_override",
       "half_life_comparison_observed_h": 4.235064856426206,
@@ -1681,6 +1687,11 @@
     }
   },
   "raw_sha256": "33207a017073b7e375a55a78f9c1591ce2da17e85a6dcf0e5038a9b52c450d84",
+  "csv_provenance": {
+    "raw_sha256": "33207a017073b7e375a55a78f9c1591ce2da17e85a6dcf0e5038a9b52c450d84",
+    "profiles_sha256": "3bbce65a10432a5561da4555bbb1905c488bb51e5996e9505c2a5453e756d874",
+    "samples_sha256": "618bdcb974e067108bd1a27195008743ce9390703f908b4a5ab6e431ffc97ae6"
+  },
   "display_grid_points": 146,
   "sampling_override": [],
   "sampled_ipred_summary": {
@@ -1708,9 +1719,11 @@
     "concentration_unit": "ng/mL",
     "auc_unit": "ng*h/mL",
     "solver_atol_mg": 1e-12,
+    "warn_rel": 0.25,
+    "fail_rel": 0.5,
     "assay_lloq": null,
     "harness_version": "0.12.2",
-    "nca_recalc_method": "fixture_nca_v2; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
+    "nca_recalc_method": "fixture_nca_v3; interval=from_dose_time_zero; auc=linear_trapezoid_to_last_quantifiable; lambda_z=post_peak_contiguous_terminal_window_max_adjusted_r2; auc0inf=auc0last+Clast/lambda_z; target_half_life_statistic=explicit_or_declared_or_median",
     "half_life_comparison_statistic": "median",
     "half_life_comparison_statistic_source": "runtime_override",
     "half_life_comparison_observed_h": 4.235064863946809,

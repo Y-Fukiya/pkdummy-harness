@@ -183,7 +183,7 @@ def test_validate_harness_config_rejects_duplicate_or_negative_sampling_times() 
         }
     )
 
-    assert "sampling.times_h must contain finite non-negative numeric values" in issues
+    assert any(issue.startswith("sampling.times_h:") and "finite non-negative" in issue for issue in issues)
     duplicate_issues = validate_harness_config(
         {
             "version": "0.1",
@@ -194,7 +194,7 @@ def test_validate_harness_config_rejects_duplicate_or_negative_sampling_times() 
             "sampling": {"times_h": [0, 1, 1], "method": "exact"},
         }
     )
-    assert "sampling.times_h must not contain duplicate times" in duplicate_issues
+    assert "sampling.times_h: Duplicate nominal sampling time 1 h." in duplicate_issues
 
 
 def test_validate_harness_config_rejects_repeated_run_that_ends_before_final_interval() -> None:

@@ -60,7 +60,7 @@ parse_args <- function(args) {
         "  --dt-h <number>      Override sampling.dt_h.",
         "  --dose-count <int>   Number of doses (default: 1).",
         "  --interval-h <num>   Interval between doses (default: 12 h).",
-        "  --seed <int>         Random seed (default: 20260217).",
+        "  --seed <int>         Random seed from 0 to 2147483647 (default: 20260217).",
         "  --model-code <path>  Save generated mrgsolve model code.",
         "  --no-residual        Set residual error to zero while retaining the model block.",
         "",
@@ -521,7 +521,7 @@ fixture_context <- function(spec_path, spec) {
   )
 }
 
-write_manifest <- function(path, spec_path, output_path, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, no_residual, no_iiv = FALSE, output_rows = NA_integer_) {
+write_manifest <- function(path, spec_path, output_path, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, no_residual, no_iiv = FALSE, output_rows = NA_integer_, output_checksum = NULL) {
   model <- spec$model %||% list()
   residual <- spec$residual %||% list()
   conc_unit <- as.character(get_units(spec, "conc", "ng/mL"))
@@ -535,6 +535,7 @@ write_manifest <- function(path, spec_path, output_path, model_code_path, spec, 
     package_version = as.character(utils::packageVersion("mrgsolve")),
     spec = normalizePath(spec_path, mustWork = FALSE),
     output = normalizePath(output_path, mustWork = FALSE),
+    output_checksum = output_checksum,
     model_code = if (is.null(model_code_path)) NULL else normalizePath(model_code_path, mustWork = FALSE),
     route = kind,
     settings = list(
@@ -590,7 +591,11 @@ main <- function() {
   validate_model_options(spec)
   conc_unit <- as.character(get_units(spec, "conc", "ng/mL"))
   if (is.na(conc_unit) || trimws(conc_unit) == "") stop("model.units.conc must be non-empty.", call. = FALSE)
-  seed <- as.integer(as_positive_integer(opts$seed, "--seed"))
+  seed_text <- trimws(as.character(opts$seed))
+  seed <- suppressWarnings(as.integer(seed_text))
+  if (!grepl("^[+]?[0-9]+$", seed_text) || is.na(seed)) {
+    stop("--seed must be an integer between 0 and 2147483647.", call. = FALSE)
+  }
   set.seed(seed)
   kind <- route_kind(spec)
   n_override <- if (is.null(opts$n_subjects)) NULL else as_positive_integer(opts$n_subjects, "--n-subjects")
@@ -680,8 +685,16 @@ main <- function() {
   result <- result[, fields, drop = FALSE]
   dir.create(dirname(opts$output), recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(result, opts$output, row.names = FALSE, na = "")
+  # Record the bytes written by this R run alongside its seed and settings.
+  # Older R versions provide md5sum in the standard tools package.
+  output_checksum <- if ("sha256sum" %in% getNamespaceExports("tools")) {
+    list(algorithm = "sha256", digest = unname(tools::sha256sum(opts$output)))
+  } else {
+    list(algorithm = "md5", digest = unname(tools::md5sum(opts$output)))
+  }
+  if (is.na(output_checksum$digest)) stop("Could not checksum the simulation CSV.", call. = FALSE)
   manifest_path <- paste0(opts$output, ".manifest.yml")
-  write_manifest(manifest_path, spec_path, opts$output, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, opts$no_residual, no_iiv = opts$no_iiv, output_rows = nrow(result))
+  write_manifest(manifest_path, spec_path, opts$output, model_code_path, spec, kind, subjects, times, dose_count, interval_h, seed, opts$no_residual, no_iiv = opts$no_iiv, output_rows = nrow(result), output_checksum = output_checksum)
   cat(paste0("mrgsolve simulation: OK\nroute: ", kind, "\nsubjects: ", nrow(subjects), "\noutput: ", opts$output, "\nmanifest: ", manifest_path, "\n"))
 }
 

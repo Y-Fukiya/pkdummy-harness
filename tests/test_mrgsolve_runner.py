@@ -63,8 +63,8 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 def test_mrgsolve_runner_oral_is_reproducible_and_pop_pk_shaped(tmp_path: Path) -> None:
     first = tmp_path / "apixaban_1.csv"
     second = tmp_path / "apixaban_2.csv"
-    first_run = run_runner("apixaban/spec_pk1_oral.yml", first, "--n-subjects", "2", "--t-end-h", "24", "--dt-h", "1", "--seed", "42")
-    second_run = run_runner("apixaban/spec_pk1_oral.yml", second, "--n-subjects", "2", "--t-end-h", "24", "--dt-h", "1", "--seed", "42")
+    first_run = run_runner("apixaban/spec_pk1_oral.yml", first, "--n-subjects", "2", "--t-end-h", "24", "--dt-h", "1", "--seed", "0")
+    second_run = run_runner("apixaban/spec_pk1_oral.yml", second, "--n-subjects", "2", "--t-end-h", "24", "--dt-h", "1", "--seed", "0")
 
     assert first_run.returncode == 0, first_run.stdout
     assert second_run.returncode == 0, second_run.stdout
@@ -87,10 +87,24 @@ def test_mrgsolve_runner_oral_is_reproducible_and_pop_pk_shaped(tmp_path: Path) 
     assert all(float(row["DV"]) >= 0 for row in observations)
     manifest = yaml.safe_load(Path(f"{first}.manifest.yml").read_text(encoding="utf-8"))
     assert manifest["engine"] == "mrgsolve"
+    assert manifest["settings"]["seed"] == 0
+    checksum = manifest["output_checksum"]
+    assert checksum["algorithm"] in {"sha256", "md5"}
+    assert checksum["digest"] == hashlib.new(checksum["algorithm"], first.read_bytes(), usedforsecurity=False).hexdigest()
     assert manifest["route"] == "oral"
     assert manifest["counts"]["subjects"] == 2
     assert manifest["counts"]["output_rows"] == 52
     assert manifest["units"]["concentration"] == "ng/mL"
+
+
+@pytest.mark.skipif(not has_mrgsolve(), reason="Rscript with mrgsolve and yaml is required")
+@pytest.mark.parametrize("seed", ["-1e-400", "2147483647.00000001", "2147483648"])
+def test_mrgsolve_runner_checks_the_seed_before_float_rounding(tmp_path, seed):
+    output = tmp_path / "invalid_seed.csv"
+    completed = run_runner("apixaban/spec_pk1_oral.yml", output, "--seed", seed)
+    assert completed.returncode != 0
+    assert "--seed must be an integer between 0 and 2147483647" in completed.stdout
+    assert not output.exists()
 
 
 @pytest.mark.skipif(not has_mrgsolve(), reason="Rscript with mrgsolve and yaml is required")

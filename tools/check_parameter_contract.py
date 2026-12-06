@@ -18,11 +18,11 @@ from typing import Any
 import yaml
 
 try:
-    from simulation_assessment import validate_fixture_context
+    from simulation_assessment import uses_held_clearance_assumption, validate_fixture_context
     from regen_check import build_index_text
     from template_gen import derive_quantities, normalize_route
 except ModuleNotFoundError:  # supports package imports in tests
-    from tools.simulation_assessment import validate_fixture_context
+    from tools.simulation_assessment import uses_held_clearance_assumption, validate_fixture_context
     from tools.regen_check import build_index_text
     from tools.template_gen import derive_quantities, normalize_route
 
@@ -116,6 +116,12 @@ def check_source_contract(root: Path) -> list[str]:
                 issues.append(f"{slug}: model.theta.{parameter} is {theta.get(parameter)}, expected {value}")
         if route in {"po", "sl"}:
             basis = parsed.get("clearance_basis")
+            assumption = (spec.get("model") or {}).get("fixture_clearance_basis")
+            if assumption is not None:
+                if uses_held_clearance_assumption(pk, spec):
+                    basis = assumption
+                else:
+                    issues.append(f"{slug}: unsupported fixture_clearance_basis for these source bases and assessment")
             if parsed.get("volume_basis") != basis:
                 issues.append(f"{slug}: oral CL and V basis differ; mixed parameterization is unsupported")
             fraction = _number(parsed.get("bioavailability_frac"))
@@ -134,7 +140,9 @@ def check_source_contract(root: Path) -> list[str]:
             issues.append(f"{slug}: cannot derive canonical PK quantities: {exc}")
             continue
         for key, value in expected_derived.items():
-            if key != "notes" and value is not None and not _equal(derived.get(key), value):
+            if key == "notes" or (value is None and derived.get(key) is None):
+                continue
+            if not _equal(derived.get(key), value):
                 issues.append(f"{slug}: derived.{key} is {derived.get(key)}, expected {value}")
         selected_values = {
             "CL_abs_L_per_h_at_70kg": derived.get("CL_abs_L_per_h_at_70kg"),

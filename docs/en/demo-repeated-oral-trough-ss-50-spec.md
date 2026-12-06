@@ -35,6 +35,8 @@ The YAML uses `mode: repeated_oral_demo`, `sampling.method: exact` and `validati
 
 ## Doses, observations and record order
 
+A trough must fall immediately before a dose or at the end of the last dosing interval, within the observation window. For example, the 12-hour regimen rejects a trough at 1 hour after the first dose.
+
 All subjects receive doses at 0, 12, …, 144 h. A pre-dose sample precedes a dose at the same time. PopPK `ROW_ORDER` preserves that order. At 156 h there is a sample before the next scheduled dose and no dose 14.
 
 | Absolute time (h) | Sample | Time relative to dose 13 (h) |
@@ -94,17 +96,17 @@ A relative change of at most 0.05 passes the fixture stability check. The final 
 
 ## Interval NCA and model QC
 
-For NCA, `TIME_H` in `NCA_SS_INPUT.csv` is time since dose 13 (0–12 h). `ABS_TIME_H` retains the absolute time. The sample just before dose 13 provides the 0 h concentration. Baseline at study time zero is outside the interval. The current spec supplies no evidence-based LLOQ and the demo applies no BLQ rule.
+For NCA, `TIME_H` in `NCA_SS_INPUT.csv` is time since dose 13 (0–12 h). `ABS_TIME_H` retains the absolute time. The sample just before dose 13 provides the 0 h concentration. Baseline at study time zero is outside the interval. The standard demo spec leaves LLOQ unset. When the inputs declare an LLOQ, a BLQ qualifier or a missing observation, the affected scheduled rows have `MDV=1` and blank `DV`. `BLQ=1` identifies a measured result below the quantification limit. Mixed units are converted to `ng/mL` before integration.
 
-The trapezoidal integral uses log interpolation for falling segments with two positive endpoints and linear interpolation otherwise. A missing required sample or missing numeric concentration fails input checks. The partial AUC boundaries at 0, 4 and 12 h are actual sample times.
+The trapezoidal integral uses quantified observations, with log interpolation for falling segments with two positive endpoints and linear interpolation otherwise. An absent scheduled row fails input checks. A partial AUC is blank when either boundary at 0, 4 or 12 h lacks a quantified result.
 
 | Output | Definition |
 | --- | --- |
-| `AUC0_4_SS`, `AUC4_12_SS`, `AUCTAU_SS` | Partial areas at 0–4 and 4–12 h, and the full 0–12 h area. Before rounding, `AUCTAU_SS = AUC0_4_SS + AUC4_12_SS`. |
+| `AUC0_4_SS`, `AUC4_12_SS`, `AUCTAU_SS` | Partial areas at 0–4 and 4–12 h. The full 0–12 h area is their sum when both are available. |
 | `CMAX_SS`, `TMAX_SS_H` | Largest observed concentration and its first time after dose 13 |
-| `CPREDOSE_SS`, `CTROUGH_SS`, `CMIN_SS` | Sample just before dose 13, trough at 12 h, and lowest of all nine observed concentrations |
+| `CPREDOSE_SS`, `CTROUGH_SS`, `CMIN_SS` | Quantified sample just before dose 13, quantified trough at 12 h, and lowest quantified concentration |
 | `CAVG_SS`, `FLUCT_PCT_SS` | `AUCTAU_SS / 12` and, when the average is positive, `100 × (CMAX_SS − CMIN_SS) / CAVG_SS` |
-| `N_POINTS`, `AUC_UNIT` | 9 and `ng*h/mL` |
+| `N_POINTS`, `AUC_UNIT` | Number of quantified points and common AUC unit. For the fully quantified demo these are 9 and `ng*h/mL`. |
 
 For a separate numerical check, the workflow integrates dense `IPRED` over 144–156 h. It compares this AUC with the individual model-derived target `F1 × Dose / CL`, with unit conversion from the spec. For apixaban the source-reviewed systemic CL is 3.3 L/h, the model uses Vss of 21 L as a one-compartment approximation, and F1 is 0.5. F1 enters the target once. `MODEL_QC.csv` contains each subject’s target, AUC, relative difference and result. The observed sparse `DV` AUC has a different purpose. These interval checks do not estimate terminal half-life, λz, AUC to infinity or extrapolated AUC. [Canonical apixaban records](https://github.com/Y-Fukiya/pkdummy-harness/tree/main/drugs/apixaban)
 

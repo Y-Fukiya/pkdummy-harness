@@ -39,7 +39,13 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ## 2. Check the CLI
 
-Check that the entry point is available and run the preflight:
+For development, you can install this checkout in editable mode before running the CLI. This step is optional.
+
+```powershell
+python -m pip install -e .
+```
+
+From the repository root, check the CLI and run the demo once. It writes the results to `outputs/demo_set_config`.
 
 ```powershell
 python -m tools.pk_fixture_cli --help
@@ -47,19 +53,12 @@ python -m tools.pk_fixture_cli doctor
 python -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 ```
 
-After an editable install you can also run:
-
-```powershell
-python -m pip install -e .
-python -m tools.pk_fixture_cli doctor
-python -m tools.pk_fixture_cli run harness_examples/demo_set.yml
-```
-
 ## 3. Run the checks without Make
 
-Use the PowerShell wrapper on Windows for the equivalent of the Unix/macOS `make harness-check`:
+The PowerShell checks use pytest. In the virtual environment from step 1, install the test dependencies and run the script.
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 .\scripts\harness-check.ps1
 ```
 
@@ -122,10 +121,8 @@ python tools/run_external_tool_validation.py `
 
 ## 6. Suggested order on Windows
 
-1. `python -m tools.pk_fixture_cli --help`
-2. `python -m tools.pk_fixture_cli doctor`
-3. `python -m tools.pk_fixture_cli run harness_examples/demo_set.yml`
-4. `.\scripts\harness-check.ps1 -SkipExternalProbe`
-5. If your site has the external tool installed, run `run_external_tool_validation.py --execute`.
+1. Review `outputs/demo_set_config/summary.csv` from the demo in step 2.
+2. `.\scripts\harness-check.ps1 -SkipExternalProbe`
+3. If your site has the external tool installed, run `run_external_tool_validation.py --execute`.
 
 This sequence isolates Python/CSV issues from R, Quarto, simPop or licensed tool setup.

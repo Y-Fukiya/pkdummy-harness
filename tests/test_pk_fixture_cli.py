@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+import yaml
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -15,11 +19,16 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+def run_cli(
+    *args: str, stream_encoding: str | None = None, direct_script: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    command = [direct_script, *args[1:]] if direct_script else ["-m", "tools.pk_fixture_cli", *args]
     return subprocess.run(
-        [sys.executable, "-m", "tools.pk_fixture_cli", *args],
+        [sys.executable, *command],
         cwd=ROOT,
+        env={**os.environ, "PYTHONIOENCODING": stream_encoding} if stream_encoding else None,
         text=True,
+        encoding=stream_encoding,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
@@ -55,6 +64,90 @@ def test_optional_command_remains_callable_and_unknown_command_fails() -> None:
     unknown = run_cli("unknown-command")
     assert unknown.returncode == 2
     assert "--help-all" in unknown.stdout
+
+
+@pytest.mark.parametrize("command", ["simulate", "run"])
+@pytest.mark.parametrize(("encoding", "display_name"), [
+    ("cp932", r"\xc9tude 試験\u301c～"),
+    ("cp1252", r"Étude \u8a66\u9a13\u301c\uff5e"),
+    ("utf-8", "Étude 試験〜～"),
+])
+def test_run_paths_in_redirected_output(
+    command: str, encoding: str, display_name: str, tmp_path: Path,
+) -> None:
+    out = tmp_path / "Étude 試験〜～"
+    if command == "simulate":
+        args = ["simulate", "--drugs", "alprazolam", "--n-subjects", "1", "--out-dir", str(out)]
+    else:
+        config = yaml.safe_load((ROOT / "harness_examples/demo_alprazolam_50.yml").read_bytes())
+        config["simulation"]["n_subjects"] = 1
+        config["out_dir"] = str(out)
+        path = tmp_path / "run.yml"
+        path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+        args = ["run", str(path)]
+
+    success = run_cli(*args, stream_encoding=encoding)
+    assert success.returncode == 0, success.stdout
+    assert display_name in success.stdout
+    assert (out / "summary.csv").is_file()
+
+    retry = run_cli(*args, stream_encoding=encoding)
+    assert retry.returncode == 1, retry.stdout
+    assert "ERROR: Output directory is already in use" in retry.stdout
+    assert display_name in retry.stdout
+    assert "Traceback" not in retry.stdout
+
+
+@pytest.mark.parametrize(("encoding", "display", "direct"), [
+    ("ascii", r"\u51fa\u529b\u301c\uff5e", False),
+    ("cp932", r"出力\u301c～", True),
+])
+def test_workflow_step_diagnostics_preserve_paths(
+    tmp_path: Path, encoding: str, display: str, direct: bool,
+) -> None:
+    demo = tmp_path / "demo"
+    generated = run_cli("simulate", "--drugs", "alprazolam", "--n-subjects", "1", "--out-dir", str(demo))
+    assert generated.returncode == 0, generated.stdout
+    raw = demo / "alprazolam/raw/sim_full.csv"
+    out = tmp_path / "出力〜～"
+    samples = out / "samples.csv"
+    domains = out / "domains"
+    analysis = out / "analysis"
+    workflow = out / "workflow"
+    out.mkdir()
+    blocked = out / "blocked"
+    blocked.write_text("Existing file", encoding="utf-8")
+    bad_destination = blocked / "result"
+    for command, script, args, destination, artifact in [
+        (
+            "sample-timepoints", "sample_clinical_timepoints",
+            [str(raw), "--times", "0,1", "--out"], samples, samples,
+        ),
+        (
+            "make-sdtm", "make_sdtm_like_domains",
+            ["--clinical-samples", str(samples), "--spec", "drugs/alprazolam/spec_pk1_oral.yml", "--out-dir"],
+            domains, domains / "PC.csv",
+        ),
+        (
+            "make-analysis", "make_analysis_inputs",
+            ["--sdtm-like-dir", str(domains), "--out-dir"], analysis, analysis / "NCA_INPUT.csv",
+        ),
+        (
+            "workflow", "run_workflow",
+            ["--sim-full", str(raw), "--drug", "alprazolam", "--times", "0,1", "--allow-validation-failed", "--out-dir"],
+            workflow, workflow / "analysis_inputs/ADPC.csv",
+        ),
+    ]:
+        entry = f"tools/{script}.py" if direct else None
+        success = run_cli(command, *args, str(destination), stream_encoding=encoding, direct_script=entry)
+        assert success.returncode == 0, success.stdout
+        assert display in success.stdout
+        assert artifact.is_file()
+
+        failure = run_cli(command, *args, str(bad_destination), stream_encoding=encoding, direct_script=entry)
+        assert failure.returncode == 1, failure.stdout
+        assert "ERROR:" in failure.stdout and display in failure.stdout and "blocked" in failure.stdout
+        assert "Traceback" not in failure.stdout
 
 
 def test_pk_fixture_cli_dispatches_doctor_json() -> None:

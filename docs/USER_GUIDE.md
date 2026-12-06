@@ -35,7 +35,7 @@ flowchart LR
 リポジトリ直下で実行します。
 
 ```bash
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-dev.txt
 make harness-check
 ```
 
@@ -138,7 +138,9 @@ python3 tools/validate_simulation.py \
 ```
 
 この検証は `sim_full.csv` から `AUC0-inf`, `Cmax`, `Tmax`, terminal `t1/2` を再計算します。現時点で主に判定に使うのは AUC と t1/2 です。
-入力CSVに `CP_UNIT`, `DV_UNIT`, `CONC_UNIT`, `PCSTRESU` などの単位列がある場合は、レポート表示とCL由来AUC比較の単位換算に使います。単位列がない場合は、従来どおり `ng/mL` 前提のfixtureとして扱います。
+入力CSVに `CP_UNIT`, `DV_UNIT`, `CONC_UNIT`, `PCSTRESU` などの単位列がある場合は、レポート表示とCL由来AUC比較の単位換算に使います。単位が空欄の観測行にはspecの `model.units.conc` を使い、specにも指定がなければ `ng/mL` を使います。全観測の濃度スケールを統一してください。`mg/L` と `µg/mL` のように換算係数が等しい単位は併記できます。
+単回投与の計算には0時間以降の観測を用い、AUC0-infには0時間の観測が必要です。CSVに投与イベントを記録した場合は、その時刻も0時間であることを確認します。`targets.auc.type` を指定する場合は `AUC0-inf` とします。シナリオの用量は正のmg値とし、CSVの `DOSE_MG` および投与イベントの `AMT` と照合します。複数用量が混在するときも個人のNCA値を算出します。AUC・Cmaxを目標と照合するには単回投与の用量群ごとに実行してください。反復投与や定常状態の解析には反復投与ワークフローを使います。レポートには相対誤差の警告・失敗閾値を記録します。目標値がゼロの場合は、どの単位でも実測値がゼロのときに一致と判定します。
+
 現行の検査では、ピーク後の連続した濃度から終末相を求めます。個人の最大濃度に対する数値下限以下、負値、BLQ、設定された測定法のLLOQ未満を除き、最後の有効な時点で終わる3点以上の候補を比較します。対数濃度の傾きが負の候補から調整済みR²で区間を選びます。レポートには推定できた人数と、AUCの外挿率が20%を超えた人数も記録します。薬剤別の設定・期間と外挿率は[37剤の検証結果]({{ '/dose-review/' | relative_url }}#sample-validation)で確認できます。
 
 半減期の比較方法は `targets.yml` の `targets.t_half.summary` に従います。算術平均、幾何平均、調和平均、中央値に対応します。未指定の場合や `reported_approximate` のように原典が集計方法を示さない場合は、推定できた被験者の中央値を使います。比較だけ別の方法にするには `targets.t_half.comparison_statistic` を指定します。公開ビューアは `targets.t_half` の比較に中央値を指定しています。検証レポートでは、`pk_parsed.half_life_h` と `derived.ke_1_per_h` 由来の半減期を照合する補助行にも、個人値の中央値を使います。
@@ -267,6 +269,8 @@ python3 tools/sample_clinical_timepoints.py \
 | `exact` | `sim_full.csv` にその時刻が必ず存在する場合 |
 | `nearest` | 補間せず、近い時刻の行を使いたい場合 |
 
+線形・対数線形補間では、区間の片側でも `MDV=1`、`PCMDV=1`、`PCSTAT=NOT DONE`、または定量下限未満のフラグがあれば補間を停止します。完全一致・最近傍の採血では選択した行の欠測状態をPCと解析表に引き継ぎます。
+
 `linear` は濃度も線形補間します。`log-linear` は `CP`, `IPRED`, `DV`, `CONC`, `PCSTRESN`, `PCORRES`, `AVAL` のような陽性濃度列だけをlog-linear補間し、体重などの共変量は線形補間します。正式NCA用の補間・lambda-z判断・AUC methodは下流ツール側で明示してください。
 
 例:
@@ -326,9 +330,9 @@ python3 tools/make_sdtm_like_domains.py \
 
 `--subjects-csv` を使う場合、subjects側とPC側の被験者ID不一致は警告として `MANIFEST.yml` と標準出力に残ります。厳密に止めたい場合は `--strict-subject-match` を追加します。
 
-PC濃度は既定で `DV` を読み、必要に応じて `CP`, `IPRED` をフォールバックします。全行で濃度が読めない場合はエラー、部分的に読めない場合は警告になります。
+PC濃度は既定で `DV` またはPCの測定結果を読み、測定欄の空欄は欠測として扱います。測定列のない旧形式では `CP` または `IPRED` を使用できます。`--pc-conc-col` を指定した場合、その列がないとエラーになり、列内の空欄は欠測になります。マニフェストの `settings.pc_conc_col: null` は自動選択を表します。再実行時は `--pc-conc-col` を省略します。全行で濃度が読めない場合はエラー、部分的に読めない場合は警告になります。
 
-濃度単位は、`DV_UNIT`, `DVU`, `CONC_UNIT`, `PCSTRESU`, `PCORRESU` などの入力列があれば引き継ぎます。単位を明示したい場合は `--pc-conc-unit` を指定します。
+濃度は選択した列の単位（`DV_UNIT`、`PCORRESU` など）で読みます。`PCORRES` と `PCSTRESN` が両方あれば、定量できた原値と標準値をそれぞれの単位で保持します。`PCLLOQ` は `PCSTRESU` の単位で記録し、旧形式の `LLOQ` と打ち切り行の `LIMIT` は選択した測定列の単位で記録します。既存PC骨格の空欄に指定した検体別の下限は試験の既定値より優先します。骨格と採血データの両方に下限があれば、単位換算後に一致する必要があります。`--pc-conc-unit` には選択列と同じ尺度の表記（例：`µg/mL` と `mg/L`）を指定できます。
 
 ```bash
 python3 tools/run_workflow.py \
@@ -373,6 +377,12 @@ python3 tools/run_workflow.py \
 このチェックはsubmission-ready SDTM validationではなく、濃度注入とADPC/NCA/PopPK fixture作成に必要な最低限の入口チェックです。
 
 ## 9. ADPC/NCA/PopPK入力を作る場合
+
+解析入力の作成には、外部EXの投与量単位 `EXDOSU`（g、mg、µg、ng）が必要です。解析表の用量はmg、IV点滴速度はmg/hです。点滴時間には `EXINFH` または開始・終了日時の差を使用します。両方ある場合は整合性を確認します。投与と採血の時刻は共通の試験起点からの時間で表します。単独のSDTM-like入力で投与日時と採血時刻だけを混在させる場合、日時と経過時間を併記したEX・PCレコード、または時刻を含む試験起点が必要です。
+
+ADPCは測定値の単位を保持します。NCA入力とPopPK入力は、単一単位ならその値と単位を保持し、複数単位が混在する場合は濃度・定量下限・限界値をng/mLに換算します。両方の `CONC_UNIT` 列に解析単位を記録します。既存PCの `<5` などの数値付き測定結果からも定量下限を引き継ぎます。
+
+既存PCの結果欄が空でも、`PCSTAT=BLQ`、`BLQ`、`CENS`、`MDV`／`PCMDV` のフラグを保持します。NCAは定量下限未満の観測と欠測を計算から除外します。採血と投与が同時刻の場合、投与前と明示した採血は投与行の前、投与後と明示した採血は投与行の後に並びます。
 
 `run_workflow.py` を使うと、SDTM-like生成後に自動で次のファイルが作られます。
 
@@ -436,11 +446,23 @@ Rscript tools/report_pk_fixture.R \
 | `concentration_profile_log.png` | log10濃度スケールのggplot。非陽性濃度は除外 |
 | `REPORT_MANIFEST.yml` | 入力、出力、件数、安全策 |
 
+濃度の集計表は採血時点と入力単位ごとに計算します。欠測または定量下限未満と記録された行は、外部ADPCに数値が残っていても欠測件数に含め、平均と濃度図から除外します。濃度図では、対応する質量濃度単位が混在する場合、各点を `ng/mL` に換算して平均を求めます。描画する全行で単位が空なら軸の単位を省略します。一部だけが空の場合や換算できない組み合わせではエラーになります。
+
 このレポートはfixture確認用です。submission-ready ADaMレポート、VPC/GOF、臨床薬理モデル妥当化の代替ではありません。
 
 ### ADNCA-likeデータと濃度プロットを作る場合
 
-`tools/make_adnca.R` は、単回投与と反復投与で入力経路を分けた軽量のADNCA-like出力を作ります。単回投与は `ADPC.csv` を再計算し、反復投与は既存の `NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を取り込みます。いずれも同じ `ADPC.csv` から被験者別濃度プロット（linear/log）を作り、反復投与では `NCA_SS_INPUT.csv` の定常状態区間プロットも作ります。
+`tools/make_adnca.R` は、単回投与と反復投与で入力経路を分けた軽量のADNCA-like出力を作ります。単回投与は `ADPC.csv` を再計算し、反復投与は既存の `NCA_SS_SUMMARY.csv` / `TROUGH_SUMMARY.csv` を取り込みます。いずれも同じ `ADPC.csv` から被験者別濃度プロット（linear/log）を作り、反復投与では `NCA_SS_INPUT.csv` の定常状態区間プロットも作ります。区間プロットは各行の `CONC_UNIT` を読み、単位が混在する場合は ng/mL に換算します。全行で単位が未記載ならADPCのプロット単位を使い、一部だけ未記載ならエラーになります。
+
+反復投与では、定常状態の採血時刻と定量可否を `NCA_SS_INPUT.csv` で確認します。Python の `REPEATED_NCA_MANIFEST.yml` と R の `yaml` パッケージがある場合は、予定採血時刻と部分AUC区間も照合し、使用したファイルを `ADNCA_MANIFEST.yml` の `inputs.repeated_nca_manifest_yml` に記録します。CSVのみで確認した場合、この項目は `null` です。
+
+ADPCの濃度単位（`AVALU`）が混在する場合は、`NCA_INPUT.csv` と同じ ng/mL に換算してから、同時点の平均、単回投与のNCA、濃度プロットを計算します。単位が1種類ならその単位を使います。定量対象の全行で単位が未記載の旧ADPCは ng/mL として読み、一部の定量行だけが単位未記載の場合はエラーにします。`MDV=1`、`BLQ=1`、`PCSTAT=NOT DONE` の行はADPCから作るNCAとプロットの両方で除外し、実測された濃度0は残します。旧形式の `PCMDV`、`CENS`、`PCSTAT=BLQ`、元のPC結果の定量下限未満表記も認識します。
+
+単回の `AUC0TL` は、投与時刻（0 h）の定量可能な濃度から最終陽性濃度の時刻（`TLAST`）までを積分します。投与後に実測された濃度0だけが続く区間は加算しません。0 hの濃度が欠測なら `AUC0TL`、`AUC0INF`、`AUCEXTRAP` は空欄となり、利用できる投与後データからCmax・Tmax・終末半減期を求めます。負の時刻の濃度はプロットに残し、単回の計算から除外します。
+
+濃度レコードがある被験者は、全時点が欠測または定量下限未満でも、単回のlong表・wide表と被験者数に残ります。その場合は `N_OBS=0`、PK指標は空欄です。プロットは採用できる濃度だけを使い、全員の全測定が利用できない場合はエラーで終了します。
+
+再実行で定常状態の図やWord出力を整理するときは、前回のマニフェストのチェックサムと一致するファイルだけを取り除きます。チェックサムのない旧版の出力や、生成後に差し替えたファイルは保持します。
 
 ```bash
 # 単回投与
@@ -507,6 +529,8 @@ python3 tools/make_downstream_adapters.py \
 | `poppk_nonmem.csv` | NONMEM風control-stream parser確認 |
 | `poppk_nlmixr2.csv` | nlmixr2風parser確認 |
 | `MANIFEST.yml` | adapter出力、件数、注意事項 |
+
+R/Phoenix向けのNCA CSVと下流の簡易NCAでは、旧形式を直接読む場合もBLQ・欠測の濃度を解析から除外します。解析対象の濃度に複数の単位がある場合はng/mLにそろえます。
 
 これは列名や最小列セットを合わせるadapterです。各ツール固有の正式な解析datasetやcontrol streamを保証するものではありません。
 
@@ -625,6 +649,7 @@ outputs/demo_set_config/
 - demo generatorが消費する薬剤固有PKは主に `model.theta` です。`iiv` と `residual` は外部mrgsolve runner向けのspec情報で、demo単体では薬剤固有のIIV/residual errorとしては消費しません。将来配線する場合は、`iiv.eta` を分散（omega squared）として扱うのかCVとして扱うのかを明示してから変換してください。
 - 経口predoseの既定は `DV=0/MDV=0` です。`run_workflow.py` または `sample_clinical_timepoints.py` で `--predose-mdv1` を指定すると、名目0時間の観測を残したままPopPK側で `MDV=1` にできます。
 - `assay.lloq` または top-level `lloq` をspecへ追加すると、限定版PCに 測定下限 `PCLLOQ` が出ます。`model.assay.lloq` / `model.lloq` も互換フォールバックとして読みますが、新規specでは `assay.lloq` を使ってください。PopPK smoke inputではBLQ観測に `BLQ=1`, `MDV=1`, `CENS=1`, `LIMIT=LLOQ` を付けます。NONMEM/nlmixr2 adapterにも `CENS/LIMIT` が流れるため、外部control stream側でM3 likelihoodへ接続できます。
+- 測定下限の単位が濃度と異なる場合は、対応する質量／体積単位間で換算します。同じ採血行の `PCLLOQ`、`LLOQ`、BLQ時の `LIMIT` に正値を併記する場合は一致が必要です。旧形式の `LLOQ=0` と `LIMIT=0` は未指定として扱います。
 - 測定済みのBLQでは `PCORRES` と `PCSTRESC` に `<50` などの結果を記録し、`PCSTRESN`、`PCSTAT`、`PCREASND` は空欄にします。`PCBLFL=Y` は初回投与前のベースラインだけに付きます。PopPKのBLQ行はDV空欄・MDV=1で除外し、CENSとLIMITで打ち切り情報を保持します。M3での利用は受け取り側の入力・尤度規約に合わせます。[アシクロビルの実行例]({{ '/features/' | relative_url }}#blq)
 - demo generatorは `oral/po/sc/im/iv/iv_bolus/iv_infusion` に対応します。SC/IMは経口と同じ一次吸収式を使う軽量fixtureです。その他の未対応経路は、吸収相なしbolusへ黙って落とさずエラーにします。
 - mrgsolve runnerの代替ではありません。実運用に近いシミュレーションデモでは、外部runnerで作った `sim_full.csv` を `run_workflow.py` に渡してください。

@@ -167,6 +167,15 @@ def projections(root: Path) -> dict[Path, str]:
             Path("docs/en/dose-sources.md"): "\n".join(english_page)}
 
 
+def projection_matches(dest: Path, expected: bytes) -> bool:
+    if not dest.is_file():
+        return False
+    actual = dest.read_bytes()
+    if dest.suffix == ".md":
+        actual = actual.replace(b"\r\n", b"\n")
+    return actual == expected
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail on an outdated projection")
@@ -176,7 +185,7 @@ def main() -> None:
         dest = root / relative
         data = content.encode("utf-8")
         if args.check:
-            if not dest.is_file() or dest.read_bytes() != data:
+            if not projection_matches(dest, data):
                 raise SystemExit(f"{relative} differs from the registered dose citations")
         else:
             dest.parent.mkdir(parents=True, exist_ok=True)

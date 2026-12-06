@@ -12,18 +12,26 @@ import argparse
 import csv
 from dataclasses import dataclass
 from datetime import datetime
+from collections import defaultdict
 from pathlib import Path
+from math import isfinite
 from typing import Any
 
 import yaml
 
 try:
-    from pc_timing import collection_time, exposure_origin, finite_hours, timestamp
-    from assay import is_censored_result
+    from cli_output import print_cli_message
+    from pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
+    from assay import bolus_right_limit_text, converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
+    from dose_regimen import MG_PER_UNIT
+    from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
-    from tools.pc_timing import collection_time, exposure_origin, finite_hours, timestamp
-    from tools.assay import is_censored_result
+    from tools.cli_output import print_cli_message
+    from tools.pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
+    from tools.assay import bolus_right_limit_text, converted_concentration, is_censored_result, is_missing_observation, is_not_done, pc_concentration, pc_result_unit, pc_limit, measurement_text
+    from tools.dose_regimen import MG_PER_UNIT
+    from tools.nca_units import concentration_multiplier, normalize_unit
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 
 
@@ -154,8 +162,6 @@ def _to_float(value: object) -> float | None:
 
 
 def _format_number(value: float, digits: int = 12) -> str:
-    if abs(value) < 1e-12:
-        value = 0.0
     return f"{value:.{digits}g}"
 
 
@@ -214,49 +220,80 @@ def _pivot_lb(rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
 
 
 def _conc(row: dict[str, str]) -> str:
-    for key in ("PCSTRESN", "PCORRES", "DV", "CP", "IPRED"):
-        parsed = _to_float(row.get(key))
-        if parsed is not None:
-            return _format_number(parsed)
-    return ""
+    _, value = pc_concentration(row)
+    return "" if value is None else measurement_text(value)
 
 
-def _poppk_rate(ex_row: dict[str, str], dose_mg: str, fallback_route: str) -> str:
-    route = _upper(ex_row.get("EXROUTE") or fallback_route).replace("-", "").replace("_", "")
-    if route not in {"IV", "INTRAVENOUS", "IVINFUSION"}:
+def _dose_mg(ex: dict[str, str]) -> str:
+    unit = normalize_unit(_norm(ex.get("EXDOSU")))
+    if unit not in {"g", "mg", "ug", "ng"}:
+        raise ValueError(f"EXDOSU must specify a supported absolute mass unit for EXDOSE, got {unit!r}")
+    dose = finite_hours(ex.get("EXDOSE"))
+    if dose is None or dose < 0:
+        raise ValueError(f"EXDOSE must be a nonnegative finite amount, got {ex.get('EXDOSE')!r}")
+    factor = 1e-6 if unit == "ng" else MG_PER_UNIT[unit]
+    amount = dose * factor
+    if dose > 0 and amount == 0:
+        raise ValueError("EXDOSE is too small to represent in mg")
+    return measurement_text(amount)
+
+
+def _poppk_rate(ex: dict[str, str], dose_mg: str) -> str:
+    route = "".join(_upper(ex.get("EXROUTE")).replace("-", "").replace("_", "").split())
+    infusion_route = route in {"IVINFUSION", "INTRAVENOUSINFUSION"}
+    bolus_route = route in {"IVBOLUS", "INTRAVENOUSBOLUS"}
+    duration = None
+    if _norm(ex.get("EXINFH")):
+        duration = finite_hours(ex["EXINFH"])
+        if duration is None or duration < 0:
+            raise ValueError(f"EXINFH must be nonnegative finite hours, got {ex['EXINFH']!r}")
+    if route not in {"IV", "INTRAVENOUS"} and not (infusion_route or bolus_route):
+        if duration:
+            raise ValueError(f"Positive EXINFH is incompatible with EXROUTE {ex.get('EXROUTE')!r}")
         return "0"
-    infusion_h = _to_float(ex_row.get("EXINFH"))
-    if infusion_h is None or infusion_h <= 0:
-        return "0"
-    dose = _to_float(dose_mg)
-    if dose is None or dose <= 0:
-        return "0"
-    return _format_number(dose / infusion_h)
+    if _norm(ex.get("EXENDTC")):
+        start, end = timestamp(ex.get("EXSTDTC")), timestamp(ex.get("EXENDTC"))
+        if start is not None and end is not None:
+            if (start.tzinfo is None) != (end.tzinfo is None):
+                raise ValueError("EXSTDTC and EXENDTC must use compatible timezone information")
+            hours = (end - start).total_seconds() / 3600
+            if hours < 0:
+                raise ValueError("EXENDTC precedes EXSTDTC")
+            tolerance_h = max(timestamp_resolution_s(ex[k]) for k in ("EXSTDTC", "EXENDTC")) / 3600
+            if duration is not None and (abs(hours - duration) > tolerance_h + 1e-10 or (duration == 0 < hours)):
+                raise ValueError("EXINFH conflicts with EXSTDTC and EXENDTC")
+            if duration is None:
+                duration = hours
+        elif duration is None:
+            raise ValueError("IV EXENDTC requires a complete EXSTDTC/EXENDTC pair or explicit EXINFH")
+    if infusion_route and not duration:
+        raise ValueError("An IV infusion requires a positive EXINFH or EXSTDTC/EXENDTC duration")
+    if bolus_route and duration:
+        raise ValueError("IV bolus route conflicts with a positive infusion duration")
+    rate = float(dose_mg) / duration if duration else 0
+    if not isfinite(rate):
+        raise ValueError("IV infusion rate cannot be represented in mg/h")
+    return _format_number(rate)
 
 
-def _pc_unit(row: dict[str, str]) -> str:
-    return _norm(row.get("PCSTRESU") or row.get("PCORRESU") or "ng/mL")
+def _pc_observation(row: dict[str, str]) -> tuple[str, str, str, float | None]:
+    missing = is_missing_observation(row)
+    censored = not is_not_done(row) and is_censored_result(row)
+    field, conc = pc_concentration(row)
+    if missing or censored:
+        conc = None
+    source = pc_result_unit(row, field)
+    unit = _norm(row.get("PCSTRESU")) or source or _norm(row.get("PCORRESU"))
+    if conc is not None and source != unit:
+        conc = converted_concentration(conc, source, unit)
+    limit = pc_limit(row, unit, result_field=field or "DV")
+    blq = censored or (conc is not None and limit is not None and conc < limit)
+    aval = "" if conc is None or blq else measurement_text(conc)
+    return aval, unit, "1" if blq else "0", limit
 
 
 def _pc_blq(row: dict[str, str]) -> str:
-    if _upper(row.get("PCSTAT")) == "NOT DONE":
-        return "0"
-    if is_censored_result(row):
-        return "1"
-    conc = _to_float(row.get("PCSTRESN") or row.get("PCORRES"))
-    lloq = _to_float(row.get("PCLLOQ"))
-    if conc is not None and lloq is not None and conc < lloq:
-        return "1"
-    return "0"
-
-
-def _pc_mdv(row: dict[str, str]) -> str:
-    if _upper(row.get("PCSTAT")) == "NOT DONE":
-        return "1"
-    parsed = _to_float(row.get("PCMDV") or row.get("MDV"))
-    if parsed is not None and int(parsed) == 1:
-        return "1"
-    return "0"
+    return _pc_observation(row)[2]
 
 
 def _base_subject(
@@ -265,12 +302,11 @@ def _base_subject(
     dm_by_subject: dict[str, dict[str, str]],
     vs_by_subject: dict[str, dict[str, str]],
     lb_by_subject: dict[str, dict[str, str]],
-    ex_by_subject: dict[str, dict[str, str]],
+    ex: dict[str, str],
 ) -> dict[str, str]:
     dm = dm_by_subject.get(usubjid, {})
     vs = vs_by_subject.get(usubjid, {})
     lb = lb_by_subject.get(usubjid, {})
-    ex = ex_by_subject.get(usubjid, {})
     return {
         "STUDYID": _norm(dm.get("STUDYID") or ex.get("STUDYID")),
         "USUBJID": usubjid,
@@ -285,10 +321,20 @@ def _base_subject(
         "BSA": _norm(vs.get("BSA")),
         "CREAT_MG_DL": _norm(lb.get("CREAT_MG_DL")),
         "EXTRT": _norm(ex.get("EXTRT")),
-        "DOSE_MG": _norm(ex.get("EXDOSE")),
-        "DOSE_UNIT": _norm(ex.get("EXDOSU")),
+        "DOSE_MG": ex.get("DOSE_MG", ""),
+        "DOSE_UNIT": "mg" if ex else "",
         "ROUTE": _norm(ex.get("EXROUTE")),
     }
+
+
+def _observation_priority(phase: str, label: str, *, unmarked: int = 0) -> int:
+    """Rank a collection against a simultaneous dose (rank 1) on the event clock."""
+    indication = dose_phase(phase) or dose_phase(label)
+    if indication == "POSTDOSE":
+        return 2
+    if indication == "PREDOSE":
+        return 0
+    return unmarked
 
 
 def _make_adpc(
@@ -297,46 +343,105 @@ def _make_adpc(
     dm_by_subject: dict[str, dict[str, str]],
     vs_by_subject: dict[str, dict[str, str]],
     lb_by_subject: dict[str, dict[str, str]],
-    ex_by_subject: dict[str, dict[str, str]],
+    origins: dict[str, datetime | None],
     ex_rows_by_subject: dict[str, list[dict[str, str]]],
 ) -> list[dict[str, Any]]:
-    origins = {subject: exposure_origin(doses) for subject, doses in ex_rows_by_subject.items()}
     rows: list[dict[str, Any]] = []
     for pc in pc_rows:
         usubjid = _norm(pc.get("USUBJID"))
+        doses = ex_rows_by_subject.get(usubjid, [])
+        _, elapsed = collection_time(pc, origin=origins.get(usubjid), doses=doses)
+        exposure = doses[0] if doses else {}
+        if len(doses) > 1 and elapsed is not None:
+            observation_order = (elapsed, _observation_priority(pc.get("DOSE_PHASE", ""), pc.get("PCTPT", "")))
+            for dose in doses:
+                hour = float(dose["STUDY_HOUR"])
+                if (hour, 1) > observation_order:
+                    break
+                exposure = dose
         base = _base_subject(
             usubjid,
             dm_by_subject=dm_by_subject,
             vs_by_subject=vs_by_subject,
             lb_by_subject=lb_by_subject,
-            ex_by_subject=ex_by_subject,
+            ex=exposure,
         )
-        _, elapsed = collection_time(pc, origin=origins.get(usubjid), doses=ex_rows_by_subject.get(usubjid, []))
-        time_h = _format_number(elapsed) if elapsed is not None else ""
-        blq = _pc_blq(pc)
+        time_h = measurement_text(elapsed) if elapsed is not None else ""
+        aval, unit, blq, limit = _pc_observation(pc)
+        pcstat = "NOT DONE" if is_not_done(pc) else next(
+            (_norm(value) for field, value in pc.items() if field.upper() == "PCSTAT" and _norm(value)), "")
         rows.append(
             {
                 **base,
                 "STUDYID": _norm(pc.get("STUDYID") or base["STUDYID"]),
                 "PARAMCD": "CONC",
                 "PARAM": "Drug Concentration",
-                "AVAL": "" if blq == "1" or _upper(pc.get("PCSTAT")) == "NOT DONE" else _conc(pc),
-                "AVALU": _pc_unit(pc),
+                "AVAL": aval,
+                "AVALU": unit,
                 "TIME_H": time_h,
-                "NOMTIME_H": time_h,
+                "NOMTIME_H": _norm(pc.get("NOMTIME_H")) or time_h,
                 "TPT": _norm(pc.get("PCTPT")),
                 "TPTNUM": _norm(pc.get("PCTPTNUM")),
                 "DOSE_PHASE": _norm(pc.get("DOSE_PHASE")),
-                "IPRED_0PLUS": _norm(pc.get("IPRED_0PLUS")),
+                "IPRED_0PLUS": bolus_right_limit_text(pc, unit, inherited_field="PCSTRESN"),
                 "ADTM": _norm(pc.get("PCDTC")),
-                "MDV": "1" if blq == "1" else _pc_mdv(pc),
+                "MDV": "1" if aval == "" else "0",
                 "BLQ": blq,
-                "LLOQ": _norm(pc.get("PCLLOQ")),
-                "PCSTAT": _norm(pc.get("PCSTAT")),
+                "LLOQ": "" if limit is None else measurement_text(limit),
+                "PCSTAT": pcstat,
                 "PCSEQ": _norm(pc.get("PCSEQ")),
             }
         )
     return rows
+
+
+def _harmonize_concentrations(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
+    """Use one unit in the analysis tables while retaining the reported values in ADPC."""
+    units = {row["AVALU"] for row in rows if row["AVALU"]}
+    for unit in units:
+        concentration_multiplier(unit)
+    unit = next(iter(units), "") if len(units) <= 1 else "ng/mL"
+    converted = []
+    for row in rows:
+        output = {**row, "AVALU": unit}
+        source = row["AVALU"]
+        for key in ("AVAL", "LLOQ", "IPRED_0PLUS"):
+            if row[key] and not source:
+                raise ValueError(f"{key} requires PCSTRESU or PCORRESU")
+            if row[key] and source != unit:
+                output[key] = measurement_text(converted_concentration(float(row[key]), source, unit))
+        converted.append(output)
+    return converted, unit
+
+
+def _prepare_exposures(ex_rows: list[dict], pc_rows: list[dict], dm: dict, configured: datetime | None):
+    exposures = defaultdict(list)
+    collections = defaultdict(list)
+    for row in ex_rows:
+        exposures[row["USUBJID"]].append(dict(row))
+    for row in pc_rows:
+        collections[row["USUBJID"]].append(row)
+    origins = {}
+    for subject, samples in collections.items():
+        doses = exposures[subject]
+        reference = timestamp(dm.get(subject, {}).get("RFSTDTC"))
+        origin = exposure_origin(doses, samples, configured, reference)
+        origins[subject] = origin
+        for dose in doses:
+            hour = exposure_hour(dose)
+            if hour is None:
+                instant = timestamp(dose.get("EXSTDTC"))
+                if instant is not None and origin is not None and (instant.tzinfo is None) == (origin.tzinfo is None):
+                    hour = (instant - origin).total_seconds() / 3600
+                elif len(doses) == 1 and not any(dose.get(k) for k in ("EXTIME_H", "TIME_H", "EXELTM", "EXSTDTC")):
+                    hour = 0  # Legacy untimed single-dose fixture.
+                else:
+                    raise ValueError(f"Cannot establish the EX study hour for {subject} EXSEQ={dose.get('EXSEQ')}")
+            dose["STUDY_HOUR"] = measurement_text(hour)
+            dose["DOSE_MG"] = _dose_mg(dose)
+            dose["RATE"] = _poppk_rate(dose, dose["DOSE_MG"])
+        doses.sort(key=lambda dose: float(dose["STUDY_HOUR"]))
+    return exposures, origins
 
 
 def _make_nca(adpc_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -373,24 +478,11 @@ def _make_nca(adpc_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _make_poppk(
     adpc_rows: list[dict[str, Any]],
     *,
-    ex_by_subject: dict[str, dict[str, str]],
-    ex_rows_by_subject: dict[str, list[dict[str, str]]] | None = None,
+    ex_rows_by_subject: dict[str, list[dict[str, str]]],
     dose_cmt: str = "1",
     observation_cmt: str = "2",
     repeated_dosing: bool = False,
 ) -> list[dict[str, Any]]:
-    def ex_time_h(ex_row: dict[str, str], origin: datetime | None, single_dose: bool) -> str:
-        for key in ("EXTIME_H", "TIME_H", "EXELTM"):
-            parsed = finite_hours(ex_row.get(key))
-            if parsed is not None:
-                return _format_number(parsed)
-        instant = timestamp(ex_row.get("EXSTDTC"))
-        if instant is not None and origin is not None and (instant.tzinfo is None) == (origin.tzinfo is None):
-            return _format_number((instant - origin).total_seconds() / 3600)
-        if single_dose and not any(ex_row.get(k) for k in ("EXTIME_H", "TIME_H", "EXELTM", "EXSTDTC")):
-            return "0"
-        return ""
-
     def time_order(time: str) -> float:
         return float(time) if time else float("inf")
 
@@ -403,7 +495,7 @@ def _make_poppk(
         time: str,
         row_order: int,
     ) -> dict[str, Any]:
-        dose = _norm(ex.get("EXDOSE") or first["DOSE_MG"])
+        dose = ex["DOSE_MG"]
         route = _norm(ex.get("EXROUTE") or first["ROUTE"])
         # Preserve the historical single-dose fixture convention (TPTNUM=0)
         # while numbering repeated-dose events by their EXSEQ.
@@ -417,8 +509,9 @@ def _make_poppk(
             "MDV": "1",
             "AMT": dose,
             "DV": "",
+            "CONC_UNIT": first["AVALU"],
             "CMT": dose_cmt,
-            "RATE": _poppk_rate(ex, dose, route),
+            "RATE": ex["RATE"],
             "BLQ": "0",
             "CENS": "0",
             "LLOQ": "",
@@ -451,6 +544,7 @@ def _make_poppk(
             "MDV": "0" if has_dv and not is_blq and not is_mdv else "1",
             "AMT": "0",
             "DV": obs["AVAL"],
+            "CONC_UNIT": obs["AVALU"],
             "CMT": observation_cmt,
             "RATE": "0",
             "BLQ": obs["BLQ"],
@@ -481,16 +575,14 @@ def _make_poppk(
     for usubjid in sorted(subject_order, key=lambda key: subject_order[key]):
         subject_rows = [row for row in adpc_rows if row["USUBJID"] == usubjid]
         first = subject_rows[0]
-        ex_rows = (ex_rows_by_subject or {}).get(usubjid) or [ex_by_subject.get(usubjid, {})]
-        ex_rows = [row for row in ex_rows if row]
-        origin = exposure_origin(ex_rows)
+        ex_rows = ex_rows_by_subject.get(usubjid, [])
         dose_events = [
             dose_row(
                 subject_id=subject_order[usubjid],
                 usubjid=usubjid,
                 first=first,
                 ex=ex,
-                time=ex_time_h(ex, origin, len(ex_rows) == 1),
+                time=ex["STUDY_HOUR"],
                 row_order=0,
             )
             for ex in ex_rows
@@ -504,20 +596,17 @@ def _make_poppk(
             )
             for obs in sorted(subject_rows, key=lambda row: time_order(row["TIME_H"]))
         ]
-        if repeated_dosing or any(row["DOSE_PHASE"] for row in observations):
-            event_rows = [
-                (time_order(row["TIME"]), 2 if row["DOSE_PHASE"] == "POSTDOSE" else 0, row)
-                for row in observations
-            ] + [
-                (time_order(row["TIME"]), 1, row) for row in dose_events
-            ]
-            event_rows.sort(key=lambda item: (item[0], item[1]))
-            for row_order, (_, _, row) in enumerate(event_rows, start=1):
-                row["ROW_ORDER"] = row_order
-                rows.append(row)
-        else:
-            rows.extend(dose_events[:1] or [])
-            rows.extend(observations)
+        # A legacy single-dose record without timing labels follows the dose at a tie.
+        # A missing label on a repeated-dose visit retains its pre-dose convention.
+        unmarked = 0 if len(dose_events) > 1 or any(row["DOSE_PHASE"] for row in observations) else 2
+        event_rows = [
+            (time_order(row["TIME"]), _observation_priority(row["DOSE_PHASE"], row["TPT"], unmarked=unmarked), row)
+            for row in observations
+        ] + [(time_order(row["TIME"]), 1, row) for row in dose_events]
+        event_rows.sort(key=lambda item: (item[0], item[1]))
+        for row_order, (_, _, row) in enumerate(event_rows, start=1):
+            row["ROW_ORDER"] = row_order
+            rows.append(row)
     return rows
 
 
@@ -535,7 +624,7 @@ def _warnings(
     missing_ex = sorted(pc_subjects - set(ex_by_subject))
     missing_vs = sorted(subject for subject in pc_subjects if subject not in vs_by_subject)
     missing_lb = sorted(subject for subject in pc_subjects if subject not in lb_by_subject)
-    missing_conc = sum(1 for row in pc_rows if _conc(row) == "" and _pc_blq(row) != "1")
+    missing_conc = sum(1 for row in pc_rows if not is_missing_observation(row) and not is_censored_result(row) and _conc(row) == "")
 
     if missing_dm:
         warnings.append(f"PC subjects missing from DM: {missing_dm}")
@@ -546,7 +635,8 @@ def _warnings(
     if missing_lb:
         warnings.append(f"LB creatinine missing for PC subjects: {missing_lb}")
     if missing_conc:
-        warnings.append(f"PC concentration missing for {missing_conc}/{len(pc_rows)} rows; PopPK MDV=1 for those rows.")
+        warnings.append(f"PC concentration missing for {missing_conc}/{len(pc_rows)} rows; "
+                        "MDV=1 in ADPC, NCA_INPUT and POPPK_INPUT for those rows.")
     return warnings
 
 
@@ -579,16 +669,13 @@ def make_analysis_inputs(
     attach_context(pc_rows, fixture_context)
     if not pc_rows:
         raise ValueError("PC.csv has no concentration rows.")
-    if all(_conc(row) == "" for row in pc_rows):
-        raise ValueError("PC.csv has no usable concentration values.")
 
     dm_by_subject = _first_by_subject(dm_rows)
     ex_by_subject = _first_by_subject(ex_rows)
-    ex_rows_by_subject: dict[str, list[dict[str, str]]] = {}
-    for row in ex_rows:
-        usubjid = _norm(row.get("USUBJID"))
-        if usubjid:
-            ex_rows_by_subject.setdefault(usubjid, []).append(row)
+    manifest_path = sdtm_path / "MANIFEST.yml"
+    manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    configured = timestamp(((manifest or {}).get("settings") or {}).get("study_start"))
+    ex_rows_by_subject, origins = _prepare_exposures(ex_rows, pc_rows, dm_by_subject, configured)
     repeated_dosing = any(len(rows) > 1 for rows in ex_rows_by_subject.values())
     vs_by_subject = _pivot_vs(vs_rows)
     lb_by_subject = _pivot_lb(lb_rows)
@@ -605,13 +692,15 @@ def make_analysis_inputs(
         dm_by_subject=dm_by_subject,
         vs_by_subject=vs_by_subject,
         lb_by_subject=lb_by_subject,
-        ex_by_subject=ex_by_subject,
+        origins=origins,
         ex_rows_by_subject=ex_rows_by_subject,
     )
-    nca_rows = _make_nca(adpc_rows)
+    if not any(row["MDV"] == "0" or row["BLQ"] == "1" for row in adpc_rows):
+        raise ValueError("PC.csv has no usable concentration values.")
+    analysis_rows, concentration_unit = _harmonize_concentrations(adpc_rows)
+    nca_rows = _make_nca(analysis_rows)
     poppk_rows = _make_poppk(
-        adpc_rows,
-        ex_by_subject=ex_by_subject,
+        analysis_rows,
         ex_rows_by_subject=ex_rows_by_subject,
         dose_cmt=str(dose_cmt),
         observation_cmt=str(observation_cmt),
@@ -635,7 +724,7 @@ def make_analysis_inputs(
     if repeated_dosing:
         counts["ex_rows"] = len(ex_rows)
     phase_fields = [f for f in ("DOSE_PHASE", "IPRED_0PLUS") if any(f in row for row in pc_rows)]
-    poppk_fields = POPPK_FIELDS + (["ROW_ORDER"] if repeated_dosing or "DOSE_PHASE" in phase_fields else []) + phase_fields + CONTEXT_FIELDS
+    poppk_fields = POPPK_FIELDS + (["ROW_ORDER"] if repeated_dosing or "DOSE_PHASE" in phase_fields else []) + phase_fields + CONTEXT_FIELDS + ["CONC_UNIT"]
     for output_rows in (adpc_rows, nca_rows, poppk_rows):
         attach_context(output_rows, fixture_context)
     status = "WARN" if warnings else "OK"
@@ -657,6 +746,7 @@ def make_analysis_inputs(
                 "dose_cmt": str(dose_cmt),
                 "observation_cmt": str(observation_cmt),
                 "repeated_dosing": repeated_dosing,
+                "analysis_concentration_unit": concentration_unit,
             },
             "warnings": warnings,
             "notes": [
@@ -705,15 +795,15 @@ def main(argv: list[str] | None = None) -> int:
             observation_cmt=args.observation_cmt,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Analysis input smoke fixtures written: {result.status}")
-    print(f"Output directory: {result.out_dir}")
+    print_cli_message(f"Analysis input smoke fixtures written: {result.status}")
+    print_cli_message(f"Output directory: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for key in sorted(result.files):
-        print(f"{key}: {result.files[key]}")
+        print_cli_message(f"{key}: {result.files[key]}")
     return 0
 
 

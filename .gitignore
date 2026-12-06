@@ -10,6 +10,7 @@ reports/harvest_report.json
 build/
 dist/
 *.egg-info/
+/.venv/
 .venv-smoke/
 .tmp/
 outputs/

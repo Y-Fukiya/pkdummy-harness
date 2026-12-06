@@ -74,9 +74,21 @@ New files should use `assay.lloq`. Older files can specify `lloq`, `model.assay.
 
 Sampling schedules use hours. If `TIME_UNIT` or `TIMEU` gives the units of `time` or `TIME`, the sampler converts to hours first (60 minutes equals 1 hour). `TIME_H` always denotes hours.
 
+Nearest sampling uses dose-phase information from `DOSE_PHASE`, `TPT` or `PCTPT` and recorded dose events (`EVID=1` or `4`) to restrict candidates. When a nominal time matches a dose event and the schedule omits the phase, the sampler compares the selected observation's original time with that dose. The command reports an input error if jitter reverses the requested phase or the allowed window contains no compatible candidate. Linear and log-linear interpolation require points that bracket the requested time within the same dosing interval.
+
+The workflow reads the route from the spec when the CSV omits it. A reset-and-dose event (`EVID=4`) limits the interpolation interval.
+
 For a measured BLQ sample, PCORRES and PCSTRESC give the result in their respective units (both `<50` when the original and standard units are ng/mL), PCLLOQ records the limit, and PCSTRESN, PCSTAT and PCREASND are blank. PCBLFL=Y identifies the last measured pre-first-dose result per subject and analyte. A sample tied with the first dose requires explicit pre-dose timing. ADPC AVAL, NCA CONC and PopPK DV are blank. BLQ observations have MDV=1, and PopPK carries CENS=1 and LIMIT=LLOQ. An M3 model must explicitly handle censoring and record inclusion. [Run the aciclovir assay example]({{ '/en/features/' | relative_url }}#blq).
 
-Existing PC records can express `PCELTM` in hours, minutes or seconds. For example, `-PT15M` means 15 minutes before the reference time. A repeated-dose collection can identify its reference with `PCRFTDTC`. If the collection cannot be placed on the study clock, its analysis time and baseline flag stay blank.
+A numeric limit on the sample row, including a result written as `<value`, takes precedence over the default `assay.lloq`. Multiple limits on the same row must agree after unit conversion. When the original and standard BLQ units differ, `PCORRES` and `PCORRESU` retain the original result and unit. `PCSTRESC` and `PCLLOQ` use the standard unit. A numeric result equal to the limit is quantifiable. The single-dose validator leaves Cmax and Tmax missing for subjects without quantifiable results.
+
+PC and ADPC carry scheduled study hours in `NOMTIME_H` and actual collection hours in `TIME_H`. NCA and PopPK use the actual time. A blank PC skeleton row can match a sample by subject and nominal time. For older PC files without a nominal time, ADPC retains its historical fallback to the actual time.
+
+When filling concentrations in an existing PC row, any supplied `PCORRESU` and `PCSTRESU` must each match the sample concentration unit. This check applies with and without an LLOQ. An explicit `--pc-conc-unit` must also agree with any unit declared by the sample. Filling a concentration requires a unique collection. Even when the visit number matches, the supplied nominal and actual times must agree with their respective source times when available.
+
+A source `CENS=1` or `BLQ=1` marks the observation as censored even if a numeric placeholder is present. The PC character result records the limit (for example, `<50`) or `BLQ` when the limit is unknown. Numeric concentrations stay blank in NCA and PopPK. Generated `PCELTM` is elapsed time from the first dose, including when the first dose occurs after study hour zero.
+
+Existing PC records can express `PCELTM` in hours, minutes or seconds. For example, `-PT15M` means 15 minutes before the reference time. A repeated-dose collection can identify its reference by `PCRFTDTC` or by a `DOSESEQ_REF` that matches one exposure sequence (`EXSEQ`) for that subject. An existing measurement with an unresolved reference keeps its analysis time and baseline flag blank. Filling a missing concentration requires a resolvable reference when the skeleton supplies `PCELTM`.
 
 ### External subject table
 

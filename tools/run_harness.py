@@ -25,9 +25,10 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.cli_output import print_cli_message
 from tools.run_demo_set import run_demo_set
 from tools.run_repeated_oral_demo import run_repeated_oral_demo
-from tools.validate_harness_config import validate_harness_config
+from tools.validate_harness_config import DEFAULT_SIMULATION_SEED, parse_seed, validate_harness_config
 from tools.run_workflow import run_workflow
 from tools.export_fixture_context import load_manifest_fixture_context
 
@@ -245,7 +246,7 @@ def _run_post_simulation_mode(config: dict[str, Any], *, config_path: Path) -> H
         method=str((config.get("sampling") or {}).get("method", "linear")),  # type: ignore[arg-type]
         jitter_min=float((config.get("sampling") or {}).get("jitter_min", 0.0)),
         predose_mdv1=bool((config.get("sampling") or {}).get("predose_mdv1", False)),
-        seed=int(config.get("seed", 20260217)),
+        seed=parse_seed(config.get("seed", DEFAULT_SIMULATION_SEED)),
         strict_subject_match=bool(config.get("strict_subject_match", False)),
         overwrite_existing_pc_conc=bool(config.get("overwrite_existing_pc_conc", False)),
         warn_rel=float(validation.get("warn_rel", 0.25)),
@@ -415,16 +416,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = run_harness(args.config_yml)
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Harness: {result.status}")
-    print(f"Mode: {result.mode}")
-    print(f"Output directory: {result.out_dir}")
+    print_cli_message(f"Harness: {result.status}")
+    print_cli_message(f"Mode: {result.mode}")
+    print_cli_message(f"Output directory: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for key in sorted(result.files):
-        print(f"{key}: {result.files[key]}")
+        print_cli_message(f"{key}: {result.files[key]}")
     return 1 if result.status == "FAILED" else 0
 
 

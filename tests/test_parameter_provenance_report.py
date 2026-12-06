@@ -67,3 +67,13 @@ def test_parameter_provenance_report_connects_value_level_source_when_pk_yml_has
     assert clearance["reference_status"] == "value_level_metadata"
     assert clearance["source_mapping_status"] == "checked"
     assert clearance["normalized_value"] == "19.62"
+
+
+def test_sildenafil_provenance_reports_the_existing_f_and_computed_auc(tmp_path: Path) -> None:
+    build_report(ROOT, tmp_path, {"sildenafil"})
+    with (tmp_path / "PARAMETER_PROVENANCE.csv").open(newline="", encoding="utf-8") as handle:
+        rows = {row["parameter"]: row for row in csv.DictReader(handle)}
+    f = rows["bioavailability"]
+    assert (f["source_id"], f["source_mapping_status"], f["reference_value"]) == ("source_7", "checked", "0.41")
+    auc = rows["targets.auc"]
+    assert (auc["reference_status"], auc["basis"], auc["fixture_value"]) == ("derived_target", "f_dose_over_cl", "500.0")

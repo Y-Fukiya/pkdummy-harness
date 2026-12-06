@@ -31,7 +31,13 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ## 2. CLI確認
 
-まず軽い確認だけ行います。
+開発用にこのチェックアウトを編集可能な状態で仮想環境にインストールする場合は、先に次のコマンドを実行します。この操作は任意です。
+
+```powershell
+python -m pip install -e .
+```
+
+リポジトリ直下で CLI を確認し、デモを1回実行します。結果は `outputs/demo_set_config` に保存されます。
 
 ```powershell
 python -m tools.pk_fixture_cli --help
@@ -39,19 +45,12 @@ python -m tools.pk_fixture_cli doctor
 python -m tools.pk_fixture_cli run harness_examples/demo_set.yml
 ```
 
-editable install後は次の形でも呼べます。
-
-```powershell
-python -m pip install -e .
-python -m tools.pk_fixture_cli doctor
-python -m tools.pk_fixture_cli run harness_examples/demo_set.yml
-```
-
 ## 3. Makeなしの検証
 
-Unix/macOSでは `make harness-check` を使います。Windowsでは同等のPowerShell wrapperを使えます。
+PowerShell の検証スクリプトは pytest を使います。手順1で有効にした仮想環境にテスト用の依存関係をインストールしてから実行します。
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 .\scripts\harness-check.ps1
 ```
 
@@ -114,10 +113,8 @@ python tools/run_external_tool_validation.py `
 
 ## 6. 推奨するWindows確認順
 
-1. `python -m tools.pk_fixture_cli --help`
-2. `python -m tools.pk_fixture_cli doctor`
-3. `python -m tools.pk_fixture_cli run harness_examples/demo_set.yml`
-4. `.\scripts\harness-check.ps1 -SkipExternalProbe`
-5. 施設ツールがある場合だけ `run_external_tool_validation.py --execute`
+1. 手順2で作成したデモの結果を `outputs/demo_set_config/summary.csv` で確認します。
+2. `.\scripts\harness-check.ps1 -SkipExternalProbe`
+3. 施設ツールがある場合だけ `run_external_tool_validation.py --execute`
 
 この順であれば、Python/CSV fixtureの問題と、R/Quarto/simPop/外部商用ツールの問題を切り分けやすくなります。

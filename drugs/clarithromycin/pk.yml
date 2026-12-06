@@ -27,22 +27,27 @@ pk_parsed:
     unit: L
   bioavailability_frac: 0.525
   weight_ref_kg_for_abs: 70.0
-  clearance_basis: apparent
+  clearance_basis: unknown
+  clearance_basis_source: unresolved
+  clearance_basis_note: Rodvold (source_2) reports a range of adult mean total body clearances.
+    The route and calculation for the 58.1 L/h endpoint have not been verified.
   volume_basis: apparent
+  bioavailability_for_basis_conversion: false
+  volume_basis_note: The 172 L estimate is V/F from the repeated oral study in source_3.
+    No absolute F for that volume estimate was established. The captured F range is retained separately.
 derived:
   ke_1_per_h: 0.3377906976744186
   CL_abs_L_per_h_at_70kg: 58.1
   V_abs_L_at_70kg: 172.0
-  CL_apparent_L_per_h_at_70kg: 58.1
+  CL_apparent_L_per_h_at_70kg: null
   V_apparent_L_at_70kg: 172.0
-  CL_systemic_L_per_h_at_70kg: 30.5025
-  V_systemic_L_at_70kg: 90.3
+  CL_systemic_L_per_h_at_70kg: null
+  V_systemic_L_at_70kg: null
   notes:
-  - Systemic CL/V were derived as (apparent CL/V) * F (assumes values are CL/F, V/F).
-  - 'Basis detected/selected: apparent (CL/F, V/F). Model default can use CL_abs/V_abs
-    as apparent and set F1=1.'
-  - 'Reminder: Oral labels often report apparent parameters (CL/F, V/F). IV labels
-    typically report systemic parameters.'
+  - The teaching model retains 58.1 L/h and 172 L with F1=1. Its elimination rate is
+    the ratio of those inputs. The clearance definition for 58.1 L/h remains unverified.
+  - Source_3 reports V/F of 172 L. The bioavailability midpoint from other data is
+    unsuitable for deriving a source-supported systemic volume for this study.
 value_provenance:
   CL_abs_L_per_h_at_70kg:
     source_id: source_2
@@ -58,11 +63,12 @@ value_provenance:
       assumptions: {}
     role: simulation_parameter
     reviewer_status: checked
-    reviewer_note: PubMed source_2 reports mean adult total body clearance of 29.2
-      to 58.1 L/h. The fixture uses the upper bound as apparent CL/F and does not
-      treat this range as an individual estimate.
+    basis: unknown
+    reviewer_note: Source_2 verifies the numerical range of adult mean total body
+      clearances. The route and calculation for its upper bound remain unresolved.
+      The existing oral fixture uses 58.1 L/h with F1=1 as a modeling assumption.
     source_review_status: checked
-    fixture_limitation_status: not_applicable
+    fixture_limitation_status: acknowledged
     source_locator: PubMed abstract
     exact_quote: total body clearance and renal clearance in adults have ranged from
       29.2 to 58.1 L/h and 6.7 to 12.8 L/h, respectively.
@@ -127,8 +133,13 @@ value_provenance:
         as an explicit legacy fixture choice, not a jointly fitted or clinically qualified
         parameter set.
 simulation_validity:
-  status: not_assessed
-  reasons: []
+  status: clinical_hold
+  reasons:
+  - The review in source_2 reports adult mean clearances of 29.2–58.1 L/h. The original
+    study and clearance definition for the upper bound remain unverified. The teaching
+    model uses 58.1 L/h with F1=1.
+  - Source_3 reports V/F of 172 L after repeated oral dosing. Combining this value
+    with the clearance from source_2 does not establish a jointly estimated parameter set.
 fixture_limitations:
 - code: dose_dependent_pk
   statement: The label reports mildly nonlinear kinetics, with half-life about 3-4

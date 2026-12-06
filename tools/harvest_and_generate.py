@@ -7,7 +7,8 @@ Typical usage:
   uv run --with requests --with lxml --with pyyaml python tools/harvest_and_generate.py \
       --jobs jobs.yml --repo .
 
-It writes/updates:
+New drugs with confirmed CL/V definitions generate the files below. Existing drug
+records are preserved and the harvest report contains their new candidates.
   - drugs/<slug>/pk.yml
   - drugs/<slug>/spec_*.yml
   - drugs/<slug>/targets.yml
@@ -29,6 +30,7 @@ if _REPO_ROOT not in sys.path:
 import argparse
 import json
 import csv
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -36,8 +38,8 @@ import yaml
 
 from tools.dailymed import search_spls, pick_best_setid, fetch_spl_xml, extract_relevant_text_from_spl_xml
 from tools.ncbi_eutils import esearch, elink_pubmed_to_pmc, efetch_pmc_fulltext_xml, efetch_pubmed_abstract, strip_xml_to_text
-from tools.pk_extract import extract_pk_from_text, extract_pk_from_pkrow
-from tools.template_gen import generate_drug_folder, normalize_route, slugify
+from tools.pk_extract import extract_pk_from_text, rescue_extract_pk_from_text, select_study_bioavailability
+from tools.template_gen import generate_drug_folder, normalize_route, require_matching_pk_basis, slugify
 from tools.dose_regimen import positive_number
 
 def load_jobs(path: Path) -> List[Dict[str, Any]]:
@@ -86,7 +88,8 @@ def resolve_job_regimen(repo: Path, name: str, job: dict, default_dose_mg: float
     return route, positive_number(amount, f"{name} dose_mg"), reference
 
 
-def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", setid: Optional[str] = None) -> Dict[str, Any]:
+def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", setid: Optional[str] = None,
+                          dose_mg: Optional[float] = None) -> Dict[str, Any]:
     if not setid:
         hits = search_spls(drug_name, pagesize=25, page=1)
         best = pick_best_setid(drug_name, hits)
@@ -99,19 +102,19 @@ def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: 
 
     xml_bytes = fetch_spl_xml(setid)
     # Pass 1: PK sections only
-    text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True)
-    pk_pk = extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis)
+    text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True, drug_name=drug_name, dose_mg=dose_mg)
+    pk_pk = rescue_extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
 
     # Pass 2: if still missing CL/V, broaden to all sections (sometimes CL/V is elsewhere)
     if not pk_pk.get("clearance") or not pk_pk.get("volume"):
-        text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False)
-        pk_all = extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis)
-        # Merge, preferring pass-1 values and using pass-2 to fill gaps
+        text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False, drug_name=drug_name, dose_mg=dose_mg)
+        pk_all = rescue_extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
+        # The broad pass includes the PK sections. Keep its CL/V decision together.
         pk = {
-            "clearance": pk_pk.get("clearance") or pk_all.get("clearance"),
-            "volume": pk_pk.get("volume") or pk_all.get("volume"),
-            "clearance_basis": pk_pk.get("clearance_basis") or pk_all.get("clearance_basis"),
-            "volume_basis": pk_pk.get("volume_basis") or pk_all.get("volume_basis"),
+            "clearance": pk_all.get("clearance"),
+            "volume": pk_all.get("volume"),
+            "clearance_basis": pk_all.get("clearance_basis"),
+            "volume_basis": pk_all.get("volume_basis"),
             "half_life_h": pk_pk.get("half_life_h") or pk_all.get("half_life_h"),
             "bioavailability_frac": pk_pk.get("bioavailability_frac") or pk_all.get("bioavailability_frac"),
             "evidence": (pk_pk.get("evidence") or []) + (pk_all.get("evidence") or []),
@@ -135,7 +138,7 @@ def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: 
         "pk": pk,
     }
 
-def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", pmid: Optional[str] = None, query: Optional[str] = None, retmax: int = 5) -> Dict[str, Any]:
+def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", pmid: Optional[str] = None, query: Optional[str] = None, retmax: int = 5, dose_mg: Optional[float] = None) -> Dict[str, Any]:
     # If pmid not provided, search
     if not pmid:
         term = query or f"{drug_name}[Title/Abstract] AND (pharmacokinetics OR clearance OR volume of distribution)"
@@ -158,7 +161,7 @@ def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: st
         chosen = {"pmid": pmids[0], "via": "pubmed_abstract"}
         text = efetch_pubmed_abstract(pmids[0])
 
-    pk = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis)
+    pk = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
     pk = dict(pk)
     pk["diagnostics"] = {
         "via": chosen.get("via"),
@@ -175,10 +178,19 @@ def merge_pk(a: Dict[str, Any], b: Dict[str, Any], *, source: Optional[str] = No
     reasons can be written to EXCLUDED.csv in a machine-readable form.
     """
     out = {}
-    for k in ["clearance", "volume", "half_life_h", "bioavailability_frac", "clearance_basis", "volume_basis"]:
-        out[k] = a.get(k) or b.get(k)
+    field_sources = dict(a.get("field_sources") or {})
+    for field in ("clearance", "volume"):
+        selected = a if a.get(field) else b
+        out[field] = selected.get(field)
+        out[field + "_basis"] = selected.get(field + "_basis")
+    for field in ("half_life_h", "bioavailability_frac"):
+        out[field] = a.get(field) if a.get(field) is not None else b.get(field)
+    for field in ("clearance", "volume", "bioavailability_frac", "half_life_h"):
+        if a.get(field) is None and b.get(field) is not None:
+            field_sources[field] = source
+    out["field_sources"] = field_sources
     # evidence/notes
-    out["evidence"] = (a.get("evidence") or []) + (b.get("evidence") or [])
+    out["evidence"] = (a.get("evidence") or []) + [dict(item, source_id=source) for item in b.get("evidence") or []]
     out["notes"] = (a.get("notes") or []) + (b.get("notes") or [])
     # diagnostics (list of per-source dicts)
     out["diagnostics"] = list(a.get("diagnostics") or [])
@@ -212,6 +224,8 @@ def _pk_abs_from_units(pk: Dict[str, Any], wt_kg: float) -> Dict[str, Optional[f
     v_abs: Optional[float] = None
     if isinstance(cl, dict) and "value" in cl:
         try:
+            if cl.get("unit") not in {"L/h", "L/h/kg"}:
+                raise ValueError("Unsupported clearance unit")
             if cl.get("unit") == "L/h/kg":
                 cl_abs = float(cl["value"]) * float(wt_kg)
             else:
@@ -220,6 +234,8 @@ def _pk_abs_from_units(pk: Dict[str, Any], wt_kg: float) -> Dict[str, Optional[f
             cl_abs = None
     if isinstance(v, dict) and "value" in v:
         try:
+            if v.get("unit") not in {"L", "L/kg"}:
+                raise ValueError("Unsupported volume unit")
             if v.get("unit") == "L/kg":
                 v_abs = float(v["value"]) * float(wt_kg)
             else:
@@ -232,9 +248,6 @@ def _pk_abs_from_units(pk: Dict[str, Any], wt_kg: float) -> Dict[str, Optional[f
 def apply_rescue_strategies(
     pk: Dict[str, Any],
     *,
-    combined_text: str,
-    route: str,
-    prefer_basis: str,
     wt_kg: float,
     reason_codes: List[str],
 ) -> Dict[str, Any]:
@@ -243,27 +256,7 @@ def apply_rescue_strategies(
     pk.setdefault("notes", [])
     pk.setdefault("evidence", [])
 
-    # 1) Table rescue: parse synthesized PKROW segments.
-    if (not pk.get("clearance") or not pk.get("volume")) and ("PKROW:" in (combined_text or "")):
-        try:
-            pkrow = extract_pk_from_pkrow(combined_text, route=route, prefer_basis=prefer_basis)
-            # Fill only gaps
-            before = (bool(pk.get("clearance")), bool(pk.get("volume")))
-            pk["clearance"] = pk.get("clearance") or pkrow.get("clearance")
-            pk["volume"] = pk.get("volume") or pkrow.get("volume")
-            pk["clearance_basis"] = pk.get("clearance_basis") or pkrow.get("clearance_basis")
-            pk["volume_basis"] = pk.get("volume_basis") or pkrow.get("volume_basis")
-            pk["half_life_h"] = pk.get("half_life_h") or pkrow.get("half_life_h")
-            pk["bioavailability_frac"] = pk.get("bioavailability_frac") or pkrow.get("bioavailability_frac")
-            pk["evidence"].extend(pkrow.get("evidence") or [])
-            pk["notes"].extend(pkrow.get("notes") or [])
-            after = (bool(pk.get("clearance")), bool(pk.get("volume")))
-            if after != before:
-                reason_codes.append("RESCUED_PKROW")
-        except Exception as e:
-            pk["notes"].append(f"PKROW rescue failed: {e}")
-
-    # 2) Derivation rescue: if one of CL/V exists and half-life exists.
+    # Report one-compartment estimates as candidates pending review of the terminal phase.
     hl = pk.get("half_life_h")
     if hl is not None:
         try:
@@ -283,7 +276,7 @@ def apply_rescue_strategies(
             v = cl_abs / ke
             if v > 0:
                 pk["volume"] = {"value": float(v), "unit": "L"}
-                pk.setdefault("volume_basis", pk.get("clearance_basis") or ("apparent" if route.lower().startswith("o") else "systemic"))
+                pk["volume_basis"] = "unknown"
                 pk["notes"].append("Derived V from CL and t1/2 assuming ke=ln(2)/t1/2 (adult ref).")
                 pk["evidence"].append({"param": "volume", "value_raw": f"Derived: V=CL/(ln2/t1/2) using t1/2={hl_h} h", "context": "rescue"})
                 reason_codes.append("RESCUED_DERIVE_V")
@@ -291,7 +284,7 @@ def apply_rescue_strategies(
             cl = ke * v_abs
             if cl > 0:
                 pk["clearance"] = {"value": float(cl), "unit": "L/h"}
-                pk.setdefault("clearance_basis", pk.get("volume_basis") or ("apparent" if route.lower().startswith("o") else "systemic"))
+                pk["clearance_basis"] = "unknown"
                 pk["notes"].append("Derived CL from V and t1/2 assuming ke=ln(2)/t1/2 (adult ref).")
                 pk["evidence"].append({"param": "clearance", "value_raw": f"Derived: CL=(ln2/t1/2)*V using t1/2={hl_h} h", "context": "rescue"})
                 reason_codes.append("RESCUED_DERIVE_CL")
@@ -315,6 +308,9 @@ def derive_reason_codes(
     if not pk.get("volume"):
         missing.append("volume")
         codes.append("MISSING_VOLUME")
+
+    if any(item.get("reason") in {"unresolved_study_conditions", "conflicting_study_estimates"} for item in pk.get("evidence", [])):
+        codes.append("UNRESOLVED_STUDY_CONDITIONS")
 
     # Route-based hint
     if _route_category(route) == "inhalation":
@@ -391,13 +387,19 @@ def main() -> int:
     }
 
     excluded_rows: List[Dict[str, Any]] = []
+    registered = {path.name for path in (repo / "drugs").glob("*/") if path.is_dir()}
+    index = repo / "INDEX.csv"
+    if index.exists():
+        with index.open(newline="", encoding="utf-8") as handle:
+            registered.update(row["slug"] for row in csv.DictReader(handle))
+    report["summary"]["review_only"] = 0
 
     for job in jobs:
         name = job.get("name") or job.get("drug") or job.get("drug_name")
         if not name:
             raise ValueError(f"Job missing name: {job}")
         # Parameter basis preference:
-        #   - auto (default): oral -> apparent (CL/F, V/F), iv -> systemic
+        #   - auto (default): no route-based preference
         #   - apparent: prioritize CL/F, V/F when both exist
         #   - systemic: prioritize CL, V
         #   - any: no preference
@@ -439,13 +441,15 @@ def main() -> int:
             if isinstance(job.get("dailymed"), dict):
                 dm_setid = job["dailymed"].get("setid")
             try:
-                dm = harvest_from_dailymed(name, route=route, prefer_basis=prefer_basis, setid=dm_setid)
+                dm = harvest_from_dailymed(name, route=route, prefer_basis=prefer_basis, setid=dm_setid, dose_mg=dose_mg)
                 if not dm.get("ok"):
                     sources_meta.append({"type": "dailymed", "error": dm.get("error") or "unknown_error"})
                 else:
-                    sources_meta.append({"type": "dailymed", "setid": dm.get("setid"), "picked": dm.get("picked")})
+                    sources_meta.append({"type": "dailymed", "id": "dailymed", "setid": dm["setid"],
+                                         "url": f"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={dm['setid']}",
+                                         "picked": dm.get("picked")})
                     if dm.get("text"):
-                        pk_text_parts.append("[DailyMed]\n" + dm["text"][:20000])
+                        pk_text_parts.append("[DailyMed]\n" + dm["text"])
                     if dm.get("pk"):
                         pk_merged = merge_pk(pk_merged, dm["pk"], source="dailymed")
             except Exception as e:
@@ -459,17 +463,23 @@ def main() -> int:
                 pmid = job["pubmed"].get("pmid")
                 query = job["pubmed"].get("query")
             try:
-                pm = harvest_from_pubmed(name, route=route, prefer_basis=prefer_basis, pmid=pmid, query=query, retmax=int(job.get("pubmed_retmax") or 5))
+                pm = harvest_from_pubmed(name, route=route, prefer_basis=prefer_basis, pmid=pmid, query=query, retmax=int(job.get("pubmed_retmax") or 5), dose_mg=dose_mg)
                 if not pm.get("ok"):
                     sources_meta.append({"type": "pubmed", "error": pm.get("error") or "unknown_error"})
                 else:
-                    sources_meta.append({"type": "pubmed", "chosen": pm.get("chosen"), "pmids": pm.get("pmids"), "pmcids": pm.get("pmcids")})
+                    chosen = pm["chosen"]
+                    url = (f"https://pmc.ncbi.nlm.nih.gov/articles/{chosen['pmcid']}/" if chosen.get("pmcid")
+                           else f"https://pubmed.ncbi.nlm.nih.gov/{chosen['pmid']}/")
+                    sources_meta.append({"type": "pubmed", "id": "pubmed", "url": url, "chosen": chosen,
+                                         "pmids": pm.get("pmids"), "pmcids": pm.get("pmcids")})
                     if pm.get("text"):
-                        pk_text_parts.append("[PubMed/PMC]\n" + pm["text"][:20000])
+                        pk_text_parts.append("[PubMed/PMC]\n" + pm["text"])
                     if pm.get("pk"):
                         pk_merged = merge_pk(pk_merged, pm["pk"], source="pubmed")
             except Exception as e:
                 sources_meta.append({"type": "pubmed", "error": str(e)})
+
+        select_study_bioavailability(pk_merged, dose_mg)
 
         # Combine harvested text for rescue passes and diagnostics
         combined_text = "\n\n".join(pk_text_parts)
@@ -478,9 +488,6 @@ def main() -> int:
         rescue_codes: List[str] = []
         pk_merged = apply_rescue_strategies(
             pk_merged,
-            combined_text=combined_text,
-            route=route,
-            prefer_basis=prefer_basis,
             wt_kg=wt_kg,
             reason_codes=rescue_codes,
         )
@@ -506,19 +513,36 @@ def main() -> int:
             "pk": {k: pk_merged.get(k) for k in ["clearance","volume","clearance_basis","volume_basis","half_life_h","bioavailability_frac"]},
             "missing": missing,
             "reason_codes": reason_codes,
+            "field_sources": pk_merged.get("field_sources", {}),
             "notes": pk_merged.get("notes", []),
-            "evidence": pk_merged.get("evidence", [])[:6],
+            "evidence": pk_merged.get("evidence", []),
         }
 
-        if missing:
-            report["summary"]["missing_params"] += 1
-            report["jobs"].append({**job_result, "status": "missing_params"})
+        basis_error = None
+        if not missing:
+            try:
+                require_matching_pk_basis(pk_merged, route)
+            except ValueError as error:
+                basis_error = str(error)
+                reason_codes.append("UNRESOLVED_PK_BASIS")
+                job_result["error"] = basis_error
+
+        if (not missing and not basis_error and normalize_route(route) in {"po", "sl"}
+                and pk_merged["clearance_basis"] == "systemic" and pk_merged["bioavailability_frac"] is None):
+            basis_error = "Systemic CL/V require an absolute F supported for the modeled route and population."
+            reason_codes.append("UNCONFIRMED_BIOAVAILABILITY")
+            job_result["error"] = basis_error
+
+        if missing or basis_error:
+            status = "missing_params" if missing else "unresolved_basis"
+            report["summary"]["missing_params" if missing else "failed"] += 1
+            report["jobs"].append({**job_result, "status": status})
             # Write to excluded rows
             excluded_rows.append({
                 "drug": name,
                 "slug": slugify(name),
                 "route_inferred": route,
-                "status": "missing_params",
+                "status": status,
                 "missing": ",".join(missing),
                 "reason": ";".join(reason_codes),
                 "reason_json": json.dumps({
@@ -528,11 +552,16 @@ def main() -> int:
                     "pk": job_result["pk"],
                     "diagnostics": pk_merged.get("diagnostics", []),
                 }, ensure_ascii=False),
-                "remediation_hint": "consider_pubmed_pmc_or_manual" if "PUBMED_PMC_FULLTEXT" not in reason_codes else "manual_review",
+                "remediation_hint": "review_parameter_definition" if basis_error else "review_source_for_missing_values",
             })
             # Update reason counts
             for rc in reason_codes:
                 report["summary"]["reason_counts"][rc] = report["summary"]["reason_counts"].get(rc, 0) + 1
+            continue
+
+        if slugify(name) in registered or (repo / "drugs" / slugify(name)).exists():
+            report["summary"]["review_only"] += 1
+            report["jobs"].append({**job_result, "status": "review_only"})
             continue
 
         # generate
@@ -545,14 +574,16 @@ def main() -> int:
                 dose_mg=dose_mg,
                 dose_reference=dose_reference,
                 pk_text=pk_text,
-                sources=sources_meta,
+                sources=[source for source in sources_meta if source.get("url")],
                 pk_parsed={
                     "clearance": pk_merged["clearance"],
                     "volume": pk_merged["volume"],
                     "clearance_basis": pk_merged.get("clearance_basis"),
                     "volume_basis": pk_merged.get("volume_basis"),
                     "half_life_h": pk_merged.get("half_life_h"),
-                    "half_life_h_range": [pk_merged.get("half_life_h"), pk_merged.get("half_life_h")] if pk_merged.get("half_life_h") else None,
+                    "field_sources": job_result["field_sources"],
+                    "evidence": job_result["evidence"],
+                    "notes": job_result["notes"],
                     "bioavailability_frac": pk_merged.get("bioavailability_frac"),
                     "weight_ref_kg_for_abs": wt_kg,
                 },
@@ -586,22 +617,29 @@ def main() -> int:
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Write EXCLUDED.csv (machine readable reasons)
+    # Update only unresolved new entries. Re-investigating a registered drug cannot exclude it.
     excluded_path = repo / "EXCLUDED.csv"
-    processed = {slugify(item["name"]) for item in report["jobs"]}
+    processed = {slugify(item["name"]) for item in report["jobs"]} - registered
+    excluded_rows = [row for row in excluded_rows if row["slug"] in processed]
+    generated = {slugify(item["name"]) for item in report["jobs"] if item["status"] == "ok"}
+    excluded_rows = [row for row in excluded_rows if row["slug"] not in generated]
     other_exclusions = []
+    fieldnames = ["drug", "slug", "route_inferred", "status", "missing", "reason", "reason_json", "remediation_hint"]
     if excluded_path.exists():
         with excluded_path.open(newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
+            reader = csv.DictReader(handle)
+            fieldnames = list(dict.fromkeys((reader.fieldnames or []) + fieldnames))
+            for row in reader:
                 if (row.get("slug") or slugify(row["drug"])) not in processed:
                     other_exclusions.append(row)
-    fieldnames = ["drug", "slug", "route_inferred", "status", "missing", "reason", "reason_json", "remediation_hint"]
-    with excluded_path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(other_exclusions + excluded_rows)
+    if processed or not excluded_path.exists():
+        with NamedTemporaryFile(mode="w", dir=repo, newline="", encoding="utf-8", delete=False) as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(other_exclusions + excluded_rows)
+        Path(handle.name).replace(excluded_path)
 
-    print(f"[harvest] ok={report['summary']['ok']} missing={report['summary']['missing_params']} failed={report['summary']['failed']}")
+    print(f"[harvest] ok={report['summary']['ok']} review_only={report['summary']['review_only']} missing={report['summary']['missing_params']} failed={report['summary']['failed']}")
     print(f"[harvest] report: {report_path}")
     if excluded_rows:
         print(f"[harvest] excluded: {excluded_path} ({len(excluded_rows)} rows)")

@@ -19,9 +19,16 @@ from typing import Any, Iterable
 import yaml
 
 try:
+    from assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_limit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context, validate_context
+    from nca_units import concentration_multiplier
 except ModuleNotFoundError:
+    from tools.assay import converted_concentration, is_censored_result, is_missing_observation, is_not_done, measurement_text, pc_limit
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context, validate_context
+    from tools.nca_units import concentration_multiplier
+
+
+TIME_TOLERANCE_H = 1e-9
 
 
 @dataclass(frozen=True)
@@ -47,7 +54,7 @@ def _write_csv(path: Path, rows: list[dict[str, Any]], fieldnames: list[str]) ->
         writer = csv.DictWriter(handle, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         for row in rows:
-            writer.writerow({field: _format_value(row.get(field, "")) for field in fieldnames})
+            writer.writerow({field: _format_value(field, row.get(field, "")) for field in fieldnames})
 
 
 def _write_yaml(path: Path, obj: dict[str, Any]) -> None:
@@ -66,15 +73,18 @@ def _to_float(value: object) -> float | None:
 
 
 def _format_number(value: float, digits: int = 12) -> str:
-    if abs(value) < 1e-12:
-        value = 0.0
-    return f"{value:.{digits}g}"
+    return "0" if value == 0 else f"{value:.{digits}g}"
 
 
-def _format_value(value: object) -> str:
+def _format_value(field: str, value: object) -> str:
     if value is None:
         return ""
     if isinstance(value, float):
+        if (
+            field in {"DV", "IPRED", "CMAX_SS", "CMIN_SS", "CPREDOSE_SS", "CTROUGH_SS", "TMAX_SS_H"}
+            or field.startswith(("DV_TROUGH_", "IPRED_TROUGH_"))
+        ):
+            return measurement_text(value)
         return _format_number(value)
     return str(value)
 
@@ -98,33 +108,71 @@ def _groups(rows: Iterable[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
 
 def _row_time(row: dict[str, str]) -> float:
     parsed = _to_float(row.get("TIME_H") or row.get("NOMTIME_H"))
-    if parsed is None:
-        raise ValueError(f"Clinical sample is missing TIME_H: {row}")
+    if parsed is None or not math.isfinite(parsed):
+        raise ValueError(f"Clinical sample is missing a finite TIME_H: {row}")
     return parsed
 
 
 def _row_conc(row: dict[str, str], column: str) -> float:
     parsed = _to_float(row.get(column))
-    if parsed is None:
-        raise ValueError(f"Clinical sample is missing numeric {column}: {row}")
+    if parsed is None or not math.isfinite(parsed):
+        raise ValueError(f"Clinical sample is missing a finite numeric {column}: {row}")
     if parsed < 0:
         raise ValueError(f"Clinical sample has negative {column}: {row}")
     return parsed
 
 
-def _integrate(points: list[tuple[float, float]], start: float, end: float) -> float:
-    selected = [(time, conc) for time, conc in points if start - 1e-12 <= time <= end + 1e-12]
-    if not selected or abs(selected[0][0] - start) > 1e-9 or abs(selected[-1][0] - end) > 1e-9:
-        raise ValueError(f"NCA interval {start:g}-{end:g} h is missing an exact boundary point.")
+def _concentration_unit(row: dict[str, str], column: str) -> str:
+    return _norm(row.get(f"{column.upper()}_UNIT")) or _norm(row.get("CONC_UNIT")) or _norm(row.get("DV_UNIT"))
+
+
+def _observed_concentration(
+    row: dict[str, str], column: str, unit: str, *, baseline: bool = False,
+) -> tuple[float | None, bool]:
+    if is_not_done(row):
+        return None, False
+    source = _concentration_unit(row, column) or unit
+    limit = pc_limit(row, source)
+    if is_censored_result(row):
+        return None, True
+    # Keep the legacy 0 h synthetic zero for display, with MDV=1.
+    display_zero = baseline and _to_float(row.get(column)) == 0
+    if (is_missing_observation(row) and not display_zero) or not _norm(row.get(column)):
+        return None, False
+    value = _row_conc(row, column)
+    if limit is not None and value < limit:
+        return None, True
+    return converted_concentration(value, source, unit), False
+
+
+def _prediction(row: dict[str, str], unit: str) -> float:
+    source = _concentration_unit(row, "IPRED") or unit
+    return converted_concentration(_row_conc(row, "IPRED"), source, unit)
+
+
+def _boundary_index(times: list[float], target: float) -> int | None:
+    index = min(range(len(times)), key=lambda i: abs(times[i] - target))
+    return index if abs(times[index] - target) <= TIME_TOLERANCE_H else None
+
+
+def linear_up_log_down_area(dt: float, first: float, last: float) -> float:
+    if 0 < last < first:
+        change = first - last
+        relative_change = change / last
+        # log1p resolves near-equal concentrations. The log difference also
+        # covers ratios too large to represent as a floating-point number.
+        log_ratio = math.log1p(relative_change) if math.isfinite(relative_change) else math.log(first) - math.log(last)
+        return (change / log_ratio) * dt
+    return (first + (last - first) / 2.0) * dt
+
+
+def _integrate(interval: list[tuple[float, float | None]]) -> float | None:
+    if interval[0][1] is None or interval[-1][1] is None:
+        return None
+    selected = [(time, conc) for time, conc in interval if conc is not None]
     total = 0.0
     for (time1, conc1), (time2, conc2) in zip(selected, selected[1:]):
-        delta = time2 - time1
-        if delta <= 0:
-            raise ValueError("NCA points must be strictly increasing within a subject.")
-        if conc1 > 0 and conc2 > 0 and conc2 < conc1:
-            total += (conc1 - conc2) / math.log(conc1 / conc2) * delta
-        else:
-            total += (conc1 + conc2) * delta / 2.0
+        total += linear_up_log_down_area(time2 - time1, conc1, conc2)
     return total
 
 
@@ -161,26 +209,36 @@ def make_repeated_nca(
     stable_rel_threshold: float = 0.05,
     fixture_context: dict[str, Any] | None = None,
 ) -> RepeatedNcaResult:
-    if interval_h <= 0:
-        raise ValueError("interval_h must be positive.")
-    if stable_rel_threshold < 0:
-        raise ValueError("stable_rel_threshold must be non-negative.")
-    trough_times = sorted(set(trough_times_h or [0, 24, 48, 72, 96, 120, 144, 156]))
+    if not math.isfinite(analysis_dose_time_h):
+        raise ValueError("analysis_dose_time_h must be finite.")
+    if not math.isfinite(interval_h) or interval_h <= 0:
+        raise ValueError("interval_h must be finite and positive.")
+    if not math.isfinite(stable_rel_threshold) or stable_rel_threshold < 0:
+        raise ValueError("stable_rel_threshold must be finite and non-negative.")
+    trough_times = sorted(trough_times_h or [0, 24, 48, 72, 96, 120, 144, 156])
+    if not all(math.isfinite(t) for t in trough_times) or len({_time_label(t) for t in trough_times}) != len(trough_times):
+        raise ValueError("Scheduled trough times must be finite and have distinct output column labels.")
     ss_times = sorted(set(ss_times_after_dose_h or [0, 0.5, 1, 2, 3, 4, 6, 8, 12]))
     partials = partial_intervals_h or [(0.0, 4.0), (4.0, 12.0)]
     partials = sorted((float(start), float(end)) for start, end in partials)
+    if not all(math.isfinite(t) for t in ss_times) or not all(math.isfinite(t) for pair in partials for t in pair):
+        raise ValueError("Steady-state times and partial-AUC boundaries must be finite.")
     if not {120.0, 144.0}.issubset({float(value) for value in trough_times}):
         raise ValueError("trough_times_h must include 120 and 144 h for predicted stability QC.")
-    if abs(ss_times[0]) > 1e-9 or abs(ss_times[-1] - interval_h) > 1e-9:
+    if abs(ss_times[0]) > TIME_TOLERANCE_H or abs(ss_times[-1] - interval_h) > TIME_TOLERANCE_H:
         raise ValueError("ss_times_after_dose_h must start at 0 and end at interval_h.")
     if any(value < 0 or value > interval_h for value in ss_times):
         raise ValueError("ss_times_after_dose_h must be within the NCA interval.")
-    if any(start < -1e-9 or end > interval_h + 1e-9 or end <= start for start, end in partials):
+    if any(start < -TIME_TOLERANCE_H or end > interval_h + TIME_TOLERANCE_H or end <= start for start, end in partials):
         raise ValueError("partial NCA intervals must be within 0-interval_h and have end > start.")
-    if not partials or abs(partials[0][0]) > 1e-9 or abs(partials[-1][1] - interval_h) > 1e-9:
+    if not partials or abs(partials[0][0]) > TIME_TOLERANCE_H or abs(partials[-1][1] - interval_h) > TIME_TOLERANCE_H:
         raise ValueError("partial NCA intervals must cover the complete interval.")
-    if any(abs(partials[index][1] - partials[index + 1][0]) > 1e-9 for index in range(len(partials) - 1)):
+    if any(abs(partials[index][1] - partials[index + 1][0]) > TIME_TOLERANCE_H for index in range(len(partials) - 1)):
         raise ValueError("partial NCA intervals must be contiguous and cover the complete interval.")
+    for start, end in partials:
+        first, last = _boundary_index(ss_times, start), _boundary_index(ss_times, end)
+        if first is None or last is None or first >= last:
+            raise ValueError(f"NCA interval {start:g}-{end:g} h is missing an exact boundary point.")
 
     _, rows = _read_csv(Path(clinical_samples_csv))
     if not rows:
@@ -190,6 +248,11 @@ def make_repeated_nca(
     grouped = _groups(rows)
     if not grouped:
         raise ValueError("clinical_samples.csv has no USUBJID values.")
+    units = {_concentration_unit(row, concentration_col) for row in rows}
+    labelled = units - {""}
+    if "" in units and any(concentration_multiplier(label) != concentration_multiplier("ng/mL") for label in labelled):
+        raise ValueError("Specify a concentration unit for each sample when using units other than ng/mL.")
+    unit = next(iter(labelled)) if len(labelled) == 1 else "ng/mL"
 
     trough_input: list[dict[str, Any]] = []
     ss_input: list[dict[str, Any]] = []
@@ -207,6 +270,7 @@ def make_repeated_nca(
         "IPRED",
         "CONC_UNIT",
         "MDV",
+        "BLQ",
         "TROUGHFL",
     ]
     ss_fields = [
@@ -219,6 +283,7 @@ def make_repeated_nca(
         "IPRED",
         "CONC_UNIT",
         "MDV",
+        "BLQ",
         "SSNCAFL",
         "DOSESEQ_REF",
     ]
@@ -231,12 +296,12 @@ def make_repeated_nca(
         trough_rows = [row for row in subject_rows if _flagged(row, "TROUGHFL")]
         ss_rows = [row for row in subject_rows if _flagged(row, "SSNCAFL")]
         if not trough_rows:
-            trough_rows = [row for row in subject_rows if any(abs(_row_time(row) - target) < 1e-9 for target in trough_times)]
+            trough_rows = [row for row in subject_rows if any(abs(_row_time(row) - target) <= TIME_TOLERANCE_H for target in trough_times)]
         if not ss_rows:
             ss_rows = [
                 row
                 for row in subject_rows
-                if analysis_dose_time_h - 1e-9 <= _row_time(row) <= analysis_dose_time_h + interval_h + 1e-9
+                if analysis_dose_time_h - TIME_TOLERANCE_H <= _row_time(row) <= analysis_dose_time_h + interval_h + TIME_TOLERANCE_H
             ]
         if len(trough_rows) != len(trough_times):
             raise ValueError(f"{usubjid} has {len(trough_rows)} trough rows; expected {len(trough_times)}.")
@@ -244,14 +309,22 @@ def make_repeated_nca(
             raise ValueError(f"{usubjid} has {len(ss_rows)} SS NCA rows; expected {len(ss_times)}.")
 
         study_id = _norm(subject_rows[0].get("STUDYID"))
-        trough_row_map = {_time_key(_row_time(row)): row for row in trough_rows}
+        trough_row_map = {}
+        for row in trough_rows:
+            time_h = _row_time(row)
+            matches = [target for target in trough_times if abs(time_h - target) <= TIME_TOLERANCE_H]
+            if not matches:
+                raise ValueError(f"{usubjid} has an unscheduled trough time {time_h:g} h.")
+            if len(matches) != 1 or matches[0] in trough_row_map:
+                raise ValueError(f"{usubjid} has an ambiguous or duplicate trough at {time_h:g} h.")
+            trough_row_map[matches[0]] = row
         summary: dict[str, Any] = {"STUDYID": study_id, "USUBJID": usubjid}
         for target in trough_times:
-            row = trough_row_map.get(_time_key(target))
-            if row is None:
-                raise ValueError(f"{usubjid} is missing trough time {target:g} h.")
-            summary[f"DV_TROUGH_{_time_label(target)}"] = _row_conc(row, concentration_col)
-            summary[f"IPRED_TROUGH_{_time_label(target)}"] = _row_conc(row, "IPRED")
+            row = trough_row_map[target]
+            conc, blq = _observed_concentration(row, concentration_col, unit, baseline=target == 0)
+            ipred = _prediction(row, unit)
+            summary[f"DV_TROUGH_{_time_label(target)}"] = conc
+            summary[f"IPRED_TROUGH_{_time_label(target)}"] = ipred
             trough_input.append(
                 {
                     "STUDYID": study_id,
@@ -259,67 +332,85 @@ def make_repeated_nca(
                     "TIME_H": target,
                     "STUDY_DAY": target / 24.0 + 1.0,
                     "DOSESEQ_NEXT": row.get("DOSESEQ_NEXT") or "",
-                    "DV": _row_conc(row, concentration_col),
-                    "IPRED": _row_conc(row, "IPRED"),
-                    "CONC_UNIT": row.get("DV_UNIT") or row.get("CONC_UNIT") or "ng/mL",
-                    "MDV": row.get("MDV") or "0",
+                    "DV": conc,
+                    "IPRED": ipred,
+                    "CONC_UNIT": unit,
+                    "MDV": "1" if conc is None or is_missing_observation(row) else "0",
+                    "BLQ": "1" if blq else "0",
                     "TROUGHFL": "Y",
                 }
             )
-        ipred_120 = _row_conc(trough_row_map[_time_key(120.0)], "IPRED")
-        ipred_144 = _row_conc(trough_row_map[_time_key(144.0)], "IPRED")
+        ipred_120 = summary["IPRED_TROUGH_120H"]
+        ipred_144 = summary["IPRED_TROUGH_144H"]
         rel_change = abs(ipred_144 - ipred_120) / ipred_144 if ipred_144 > 0 else float("inf")
         summary["PRED_TROUGH_REL_CHANGE_120_144"] = rel_change
         summary["PRED_TROUGH_STABLE_QC"] = "PASS" if rel_change <= stable_rel_threshold else "FAIL"
         if rel_change > stable_rel_threshold:
             warnings.append(f"{usubjid}: predicted trough relative change {rel_change:.6g} exceeds {stable_rel_threshold:.6g}")
+        if any(summary[f"DV_TROUGH_{_time_label(target)}"] is None for target in trough_times if target > 0):
+            warnings.append(f"{usubjid}: some observed trough concentrations are not quantifiable.")
         trough_summary.append(summary)
 
-        points: list[tuple[float, float]] = []
+        scheduled: list[tuple[float, float | None]] = []
         for row in sorted(ss_rows, key=_row_time):
             abs_time = _row_time(row)
-            tad = _to_float(row.get("TAD_H"))
-            if tad is None:
-                tad = abs_time - analysis_dose_time_h
-            if tad < -1e-9 or tad > interval_h + 1e-9:
+            elapsed = abs_time - analysis_dose_time_h
+            tad = _to_float(row["TAD_H"]) if _norm(row.get("TAD_H")) else elapsed
+            if tad is None or not math.isclose(tad, elapsed, rel_tol=0, abs_tol=TIME_TOLERANCE_H):
+                raise ValueError(f"{usubjid}: TAD_H differs from the sample time minus the analysis dose time ({elapsed:g} h).")
+            if tad < -TIME_TOLERANCE_H or tad > interval_h + TIME_TOLERANCE_H:
                 raise ValueError(f"{usubjid} has SS NCA TAD outside 0-{interval_h:g} h: {tad}")
-            conc = _row_conc(row, concentration_col)
-            points.append((tad, conc))
+            conc, blq = _observed_concentration(row, concentration_col, unit)
+            scheduled.append((tad, conc))
+            relative_time = measurement_text(tad)
             ss_input.append(
                 {
                     "STUDYID": study_id,
                     "USUBJID": usubjid,
-                    "ABS_TIME_H": abs_time,
-                    "TIME_H": tad,
-                    "TAD_H": tad,
+                    "ABS_TIME_H": measurement_text(abs_time),
+                    "TIME_H": relative_time,
+                    "TAD_H": relative_time,
                     "DV": conc,
-                    "IPRED": _row_conc(row, "IPRED"),
-                    "CONC_UNIT": row.get("DV_UNIT") or row.get("CONC_UNIT") or "ng/mL",
-                    "MDV": row.get("MDV") or "0",
+                    "IPRED": _prediction(row, unit),
+                    "CONC_UNIT": unit,
+                    "MDV": "1" if conc is None else "0",
+                    "BLQ": "1" if blq else "0",
                     "SSNCAFL": "Y",
                     "DOSESEQ_REF": row.get("DOSESEQ_REF") or "",
                 }
             )
-        points.sort()
-        aucs = [_integrate(points, start, end) for start, end in partials]
-        auc_tau = sum(aucs)
-        cmax_time, cmax = max(points, key=lambda item: (item[1], -item[0]))
-        cmin = min(conc for _, conc in points)
-        c_trough = next((conc for time, conc in points if abs(time - interval_h) < 1e-9), None)
-        if c_trough is None:
-            raise ValueError(f"{usubjid} is missing the final trough at {interval_h:g} h.")
-        unit = ss_rows[0].get("DV_UNIT") or ss_rows[0].get("CONC_UNIT") or "ng/mL"
+        scheduled.sort(key=lambda point: point[0])
+        actual_ss_times = [time for time, _ in scheduled]
+        if any(abs(actual - planned) > TIME_TOLERANCE_H for actual, planned in zip(actual_ss_times, ss_times)):
+            raise ValueError(f"{usubjid} has SS NCA times that differ from ss_times_after_dose_h.")
+        if len(set(actual_ss_times)) != len(actual_ss_times):
+            raise ValueError("NCA points must be strictly increasing within a subject.")
+        aucs = []
+        for start, end in partials:
+            first, last = _boundary_index(actual_ss_times, start), _boundary_index(actual_ss_times, end)
+            if first is None or last is None or first >= last:
+                raise ValueError(f"{usubjid}: NCA interval {start:g}-{end:g} h is missing an exact boundary point.")
+            aucs.append(_integrate(scheduled[first:last + 1]))
+        auc_tau = sum(auc for auc in aucs if auc is not None) if None not in aucs else None
+        points = [(time, conc) for time, conc in scheduled if conc is not None]
+        cmax_time, cmax = max(points, key=lambda item: (item[1], -item[0]), default=(None, None))
+        cmin = min((conc for _, conc in points), default=None)
+        c_predose = scheduled[0][1]
+        c_trough = scheduled[-1][1]
+        cavg = auc_tau / interval_h if auc_tau is not None else None
+        if len(points) < len(ss_times):
+            warnings.append(f"{usubjid}: {len(points)}/{len(ss_times)} steady-state samples are quantifiable.")
         summary = {
             "STUDYID": study_id,
             "USUBJID": usubjid,
             "AUCTAU_SS": auc_tau,
             "CMAX_SS": cmax,
             "TMAX_SS_H": cmax_time,
-            "CPREDOSE_SS": points[0][1],
+            "CPREDOSE_SS": c_predose,
             "CTROUGH_SS": c_trough,
             "CMIN_SS": cmin,
-            "CAVG_SS": auc_tau / interval_h,
-            "FLUCT_PCT_SS": ((cmax - cmin) / (auc_tau / interval_h) * 100.0) if auc_tau > 0 else "",
+            "CAVG_SS": cavg,
+            "FLUCT_PCT_SS": (cmax - cmin) / cavg * 100.0 if cavg and cmax is not None and cmin is not None else "",
             "N_POINTS": len(points),
             "AUC_UNIT": _auc_unit(unit),
         }
@@ -394,6 +485,7 @@ def make_repeated_nca(
             "notes": [
                 "Outputs are workflow fixtures, not submission-ready NCA or ADaM datasets.",
                 "DV is used for observed NCA; IPRED is used only for predicted trough stability QC.",
+                "Observed metrics use quantified DV in one concentration unit. AUC requires quantified interval boundaries.",
                 "AUCinf and terminal half-life are intentionally not calculated from the final dosing interval.",
             ],
         },

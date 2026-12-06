@@ -369,7 +369,7 @@ def test_run_workflow_can_mark_predose_observation_mdv1(tmp_path: Path) -> None:
     )
 
     poppk = list(csv.DictReader((out_dir / "analysis_inputs" / "POPPK_INPUT.csv").open(encoding="utf-8", newline="")))
-    predose = poppk[1]
+    predose = poppk[0]
     assert predose["TIME"] == "0"
     assert predose["EVID"] == "0"
     assert predose["MDV"] == "1"
@@ -517,3 +517,33 @@ def test_minute_input_samples_sixty_minutes_at_one_hour_through_poppk(tmp_path):
         assert float(row[concentration]) == 50
         if filename.startswith("raw/"):
             assert (row["time"], row["TIME_UNIT"]) == ("1", "h")
+
+
+def test_workflow_uses_the_spec_route_for_an_unlabelled_simulation(tmp_path):
+    sim, pk, targets, spec = write_inputs(tmp_path)
+    with sim.open(encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    for row in rows:
+        row["DOSE_PHASE"] = "PREDOSE" if row["time"] == "0" else "POSTDOSE"
+    with sim.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    out = tmp_path / "workflow"
+    run_workflow(sim_full_csv=sim, pk_yml=pk, targets_yml=targets, spec_yml=spec, out_dir=out, times_h=[0, 0.5, 1])
+    with (out / "analysis_inputs/ADPC.csv").open(encoding="utf-8") as file:
+        assert [row["AVAL"] for row in csv.DictReader(file)] == ["100", "75", "50"]
+
+
+def test_replay_recorded_pc_selection_for_a_legacy_cp_only_input(tmp_path):
+    sim, pk, targets, spec = write_inputs(tmp_path)
+    input_args = dict(sim_full_csv=sim, pk_yml=pk, targets_yml=targets, spec_yml=spec, times_h=[0, 1, 2, 3])
+    for selected in (None, "CP"):
+        output = tmp_path / f"original-{selected}"
+        run_workflow(out_dir=output, pc_conc_col=selected, **input_args)
+        stored = yaml.safe_load((output / "MANIFEST.yml").read_text(encoding="utf-8"))["settings"]["pc_conc_col"]
+        sdtm = yaml.safe_load((output / "sdtm_like/MANIFEST.yml").read_text(encoding="utf-8"))
+        assert stored == sdtm["settings"]["pc_conc_col"] == selected
+        replay = tmp_path / f"replay-{selected}"
+        run_workflow(out_dir=replay, pc_conc_col=stored, **input_args)
+        assert (replay / "sdtm_like/PC.csv").read_bytes() == (output / "sdtm_like/PC.csv").read_bytes()

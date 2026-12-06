@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +35,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import __version__
+from tools.cli_output import print_cli_message
 from tools.run_directory import reserve_run_directory
 from tools.make_analysis_inputs import add_poppk_cmt_arguments, make_analysis_inputs
 from tools.make_sdtm_like_domains import make_sdtm_like_domains
@@ -41,6 +44,8 @@ from tools.sample_clinical_timepoints import (
     load_schedule_csv,
     parse_times,
     sample_clinical_timepoints,
+    schedule_from_times,
+    validate_sampling_options,
 )
 from tools.check_value_provenance import build_value_provenance_summary
 from tools.target_metadata import build_target_metadata
@@ -218,7 +223,7 @@ def run_workflow(
     seed: int = 20260217,
     predose_mdv1: bool = False,
     study_start: str = "2026-01-01T08:00:00",
-    pc_conc_col: str = "DV",
+    pc_conc_col: str | None = None,
     pc_conc_unit: str | None = None,
     dose_cmt: str = "1",
     observation_cmt: str = "2",
@@ -247,7 +252,11 @@ def run_workflow(
     else:
         raise ValueError("Provide either --drug or all of --pk, --targets, and --spec.")
 
-    reserve_run_directory(out_path)
+    if schedule_csv is not None and times_h is not None:
+        raise ValueError("Choose either times_h or schedule_csv.")
+    schedule = load_schedule_csv(Path(schedule_csv)) if schedule_csv is not None else schedule_from_times(times_h or [])
+    tolerances = SimulationTolerances(warn_rel=warn_rel, fail_rel=fail_rel)
+    validate_sampling_options(jitter_min, nearest_window_h)
     reports_dir = out_path / "reports"
     raw_dir = out_path / "raw"
     sdtm_dir = out_path / "sdtm_like"
@@ -265,9 +274,42 @@ def run_workflow(
         pk_path,
         targets_path,
         spec_yml=spec_path,
-        tolerances=SimulationTolerances(warn_rel=warn_rel, fail_rel=fail_rel),
+        tolerances=tolerances,
     )
     validation_result = validation_run.final_result
+    validation_stopped = validation_result.status == "FAILED" and not allow_validation_failed
+    sampling_result = None
+    if validation_stopped:
+        reserve_run_directory(out_path)
+    else:
+        regimen = _load_yaml(spec_path).get("regimen") or {}
+        legacy_bolus_arms = set()
+        infusion_arms = set()
+        route = str(regimen.get("route", "")).lower()
+        if route in {"iv", "iv_bolus", "iv_infusion", "intravenous"}:
+            for name, arm in (regimen.get("arms") or {}).items():
+                if float(arm.get("infusion_h") or 0) > 0:
+                    infusion_arms.add(name)
+                elif route != "iv_infusion":
+                    legacy_bolus_arms.add(name)
+        with tempfile.TemporaryDirectory(prefix="pkdummy-sampling-") as temp_dir:
+            staged_samples = Path(temp_dir) / clinical_samples.name
+            sampling_result = sample_clinical_timepoints(
+                sim_path,
+                staged_samples,
+                schedule=schedule,
+                method=method,
+                nearest_window_h=nearest_window_h,
+                jitter_min=jitter_min,
+                seed=seed,
+                predose_mdv1=predose_mdv1,
+                legacy_bolus_arms=legacy_bolus_arms,
+                infusion_arms=infusion_arms,
+                regimen_route=route,
+            )
+            reserve_run_directory(out_path)
+            raw_dir.mkdir()
+            shutil.copyfile(staged_samples, clinical_samples)
     reports_dir.mkdir(parents=True, exist_ok=True)
     validation_md.write_text(render_markdown(validation_result, sim_path, pk_path, targets_path, run=validation_run), encoding="utf-8")
     trace_lines.append(
@@ -280,7 +322,7 @@ def run_workflow(
         "simulation_validation_md": validation_md,
     }
     warnings = list(validation_result.warnings)
-    if validation_result.status == "FAILED" and not allow_validation_failed:
+    if validation_stopped:
         warnings.extend(validation_result.failures)
         trace_lines.append(f"{_workflow_timestamp(reproducible=reproducible)} STOP validation_failed")
         result = WorkflowResult(
@@ -331,25 +373,7 @@ def run_workflow(
     if validation_result.status == "FAILED":
         warnings.extend(f"validation failure allowed: {failure}" for failure in validation_result.failures)
 
-    schedule = load_schedule_csv(Path(schedule_csv)) if schedule_csv else None
-    if schedule is None and not times_h:
-        raise ValueError("Provide either times_h or schedule_csv.")
-    regimen = _load_yaml(spec_path).get("regimen") or {}
-    legacy_bolus_arms = set()
-    if str(regimen.get("route", "")).lower() in {"iv", "iv_bolus", "intravenous"}:
-        legacy_bolus_arms = {name for name, arm in (regimen.get("arms") or {}).items() if not float(arm.get("infusion_h") or 0)}
-    sampling_result = sample_clinical_timepoints(
-        sim_path,
-        clinical_samples,
-        times_h=times_h,
-        schedule=schedule,
-        method=method,
-        nearest_window_h=nearest_window_h,
-        jitter_min=jitter_min,
-        seed=seed,
-        predose_mdv1=predose_mdv1,
-        legacy_bolus_arms=legacy_bolus_arms,
-    )
+    assert sampling_result is not None
     trace_lines.append(
         f"{_workflow_timestamp(reproducible=reproducible)} SAMPLE rows={sampling_result.n_rows} method={sampling_result.method}"
     )
@@ -504,7 +528,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--predose-mdv1", action="store_true", help="Mark nominal predose samples as MDV=1 in downstream PopPK fixtures.")
     parser.add_argument("--seed", type=int, default=20260217)
     parser.add_argument("--study-start", default="2026-01-01T08:00:00")
-    parser.add_argument("--pc-conc-col", default="DV")
+    parser.add_argument("--pc-conc-col")
     parser.add_argument("--pc-conc-unit", default=None, help="Optional concentration unit override for generated PC units")
     add_poppk_cmt_arguments(parser)
     parser.add_argument("--strict-subject-match", action="store_true")
@@ -558,16 +582,16 @@ def main(argv: list[str] | None = None) -> int:
             reproducible=args.reproducible,
         )
     except Exception as exc:
-        print(f"ERROR: {exc}")
+        print_cli_message(f"ERROR: {exc}")
         return 1
 
-    print(f"Workflow: {result.status}")
-    print(f"Validation: {result.validation_status}")
-    print(f"Output directory: {result.out_dir}")
+    print_cli_message(f"Workflow: {result.status}")
+    print_cli_message(f"Validation: {result.validation_status}")
+    print_cli_message(f"Output directory: {result.out_dir}")
     for warning in result.warnings:
-        print(f"WARNING: {warning}")
+        print_cli_message(f"WARNING: {warning}")
     for key in sorted(result.files):
-        print(f"{key}: {result.files[key]}")
+        print_cli_message(f"{key}: {result.files[key]}")
     return 1 if result.status == "FAILED" else 0
 
 

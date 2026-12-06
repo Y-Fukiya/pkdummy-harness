@@ -15,7 +15,7 @@ Explore the published settings and results for 37 drugs in your browser. To gene
 | Question | Where to look |
 | --- | --- |
 | How were CL and V selected for one drug? | Search by name or filter by route. The drug record gives the selected values, units, systemic or apparent basis, sources and reasons for a clinical hold. [Drug atlas]({{ '/en/parameters/' | relative_url }}) |
-| What do the simulated concentrations look like? | Explore the concentration–time profile for each of the 37 drugs, select one of 50 simulated subjects, or download the sampling records as CSV. <a href="{{ '/samples/' | relative_url }}">Shinylive sample explorer (Japanese interface)</a> |
+| What do the simulated concentrations look like? | Explore the concentration–time profile for each of the 37 drugs, select one of 50 simulated subjects, or download the sampling records as CSV. <a href="{{ '/samples/' | relative_url }}?lang=en">Shinylive sample explorer</a> |
 | How do the settings compare across drugs? | Use the parameter table. For your own analysis, download CSVs for value provenance, selection rules and drug-level assessments. [Parameter table and CSVs]({{ '/en/parameter-values/' | relative_url }}) |
 | Why does the simulation use this dose? | Follow the quoted passage to its source. Check the product, route and study population, then see which administration the simulation represents. [Dose sources]({{ '/en/dose-sources/' | relative_url }}) |
 | What did the checks establish? | See the cross-engine dose-event comparison, Python PK checks and clinical holds. Download the audit table for the result for each drug. [Verification of the 37 fixtures]({{ '/en/dose-review/' | relative_url }}) |

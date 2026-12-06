@@ -69,6 +69,7 @@ make examples-check
 To check whether a third party can reproduce the run using the README, run the acceptance check.
 
 ```bash
+python3 -m pip install -r requirements-dev.txt
 make acceptance-check
 ```
 
@@ -280,6 +281,8 @@ python3 tools/run_workflow.py \
   --pc-csv existing/PC_skeleton.csv \
   --out-dir outputs/<run>/workflow
 ```
+
+Specify each nominal sample time once in `--times`, `sampling.times_h`, or a schedule CSV. An external `sim_full.csv` requires one concentration observation (`EVID=0`) per subject and time. A dose event (`EVID=1`) may share the observation's time.
 
 PC records are matched using subject plus time point. Matching prefers `USUBJID + PCTPTNUM`, then `USUBJID + PCTPT`, then `USUBJID + PCELTM/TIME`.
 Before the run, the tool checks for the minimum columns. DM requires `USUBJID`, VS requires `USUBJID/VSTESTCD/VSSTRESN`, LB requires `USUBJID/LBTESTCD/LBSTRESN`, and PC requires `USUBJID` plus its time-point matching columns.

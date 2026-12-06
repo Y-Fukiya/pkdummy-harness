@@ -1,4 +1,5 @@
 import csv
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -71,8 +72,94 @@ def test_source_referenced_blq_scenario(tmp_path):
 
 def test_threshold_is_strict_and_has_concentration_units():
     assert _pc_result(50.0, "ng/mL", (50.0, "ng/mL"))["PCSTRESN"] == "50"
-    with pytest.raises(ValueError, match="differs from concentration unit"):
-        _pc_result(0.1, "µg/mL", (50.0, "ng/mL"))
+    assert _pc_result(0.05, "µg/mL", (50.0, "ng/mL"))["PCSTRESN"] == "0.05"
+    assert _pc_result(0.025, "µg/mL", (50.0, "ng/mL"))["PCORRES"] == "<0.05"
+    with pytest.raises(ValueError, match="Unsupported concentration unit"):
+        _pc_result(0.1, "µg/mL", (50.0, "IU/mL"))
+
+
+def test_equal_decimal_assay_limits_preserve_strict_boundary_after_unit_conversion():
+    limits = [(9, "ng/mL"), (0.009, "µg/mL")]
+    for limit in limits:
+        assert _pc_result(0.009, "µg/mL", limit)["PCSTRESN"] == "0.009"
+        just_below = math.nextafter(0.009, 0)
+        assert _pc_result(just_below, "µg/mL", limit)["PCORRES"] == "<0.009"
+
+
+@pytest.mark.parametrize("sample_limit", [0.005, 0.02])
+def test_sample_limit_from_qualifier_takes_precedence_over_assay_default(sample_limit):
+    qualifier = {"PCORRES": f"<{sample_limit}"}
+    spec_limit = (0.009, "µg/mL")
+    for sample in (qualifier, {**qualifier, "PCLLOQ": sample_limit}):
+        result = _pc_result(None, "µg/mL", spec_limit, sample=sample)
+        assert float(result["PCLLOQ"]) == sample_limit
+        assert result["PCORRES"] == qualifier["PCORRES"]
+    with pytest.raises(ValueError, match="disagrees"):
+        _pc_result(None, "µg/mL", spec_limit, sample={**qualifier, "PCLLOQ": 0.009})
+    assert _pc_result(0.007, "µg/mL", spec_limit)["PCORRES"] == "<0.009"
+
+
+def test_unused_legacy_zero_does_not_mask_a_sample_limit():
+    from tools.validate_simulation import compute_subject_metrics
+
+    rows = [{"ID": "1", "time": t, "CP": 64 * 0.5**t, "PCLLOQ": 12} for t in range(8)]
+    expected = compute_subject_metrics(rows)["1"]
+    assert expected.tlast_h == 2 and expected.auc0_inf is None and expected.half_life_h is None
+    for row in rows:
+        row["LLOQ"] = "0.00E+00"
+    assert compute_subject_metrics(rows)["1"] == expected
+    assert _pc_result(8, "ng/mL", None, sample=rows[3])["PCORRES"] == "<12"
+
+
+@pytest.mark.parametrize("flags", [
+    {"CENS": " ", "cens": "1"}, {"BLQ": "0", "blq": "Y"}, {"PCSTAT": " ", "pcstat": "BLQ"},
+    {"PCSTRESC": " ", "pcstresc": "<1"}, {"PCORRES": " ", "pcorres": "BQL"},
+])
+def test_merged_column_does_not_mask_an_explicit_censoring_flag(flags):
+    from tools.validate_simulation import compute_subject_metrics
+
+    rows = [{"ID": 1, "TIME": t, "CP": c} for t, c in enumerate([8, 4, 2, 1])]
+    assert compute_subject_metrics(rows)["1"].half_life_h == pytest.approx(1)
+    rows[-1].update(flags)
+    assert compute_subject_metrics(rows)["1"].half_life_h is None
+    result = _pc_result(1, "ng/mL", None, sample=rows[-1])
+    assert result["PCSTRESN"] == "" and result["PCSTAT"] == ""
+
+
+@pytest.mark.parametrize(("extra", "error"), [
+    ({"PCORRESU": "IU/mL"}, "Unsupported concentration unit"),
+    ({"pcorresu": "mg/mL"}, "Conflicting PCORRESU units"),
+    ({"pcorres": "<10"}, "disagrees"),
+    ({"PCLLOQ": ".008"}, "disagrees"),
+    ({"DV_UNIT": "ng/mL"}, "Mixed concentration units"),
+])
+def test_original_qualifier_does_not_hide_invalid_units_or_conflicting_limits(extra, error):
+    from tools.validate_simulation import compute_subject_metrics
+
+    row = {"ID": "01", "TIME": 1, "CP": ".009", "CONC_UNIT": "ug/mL",
+           "PCORRES": "<9", "PCORRESU": "ng/mL", **extra}
+    with pytest.raises(ValueError, match=error):
+        compute_subject_metrics([row])
+
+
+@pytest.mark.parametrize(("limits", "error"), [
+    ({"PCLLOQ": 0}, "finite positive"), ({"LLOQ": -1}, "finite positive"),
+    ({"PCLLOQ": "NaN"}, "finite positive"), ({"LLOQ": "inf"}, "finite positive"),
+    ({"LLOQ": 2, "PCLLOQ": 3}, "Conflicting PC"),
+    ({"PCLLOQ": 2, "LIMIT": 3, "CENS": 1}, "Conflicting PC"),
+    ({"PCLLOQ": 2, "PCORRES": "<3"}, "disagrees"),
+])
+def test_validation_and_pc_export_reject_invalid_sample_limits(limits, error):
+    from tools.assay import pc_limit
+    from tools.validate_simulation import compute_subject_metrics
+
+    row = {"ID": "1", "time": 1, "CP": 5, **limits}
+    with pytest.raises(ValueError, match=error):
+        compute_subject_metrics([row])
+    with pytest.raises(ValueError, match=error):
+        _pc_result(5, "ng/mL", None, sample=row)
+    with pytest.raises(ValueError, match=error):
+        pc_limit(row, "ng/mL")
 
 
 def test_assay_override_rejects_wrong_drug_or_unit():
@@ -132,3 +219,33 @@ def test_baseline_compares_timezone_aware_datetimes_with_a_naive_study_origin():
     ]
     _flag_pc_baseline(pc, [{"USUBJID": "S", "EXSTDTC": "2026-01-01T08:00:00Z"}], datetime(2026, 1, 1))
     assert [r["PCBLFL"] for r in pc] == ["Y", ""]
+
+
+@pytest.mark.parametrize(("dv", "limits", "expected", "blq"), [
+    ("20", {"PCLLOQ": ".010"}, "0.02", "0"),
+    ("20", {"LLOQ": "10"}, "0.02", "0"),
+    ("20", {"LLOQ": "10", "PCLLOQ": ".010"}, "0.02", "0"),
+    ("10", {"LLOQ": "10", "PCLLOQ": ".010"}, "0.01", "0"),
+    ("9", {"LLOQ": "10", "PCLLOQ": ".010"}, "", "1"),
+    ("", {"CENS": "1", "LIMIT": "10", "PCLLOQ": ".010"}, "", "1"),
+    ("", {"PCMDV": "1", "LLOQ": "10", "PCLLOQ": ".010"}, "", "0"),
+    ("", {"LLOQ": "10", "PCLLOQ": ".010"}, "", "0"),
+])
+def test_legacy_limit_follows_the_selected_measurement_in_clinical_and_external_pc(dv, limits, expected, blq):
+    from tools.make_analysis_inputs import _pc_observation
+
+    row = {"DV": dv, "DV_UNIT": "ng/mL", "PCSTRESN": "", "PCSTRESU": "µg/mL", "IPRED": "777", **limits}
+    pc = _pc_result(float(dv) if dv else None, "ng/mL", None, sample=row, field="DV")
+    assert (pc["PCSTRESN"], pc["PCSTRESU"], pc["PCLLOQ"]) == (expected, "µg/mL", "0.01")
+    assert _pc_observation(row) == _pc_observation(pc) == (expected, "µg/mL", blq, .01)
+
+
+@pytest.mark.parametrize("mismatch", [{"LLOQ": "11"}, {"CENS": "1", "LIMIT": "11"}])
+def test_legacy_and_standard_limits_disagree_after_converting_their_units(mismatch):
+    from tools.make_analysis_inputs import _pc_observation
+
+    row = {"DV": "20", "DV_UNIT": "ng/mL", "PCSTRESN": "", "PCSTRESU": "µg/mL", "PCLLOQ": ".010", **mismatch}
+    with pytest.raises(ValueError, match="Conflicting PC censoring limits"):
+        _pc_result(20, "ng/mL", None, sample=row, field="DV")
+    with pytest.raises(ValueError, match="Conflicting PC censoring limits"):
+        _pc_observation(row)

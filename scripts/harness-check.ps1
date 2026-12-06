@@ -31,6 +31,7 @@ function Clear-HarnessJunk {
 Clear-HarnessJunk
 
 Invoke-PythonStep -Name "validate_library" -StepArgs @("tools/validate_library.py", ".")
+Invoke-PythonStep -Name "dose citations" -StepArgs @("tools/export_dose_citations.py", "--check")
 Invoke-PythonStep -Name "codex_harness_check" -StepArgs @("tools/codex_harness_check.py", ".")
 
 $env:PYTHONDONTWRITEBYTECODE = "1"
