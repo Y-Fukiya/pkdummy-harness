@@ -34,10 +34,10 @@ def spec_lloq(spec: dict[str, Any]) -> tuple[float, str] | None:
 
 
 def lloq_for_unit(lloq: tuple[float, str] | None, unit: str) -> float | None:
-    limit, limit_unit = lloq or (None, "")
-    if limit_unit and limit_unit.casefold() != unit.casefold():
-        raise ValueError(f"Assay LLOQ unit {limit_unit!r} differs from concentration unit {unit!r}.")
-    return limit
+    if lloq is None:
+        return None
+    limit, limit_unit = lloq
+    return converted_concentration(limit, limit_unit or unit, unit)
 
 
 def _flag_is_set(value: Any) -> bool:
@@ -90,19 +90,24 @@ def converted_concentration(value: float, source: str, target: str) -> float:
     return result
 
 
-def pc_limit(row: dict[str, Any], unit: str) -> float | None:
-    """Read a retained PC limit from the standard or analysis censoring columns."""
+def pc_limit(row: dict[str, Any], unit: str, *, assay_limit: float | None = None) -> float | None:
+    """Reconcile sample limits and qualifiers in the reported concentration unit."""
     limits = []
     for key in ("PCLLOQ", "LLOQ", "LIMIT"):
-        value = row.get(key) or row.get(key.lower())
-        if value is None or not str(value).strip() or (key == "LIMIT" and not is_censored_result(row)):
+        if key == "LIMIT" and not is_censored_result(row):
             continue
-        if key != "PCLLOQ" and re.fullmatch(r"[+]?0+(?:\.0*)?", str(value).strip()):
-            continue  # Unused legacy LIMIT/LLOQ on an analysis record.
-        limits.append(positive_number(value, key))
+        for field in (key, key.lower()):
+            value = row.get(field)
+            if value is None or not str(value).strip():
+                continue
+            if key != "PCLLOQ" and re.fullmatch(r"\+?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?", str(value).strip(), re.I):
+                continue  # Unused legacy LIMIT/LLOQ on an analysis record.
+            limits.append(positive_number(value, field))
     if limits and any(not math.isclose(value, limits[0], rel_tol=1e-12, abs_tol=0) for value in limits[1:]):
         raise ValueError(f"Conflicting PC censoring limits: {limits} {unit}")
-    return measured_limit(row, unit, limits[0] if limits else None)
+    if assay_limit is not None:
+        limits.append(assay_limit)
+    return measured_limit(row, unit, max(limits, default=None))
 
 
 def measured_limit(row: dict[str, Any], unit: str, declared: float | None = None) -> float | None:

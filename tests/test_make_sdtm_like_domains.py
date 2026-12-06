@@ -865,6 +865,25 @@ def test_retained_original_only_result_keeps_its_unit(tmp_path):
     assert (retained["AVAL"], retained["AVALU"]) == ("0.125", "mg/L")
 
 
+@pytest.mark.parametrize("field", ["PCTPT", "DOSE_PHASE"])
+def test_skeleton_fill_respects_explicit_predose_or_postdose(tmp_path, field):
+    samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
+    write_clinical_samples(samples)
+    write_spec(spec)
+    sample = read_csv(samples)[0]
+    sample.update(TPT="Post-dose", DOSE_PHASE="POSTDOSE", DV="5")
+    write_csv(samples, [sample], list(sample))
+    row = {"USUBJID": sample["USUBJID"], "TIME_H": "0", field: "Pre-dose"}
+    write_csv(skeleton, [row], list(row))
+    args = dict(clinical_samples_csv=samples, spec_yml=spec, pc_csv=skeleton, out_dir=tmp_path / "out")
+    with pytest.raises(ValueError, match="pre-dose and post-dose"):
+        make_sdtm_like_domains(**args)
+    row[field] = "Post-dose"
+    write_csv(skeleton, [row], list(row))
+    pc = read_csv(make_sdtm_like_domains(**args).files["PC"])[0]
+    assert (pc["PCSTRESN"], pc["DOSE_PHASE"]) == ("5", "POSTDOSE")
+
+
 def test_skeleton_matching_intersects_all_resolved_keys(tmp_path):
     samples, spec, skeleton = [tmp_path / name for name in ("samples.csv", "spec.yml", "PC.csv")]
     write_clinical_samples(samples)

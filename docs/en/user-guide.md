@@ -464,6 +464,8 @@ When ADPC contains several concentration units (`AVALU`), the script converts va
 
 Single-dose `AUC0TL` spans the included concentration at dosing (0 h) through the last positive concentration (`TLAST`). Subsequent zero measurements add no area. When the 0 h concentration is unavailable, `AUC0TL`, `AUC0INF`, and `AUCEXTRAP` are empty. Cmax, Tmax, and terminal half-life use the available postdose measurements. Negative-time measurements appear in the plots and are excluded from the single-dose estimates.
 
+The single-dose long and wide tables and subject count include everyone with a concentration record. Subjects with all measurements missing or censored have `N_OBS=0` and blank PK estimates. Plots use only included measurements. If no subject has a usable concentration, the script reports an error.
+
 ```bash
 # Single dose
 Rscript tools/make_adnca.R \
@@ -649,6 +651,7 @@ The following details affect interpretation.
 - The drug-specific parameters used by this Python demo primarily come from `model.theta`. The spec's `iiv` and `residual` blocks serve the mrgsolve runner. Any further implementation must specify whether a value such as `iiv.eta` is a variance or a CV before transforming it.
 - The default oral pre-dose value is DV=0/MDV=0. Set `--predose-mdv1` in `run_workflow.py` or `sample_clinical_timepoints.py` to retain the observation at nominal zero while flagging it MDV=1 in PopPK.
 - Set `assay.lloq` in new specs. A top-level `lloq` and the compatibility keys `model.assay.lloq` and `model.lloq` are also read. The PC fixture records the assay limit in PCLLOQ. PopPK BLQ rows carry BLQ=1, MDV=1, CENS=1 and LIMIT=LLOQ. The NONMEM/nlmixr2 adapters pass CENS and LIMIT to the external model. Verify the likelihood and selection of censored records in the receiving control stream.
+- The assay limit is converted to the reported concentration unit using supported mass-per-volume units. Positive limits in `PCLLOQ`, `LLOQ` and, for censored rows, `LIMIT` must agree within the same sample. Legacy zero values in `LLOQ` and `LIMIT` indicate an unspecified limit.
 - For a measured BLQ sample, PCORRES and PCSTRESC give the result in the original and standard units. In the aciclovir example both are `<50` ng/mL. PCSTRESN, PCSTAT and PCREASND are blank. PCBLFL=Y identifies the pre-first-dose baseline. The default PopPK record has blank DV and MDV=1 with CENS and LIMIT retained. Adapt observation inclusion and the likelihood to the receiving model before M3 estimation. [Aciclovir BLQ example]({{ '/en/features/' | relative_url }}#blq).
 - The demo generator accepts oral/po/sc/im/iv/iv_bolus/iv_infusion. SC and IM use the same simplified first-order absorption as oral dosing. Unsupported routes raise an error.
 - For independently simulated concentrations, pass the runner's `sim_full.csv` to the appropriate post-simulation workflow.

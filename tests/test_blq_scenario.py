@@ -71,8 +71,42 @@ def test_source_referenced_blq_scenario(tmp_path):
 
 def test_threshold_is_strict_and_has_concentration_units():
     assert _pc_result(50.0, "ng/mL", (50.0, "ng/mL"))["PCSTRESN"] == "50"
-    with pytest.raises(ValueError, match="differs from concentration unit"):
-        _pc_result(0.1, "µg/mL", (50.0, "ng/mL"))
+    assert _pc_result(0.05, "µg/mL", (50.0, "ng/mL"))["PCSTRESN"] == "0.05"
+    assert _pc_result(0.025, "µg/mL", (50.0, "ng/mL"))["PCORRES"] == "<0.05"
+    with pytest.raises(ValueError, match="Unsupported concentration unit"):
+        _pc_result(0.1, "µg/mL", (50.0, "IU/mL"))
+
+
+def test_unused_legacy_zero_does_not_mask_a_sample_limit():
+    from tools.validate_simulation import compute_subject_metrics
+
+    rows = [{"ID": "1", "time": t, "CP": 64 * 0.5**t, "PCLLOQ": 12} for t in range(8)]
+    expected = compute_subject_metrics(rows)["1"]
+    assert expected.tlast_h == 2 and expected.auc0_inf is None and expected.half_life_h is None
+    for row in rows:
+        row["LLOQ"] = "0.00E+00"
+    assert compute_subject_metrics(rows)["1"] == expected
+    assert _pc_result(8, "ng/mL", None, sample=rows[3])["PCORRES"] == "<12"
+
+
+@pytest.mark.parametrize(("limits", "error"), [
+    ({"PCLLOQ": 0}, "finite positive"), ({"LLOQ": -1}, "finite positive"),
+    ({"PCLLOQ": "NaN"}, "finite positive"), ({"LLOQ": "inf"}, "finite positive"),
+    ({"LLOQ": 2, "PCLLOQ": 3}, "Conflicting PC"),
+    ({"PCLLOQ": 2, "LIMIT": 3, "CENS": 1}, "Conflicting PC"),
+    ({"PCLLOQ": 2, "PCORRES": "<3"}, "disagrees"),
+])
+def test_validation_and_pc_export_reject_invalid_sample_limits(limits, error):
+    from tools.assay import pc_limit
+    from tools.validate_simulation import compute_subject_metrics
+
+    row = {"ID": "1", "time": 1, "CP": 5, **limits}
+    with pytest.raises(ValueError, match=error):
+        compute_subject_metrics([row])
+    with pytest.raises(ValueError, match=error):
+        _pc_result(5, "ng/mL", None, sample=row)
+    with pytest.raises(ValueError, match=error):
+        pc_limit(row, "ng/mL")
 
 
 def test_assay_override_rejects_wrong_drug_or_unit():

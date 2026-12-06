@@ -26,13 +26,13 @@ from typing import Any
 import yaml
 
 try:
-    from assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
-    from pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
+    from assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
+    from pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from dose_regimen import positive_number, validate_dose_reference
     from export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 except ModuleNotFoundError:
-    from tools.assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measured_limit, measurement_text, pc_limit
-    from tools.pc_timing import collection_time, finite_hours, format_duration, timestamp, timestamp_resolution_s
+    from tools.assay import is_censored_result, is_missing_observation, is_not_done, spec_lloq, lloq_for_unit, measurement_text, pc_limit
+    from tools.pc_timing import collection_time, dose_phase, finite_hours, format_duration, timestamp, timestamp_resolution_s
     from tools.dose_regimen import positive_number, validate_dose_reference
     from tools.export_fixture_context import CONTEXT_FIELDS, attach_context, resolve_fixture_context, validate_context
 
@@ -210,22 +210,17 @@ def _arm_infusion_h(spec: dict[str, Any], arm: str) -> float:
 
 
 def _is_predose(row: dict[str, Any]) -> bool:
-    phase = row.get("DOSE_PHASE") or row.get("PCTPT") or row.get("TPT") or ""
-    return "PREDOSE" in str(phase).upper().replace("-", "").replace(" ", "")
+    phase = dose_phase(row.get("DOSE_PHASE")) or dose_phase(row.get("PCTPT") or row.get("TPT"))
+    return phase == "PREDOSE"
 
 
 def _pc_result(
     conc: float | None, unit: str, lloq: tuple[float, str] | None, *, sample: dict[str, str] | None = None,
 ) -> dict[str, str]:
     row = sample or {}
-    limit = lloq_for_unit(lloq, unit)
+    limit = pc_limit(row, unit, assay_limit=lloq_for_unit(lloq, unit))
     not_done = is_not_done(row)
     censored = not not_done and is_censored_result(row)
-    row_limit = _row_value_case_insensitive(row, ["PCLLOQ", "LLOQ"] + (["LIMIT"] if censored else []))
-    if row_limit and _to_float(row_limit) != 0:
-        limit = max(limit or 0, positive_number(row_limit, "sample LLOQ"))
-    if censored:
-        limit = measured_limit(row, unit, limit)
     # The fixture can deliberately exclude a measured predose zero with MDV=1.
     # In other MDV rows a numeric placeholder does not represent a measurement.
     excluded = is_missing_observation(row)
@@ -810,6 +805,11 @@ def _fill_existing_pc_skeleton(
         sample = clinical_rows[next(iter(candidates))] if len(candidates) == 1 else None
         if filling and sample is not None:
             _check_fill_times(row, sample, study_start, doses)
+            phases = {dose_phase(value) for value in (
+                row.get("DOSE_PHASE"), row.get("PCTPT"), sample.get("DOSE_PHASE"), sample.get("TPT"),
+            )}
+            if {"PREDOSE", "POSTDOSE"}.issubset(phases):
+                raise ValueError(f"Existing PC keys conflict for {row['USUBJID']}: pre-dose and post-dose collections differ")
         if sample is not None and _is_blank(row.get("NOMTIME_H")) and not _is_blank(sample.get("NOMTIME_H")):
             out_fields = _ensure_fields(out_fields, ["NOMTIME_H"])
             row["NOMTIME_H"] = sample["NOMTIME_H"]
@@ -859,7 +859,10 @@ def _fill_existing_pc_skeleton(
                     elif field.upper() in {"LIMIT", "LLOQ"}:
                         row[field] = result["PCLLOQ"]
             for field in phase_fields:
-                row[field] = sample.get(field, "")
+                if field == "DOSE_PHASE" and dose_phase(row.get(field)):
+                    row[field] = dose_phase(row[field])
+                else:
+                    row[field] = sample.get(field, "")
             if _is_blank(row.get("PCTPT")) and sample.get("TPT"):
                 out_fields = _ensure_fields(out_fields, ["PCTPT"])
                 row["PCTPT"] = sample["TPT"]

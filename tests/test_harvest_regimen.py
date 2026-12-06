@@ -366,6 +366,7 @@ def test_spl_point_estimate_with_dispersion_and_between_group_difference(tmp_pat
 
 @pytest.mark.parametrize("statement", [
     "Absolute oral bioavailability of midazolam was 80%. The bioavailability of the study drug was not measured.",
+    "For midazolam, absolute oral bioavailability was 80%. The bioavailability of candidate was not measured.",
     "Absolute oral bioavailability was 60% of that with solution.",
     "<table><tr><th>Parameter</th><th>Mean</th><th>Unit</th></tr>"
     "<tr><td>Absolute oral bioavailability of midazolam</td><td>80</td><td>%</td></tr></table>",
@@ -380,6 +381,7 @@ def test_other_drug_or_formulation_comparison_cannot_set_f1(tmp_path, monkeypatc
 @pytest.mark.parametrize("f_text", [
     "Absolute oral bioavailability was 40% (95% confidence interval 35% to 45%).",
     "Absolute oral bioavailability of namedparent was .4.",
+    "For namedparent, absolute oral bioavailability was 40%.",
 ])
 def test_named_parent_and_point_estimate_can_parameterize_the_fixture(tmp_path, monkeypatch, f_text):
     body = "Systemic clearance of namedparent was 5 L/h. Systemic volume of distribution of namedparent was 20 L. " + f_text
@@ -465,7 +467,8 @@ def test_adult_demographics_in_table_cells(tmp_path, monkeypatch, population, el
 
 
 @pytest.mark.parametrize("statement", ["40% greater following administration with food",
-                                      "40% of the value obtained with oral solution"])
+                                      "40% of the value obtained with oral solution",
+                                      "40% below baseline after coadministration with the inhibitor"])
 def test_f_change_cannot_be_used_as_absolute_f(tmp_path, monkeypatch, statement):
     body = "Systemic clearance was 5 L/h. Systemic volume of distribution was 20 L. Absolute oral bioavailability was " + statement + "."
     code, result = run_spl_job(tmp_path, monkeypatch, body)
@@ -475,7 +478,8 @@ def test_f_change_cannot_be_used_as_absolute_f(tmp_path, monkeypatch, statement)
 
 @pytest.mark.parametrize("heading1,heading2", [("Study day 1", "Study day 10"),
                                               ("Treatment: tablet alone", "Treatment: tablet plus inhibitor"),
-                                              ("Dose: 10 mg", "Dose: 100 mg")])
+                                              ("Dose: 10 mg", "Dose: 100 mg"),
+                                              ("Day 1, candidate alone", "Day 1, candidate plus inhibitor")])
 @pytest.mark.parametrize("in_caption", [False, True])
 def test_scope_on_table_or_value_heading_is_applied_to_each_row(tmp_path, monkeypatch, heading1, heading2, in_caption):
     def single_value(heading, parameter, value, unit):
@@ -489,3 +493,49 @@ def test_scope_on_table_or_value_heading_is_applied_to_each_row(tmp_path, monkey
     assert code == 2 and not (tmp_path / "drugs/candidate").exists()
     code, job = run_spl_job(tmp_path, monkeypatch, cl + correct_v)
     assert code == 0 and (job["pk"]["clearance"]["value"], job["pk"]["volume"]["value"]) == (5, 20)
+
+@pytest.mark.parametrize("group", ["Population", "Subject group"])
+def test_disjoint_adult_groups_cannot_supply_half_a_pair_each(tmp_path, monkeypatch, group):
+    body = stratified_spl(group, [("CL/F", "Healthy adult male volunteers", "5", "L/h"),
+                                 ("V/F", "Healthy adult female volunteers", "20", "L")])
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 2 and "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
+    assert not (tmp_path / "drugs/candidate").exists()
+
+
+@pytest.mark.parametrize("clearance_dose,expected", [(10, 0), (100, 2)])
+def test_text_estimates_must_match_the_job_and_each_other(tmp_path, monkeypatch, clearance_dose, expected):
+    body = f"After a {clearance_dose} mg dose, CL/F was 2 L/h. After a 10 mg dose, V/F was 20 L."
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == expected
+    if code:
+        assert "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
+        assert not (tmp_path / "drugs/candidate").exists()
+    else:
+        assert (job["pk"]["clearance"]["value"], job["pk"]["volume"]["value"]) == (2, 20)
+
+
+@pytest.mark.parametrize("table_first", [False, True])
+def test_matching_table_survives_other_dose_narrative(tmp_path, monkeypatch, table_first):
+    table = stratified_spl("Dose (mg)", [("CL/F", "10", "5", "L/h"), ("V/F", "10", "20", "L")])
+    other_dose = "After a 100 mg dose, CL/F was 2 L/h."
+    body = table + other_dose if table_first else other_dose + table
+    code, job = run_spl_job(tmp_path, monkeypatch, body)
+    assert code == 0
+    assert (job["pk"]["clearance"]["value"], job["pk"]["volume"]["value"]) == (5, 20)
+    folder = tmp_path / "drugs/candidate"
+    assert yaml.safe_load((folder / "targets.yml").read_text(encoding="utf-8"))["targets"]["auc"]["value"] == 2000
+    pk = yaml.safe_load((folder / "pk.yml").read_text(encoding="utf-8"))
+    assert other_dose in pk["pk_raw"]["text"]
+
+
+@pytest.mark.parametrize("reported_cl,expected", [(5, 0), (2, 2)])
+def test_matching_dose_prose_and_table_estimates_must_agree(tmp_path, monkeypatch, reported_cl, expected):
+    table = stratified_spl("Dose (mg)", [("CL/F", "10", "5", "L/h"), ("V/F", "10", "20", "L")])
+    code, job = run_spl_job(tmp_path, monkeypatch, f"After a 10 mg dose, CL/F was {reported_cl} L/h." + table)
+    assert code == expected
+    if code:
+        assert "UNRESOLVED_STUDY_CONDITIONS" in job["reason_codes"]
+        assert not (tmp_path / "drugs/candidate").exists()
+    else:
+        assert job["pk"]["clearance"]["value"] == 5

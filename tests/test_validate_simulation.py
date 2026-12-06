@@ -492,9 +492,10 @@ def test_recorded_solver_absolute_amount_floor_is_converted_per_subject(tmp_path
     assert result.subject_metrics["2"].tlast_h == 4
 
 
-def test_iv_bolus_right_limit_is_used_for_model_auc_and_peak_only():
+@pytest.mark.parametrize("phase", ["PREDOSE", "Pre-dose"])
+def test_iv_bolus_right_limit_is_used_for_model_auc_and_peak_only(phase):
     rows = [{"ID": "1", "time": t, "CP": c} for t, c in enumerate([0, 50, 25, 12.5])]
-    rows[0].update(DOSE_PHASE="PREDOSE", IPRED_0PLUS=100)
+    rows[0].update(DOSE_PHASE=phase, IPRED_0PLUS=100)
     m = compute_subject_metrics(rows)["1"]
     assert m.cmax == 100 and m.tmax_h == 0
     assert m.auc0_last == pytest.approx(131.25)

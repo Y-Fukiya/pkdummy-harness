@@ -19,17 +19,19 @@ from typing import Any
 import yaml
 
 try:
-    from .assay import is_censored_result, is_missing_observation, spec_lloq
+    from .assay import is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
     from .dose_regimen import positive_number
     from .nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from .pharmacology_review import normalize_route
+    from .pc_timing import dose_phase
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from .simulation_assessment import uses_held_clearance_assumption
 except ImportError:  # direct script invocation
-    from assay import is_censored_result, is_missing_observation, spec_lloq
+    from assay import is_censored_result, is_missing_observation, lloq_for_unit, pc_limit, spec_lloq
     from dose_regimen import positive_number
     from nca_units import auc_multiplier, concentration_multiplier, hours_per_unit, simulation_time_hours, simulation_time_scale
     from pharmacology_review import normalize_route
+    from pc_timing import dose_phase
     from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
     from simulation_assessment import uses_held_clearance_assumption
 
@@ -278,11 +280,13 @@ def compute_subject_metrics(
     *,
     tolerances: SimulationTolerances | None = None,
     assay_lloq: float | None = None,
+    concentration_unit: str | None = None,
     solver_amount_floor_scaled: float | None = None,
 ) -> dict[str, SubjectMetrics]:
     tolerances = tolerances or SimulationTolerances()
     if assay_lloq is not None and (not math.isfinite(assay_lloq) or assay_lloq < 0):
         raise ValueError("assay LLOQ must be finite and non-negative")
+    concentration_unit = concentration_unit or infer_concentration_unit(rows)
     time_scale = simulation_time_scale(rows)
     solver_floors: dict[str, float] = {}
     grouped: dict[str, dict[float, tuple[float | None, float]]] = {}
@@ -296,6 +300,7 @@ def compute_subject_metrics(
         if sid and sid not in grouped:
             grouped[sid] = {}
     for sid, time_h, row in simulation_observations(rows, time_scale):
+        limit = pc_limit(row, concentration_unit, assay_limit=assay_lloq)
         if time_h < 0:
             continue  # These single-dose metrics start at the dose time (0 h).
         observations = grouped[sid]
@@ -310,14 +315,13 @@ def compute_subject_metrics(
         conc = _concentration(row)
         # Synthetic single-bolus model profile has a right limit at t=0.
         # Keep the raw predose observation unchanged.
-        if time_h == 0 and row.get("DOSE_PHASE") == "PREDOSE":
+        if time_h == 0 and dose_phase(row.get("DOSE_PHASE")) == "PREDOSE":
             right_limit = _to_float(row.get("IPRED_0PLUS"))
             if right_limit is not None and right_limit > 0:
                 conc = right_limit
         if is_censored_result(row):
             conc = None
-        limit = _to_float(_row_value_case_insensitive(row, ["LLOQ", "PCLLOQ"])) or 0.0
-        observations[time_h] = (conc, max(limit, assay_lloq or 0.0))
+        observations[time_h] = (conc, limit or 0.0)
 
     metrics = {}
     for sid, observations in grouped.items():
@@ -648,11 +652,7 @@ def _cl_auc_factor(pk: dict[str, Any], targets: dict[str, Any], spec: dict[str, 
 
 
 def _assay_limit(spec: dict[str, Any], concentration_unit: str) -> float | None:
-    assay = spec_lloq(spec)
-    if assay is None:
-        return None
-    value, unit = assay
-    return value * concentration_multiplier(concentration_unit) / concentration_multiplier(unit or concentration_unit)
+    return lloq_for_unit(spec_lloq(spec), concentration_unit)
 
 
 def validate_simulation(
@@ -712,6 +712,7 @@ def validate_simulation_rows(
         # The current R runner treats 10*atol as its absolute amount noise band.
         scaled_floor = 10.0 * solver_atol * multiplier
     subject_metrics = compute_subject_metrics(rows, tolerances=tolerances, assay_lloq=assay_lloq,
+                                              concentration_unit=concentration_unit,
                                               solver_amount_floor_scaled=scaled_floor)
     return compare_subject_metrics(
         subject_metrics, pk, targets, spec=spec, concentration_unit=concentration_unit,

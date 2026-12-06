@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
-from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, is_reference_population
+from .pk_extract import CL_KW, CL_UNIT, V_KW, V_UNIT, NUM, PM, RANGE, is_reference_population, source_dose_mg, study_conditions
 
 import requests
 from lxml import etree
@@ -73,37 +73,6 @@ class _StudyRow:
     conditions: tuple[tuple[str, str | Decimal], ...]
     parameter: str
     estimate: tuple[str, str | Decimal, str]
-
-
-def _dose_mg_from_column(header: str, cell: str) -> Optional[Decimal]:
-    """Match an absolute dose. A bare number needs an explicit mass unit in the heading."""
-    number = re.fullmatch(rf"({NUM})\s*(mg|mcg|[µμu]g|g)?", cell.strip(), re.I)
-    heading = re.fullmatch(
-        r"(?:(?:single|oral|administered|study|nominal) )?(?:dose|dosage|strength)"
-        r"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*(mg|mcg|[µμu]g|g)\s*[)\]]?)?", header.strip(), re.I
-    )
-    if not number or not heading:
-        return None
-    factors = {"g": Decimal(1000), "mg": Decimal(1), "mcg": Decimal("0.001"),
-               "ug": Decimal("0.001"), "µg": Decimal("0.001"), "μg": Decimal("0.001")}
-    scales = {factors[u.lower()] for u in (number[2], heading[1]) if u}
-    return Decimal(number[1]) * scales.pop() if len(scales) == 1 else None
-
-
-def _heading_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Decimal]]]:
-    """Study qualifiers printed once for a whole table or estimate column."""
-    terms = []
-    for match in re.finditer(r"\b(day|visit|period)\s*[:#]?\s*(\d+)\b", text, re.I):
-        terms.append((match[1].casefold(), match[2]))
-    for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
-                             r"\s*[:=]\s*([^(),;]+)", text, re.I):
-        terms.append((match[1].casefold(), match[2].strip().casefold()))
-    if re.search(r"\b(?:monotherapy|alone|plus|co[- ]?administ\w*|concomitant|steady[- ]state)\b", text, re.I) and not terms:
-        terms.append(("study_context", text.strip().casefold()))
-    # An unlabeled mass (e.g. 10 mg), unlike a bare 10, carries its own units.
-    doses = {_dose_mg_from_column("Dose", match[0]) for match in re.finditer(
-        rf"(?<![\w.]){NUM}\s*(?:mg|mcg|[µμu]g|g)\b(?:\s*/\s*[a-z0-9]+)?", text, re.I)}
-    return terms, doses
 
 
 def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool = True, *,
@@ -242,7 +211,7 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         heading_terms = []
         heading_doses = set()
         for heading in (caption, column):
-            terms, amounts = _heading_conditions(heading)
+            terms, amounts = study_conditions(heading)
             heading_terms.extend(terms)
             heading_doses.update(amounts)
         mean_with_sd = bool(mean_sd_header.search(column))
@@ -266,8 +235,8 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
                 continue
             if any(j >= len(row) or not row[j] for j in dose_columns + condition_columns):
                 continue
-            conditions = [*heading_terms, *((headers[j].casefold(), row[j].casefold()) for j in condition_columns)]
-            doses = {_dose_mg_from_column(headers[j], row[j]) for j in dose_columns}
+            conditions = [*heading_terms, *((headers[j].casefold(), row[j].casefold()) for j in population_columns + condition_columns)]
+            doses = {source_dose_mg(headers[j], row[j]) for j in dose_columns}
             doses.update(heading_doses)
             if doses:
                 if None in doses or len(doses) != 1:
@@ -392,7 +361,8 @@ def extract_relevant_text_from_spl_xml(xml_bytes: bytes, only_pk_sections: bool 
         for row in lines:
             if isinstance(row, _StudyRow):
                 if unique_group and (not row.parameter or complete_pair):
-                    output.append(row.text)
+                    # The pair selector keeps these qualified estimates together when prose is also present.
+                    output.append("MATCHED_" + row.text if row.parameter else row.text)
                 else:
                     output.append("[[SPL_STUDY_CONDITIONS_FOR_REVIEW]]")
             else:

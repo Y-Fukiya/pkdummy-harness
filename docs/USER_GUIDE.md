@@ -456,6 +456,8 @@ ADPCの濃度単位（`AVALU`）が混在する場合は、`NCA_INPUT.csv` と�
 
 単回の `AUC0TL` は、投与時刻（0 h）の定量可能な濃度から最終陽性濃度の時刻（`TLAST`）までを積分します。投与後に実測された濃度0だけが続く区間は加算しません。0 hの濃度が欠測なら `AUC0TL`、`AUC0INF`、`AUCEXTRAP` は空欄となり、利用できる投与後データからCmax・Tmax・終末半減期を求めます。負の時刻の濃度はプロットに残し、単回の計算から除外します。
 
+濃度レコードがある被験者は、全時点が欠測または定量下限未満でも、単回のlong表・wide表と被験者数に残ります。その場合は `N_OBS=0`、PK指標は空欄です。プロットは採用できる濃度だけを使い、全員の全測定が利用できない場合はエラーで終了します。
+
 ```bash
 # 単回投与
 Rscript tools/make_adnca.R \
@@ -641,6 +643,7 @@ outputs/demo_set_config/
 - demo generatorが消費する薬剤固有PKは主に `model.theta` です。`iiv` と `residual` は外部mrgsolve runner向けのspec情報で、demo単体では薬剤固有のIIV/residual errorとしては消費しません。将来配線する場合は、`iiv.eta` を分散（omega squared）として扱うのかCVとして扱うのかを明示してから変換してください。
 - 経口predoseの既定は `DV=0/MDV=0` です。`run_workflow.py` または `sample_clinical_timepoints.py` で `--predose-mdv1` を指定すると、名目0時間の観測を残したままPopPK側で `MDV=1` にできます。
 - `assay.lloq` または top-level `lloq` をspecへ追加すると、限定版PCに 測定下限 `PCLLOQ` が出ます。`model.assay.lloq` / `model.lloq` も互換フォールバックとして読みますが、新規specでは `assay.lloq` を使ってください。PopPK smoke inputではBLQ観測に `BLQ=1`, `MDV=1`, `CENS=1`, `LIMIT=LLOQ` を付けます。NONMEM/nlmixr2 adapterにも `CENS/LIMIT` が流れるため、外部control stream側でM3 likelihoodへ接続できます。
+- 測定下限の単位が濃度と異なる場合は、対応する質量／体積単位間で換算します。同じ採血行の `PCLLOQ`、`LLOQ`、BLQ時の `LIMIT` に正値を併記する場合は一致が必要です。旧形式の `LLOQ=0` と `LIMIT=0` は未指定として扱います。
 - 測定済みのBLQでは `PCORRES` と `PCSTRESC` に `<50` などの結果を記録し、`PCSTRESN`、`PCSTAT`、`PCREASND` は空欄にします。`PCBLFL=Y` は初回投与前のベースラインだけに付きます。PopPKのBLQ行はDV空欄・MDV=1で除外し、CENSとLIMITで打ち切り情報を保持します。M3での利用は受け取り側の入力・尤度規約に合わせます。[アシクロビルの実行例]({{ '/features/' | relative_url }}#blq)
 - demo generatorは `oral/po/sc/im/iv/iv_bolus/iv_infusion` に対応します。SC/IMは経口と同じ一次吸収式を使う軽量fixtureです。その他の未対応経路は、吸収相なしbolusへ黙って落とさずエラーにします。
 - mrgsolve runnerの代替ではありません。実運用に近いシミュレーションデモでは、外部runnerで作った `sim_full.csv` を `run_workflow.py` に渡してください。

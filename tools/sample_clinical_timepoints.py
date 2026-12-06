@@ -12,7 +12,6 @@ import argparse
 import csv
 import math
 import random
-import re
 import sys
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -23,10 +22,12 @@ from typing import Iterable, Literal
 if __package__:
     from .assay import is_censored_result, is_missing_observation, is_not_done
     from .nca_units import simulation_time_hours, simulation_time_scale
+    from .pc_timing import dose_phase
     from .simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 else:
     from assay import is_censored_result, is_missing_observation, is_not_done
     from nca_units import simulation_time_hours, simulation_time_scale
+    from pc_timing import dose_phase
     from simulation_rows import simulation_event_id, simulation_observations, simulation_subject_id
 
 
@@ -457,11 +458,14 @@ def sample_clinical_timepoints(
             )
             sampled["NOMTIME_H"] = _format_float(point.nominal_time_h)
             sampled["TIME_H"] = actual_time
-            phase = sampled.get("DOSE_PHASE")
+            source_phase = dose_phase(sampled.get("DOSE_PHASE"))
             label = point.tpt
-            declared_phase = re.search(r"\b(pre|post)[ -]?dose\b", label, re.IGNORECASE)
-            if declared_phase and phase in {"PREDOSE", "POSTDOSE"} and declared_phase[1].upper() + "DOSE" != phase:
-                raise ValueError(f"Schedule label {label!r} conflicts with DOSE_PHASE={phase} at {target_time:g} h")
+            label_phase = dose_phase(label)
+            if label_phase and source_phase and label_phase != source_phase:
+                raise ValueError(f"Schedule label {label!r} conflicts with DOSE_PHASE={source_phase} at {target_time:g} h")
+            phase = source_phase or label_phase
+            if phase and "DOSE_PHASE" in sampled:
+                sampled["DOSE_PHASE"] = phase
             if target_time == 0 and label == "0 h":
                 if phase == "PREDOSE" or (not phase and predose_mdv1):
                     label = "Pre-dose"
@@ -473,7 +477,7 @@ def sample_clinical_timepoints(
             missing = is_missing_observation(sampled)
             if missing:
                 not_done = is_not_done(sampled)
-                predose = "PREDOSE" in (phase or label).upper().replace("-", "").replace(" ", "")
+                predose = (phase or dose_phase(label)) == "PREDOSE"
                 for field, value in sampled.items():
                     if field.upper() in {"DV", "CONC", "AVAL", "PCSTRESN", "PCSTRESC", "PCORRES"}:
                         number = _to_float(value)

@@ -103,18 +103,18 @@ def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: 
     xml_bytes = fetch_spl_xml(setid)
     # Pass 1: PK sections only
     text_pk = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=True, drug_name=drug_name, dose_mg=dose_mg)
-    pk_pk = rescue_extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
+    pk_pk = rescue_extract_pk_from_text(text_pk, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
 
     # Pass 2: if still missing CL/V, broaden to all sections (sometimes CL/V is elsewhere)
     if not pk_pk.get("clearance") or not pk_pk.get("volume"):
         text_all = extract_relevant_text_from_spl_xml(xml_bytes, only_pk_sections=False, drug_name=drug_name, dose_mg=dose_mg)
-        pk_all = rescue_extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
-        # Merge, preferring pass-1 values and using pass-2 to fill gaps
+        pk_all = rescue_extract_pk_from_text(text_all, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
+        # The broad pass includes the PK sections. Keep its CL/V decision together.
         pk = {
-            "clearance": pk_pk.get("clearance") or pk_all.get("clearance"),
-            "volume": pk_pk.get("volume") or pk_all.get("volume"),
-            "clearance_basis": (pk_pk if pk_pk.get("clearance") else pk_all).get("clearance_basis"),
-            "volume_basis": (pk_pk if pk_pk.get("volume") else pk_all).get("volume_basis"),
+            "clearance": pk_all.get("clearance"),
+            "volume": pk_all.get("volume"),
+            "clearance_basis": pk_all.get("clearance_basis"),
+            "volume_basis": pk_all.get("volume_basis"),
             "half_life_h": pk_pk.get("half_life_h") or pk_all.get("half_life_h"),
             "bioavailability_frac": pk_pk.get("bioavailability_frac") or pk_all.get("bioavailability_frac"),
             "evidence": (pk_pk.get("evidence") or []) + (pk_all.get("evidence") or []),
@@ -138,7 +138,7 @@ def harvest_from_dailymed(drug_name: str, *, route: str = "oral", prefer_basis: 
         "pk": pk,
     }
 
-def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", pmid: Optional[str] = None, query: Optional[str] = None, retmax: int = 5) -> Dict[str, Any]:
+def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: str = "auto", pmid: Optional[str] = None, query: Optional[str] = None, retmax: int = 5, dose_mg: Optional[float] = None) -> Dict[str, Any]:
     # If pmid not provided, search
     if not pmid:
         term = query or f"{drug_name}[Title/Abstract] AND (pharmacokinetics OR clearance OR volume of distribution)"
@@ -161,7 +161,7 @@ def harvest_from_pubmed(drug_name: str, *, route: str = "oral", prefer_basis: st
         chosen = {"pmid": pmids[0], "via": "pubmed_abstract"}
         text = efetch_pubmed_abstract(pmids[0])
 
-    pk = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
+    pk = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
     pk = dict(pk)
     pk["diagnostics"] = {
         "via": chosen.get("via"),
@@ -309,7 +309,7 @@ def derive_reason_codes(
         missing.append("volume")
         codes.append("MISSING_VOLUME")
 
-    if any(item.get("reason") == "unresolved_study_conditions" for item in pk.get("evidence", [])):
+    if any(item.get("reason") in {"unresolved_study_conditions", "conflicting_study_estimates"} for item in pk.get("evidence", [])):
         codes.append("UNRESOLVED_STUDY_CONDITIONS")
 
     # Route-based hint
@@ -463,7 +463,7 @@ def main() -> int:
                 pmid = job["pubmed"].get("pmid")
                 query = job["pubmed"].get("query")
             try:
-                pm = harvest_from_pubmed(name, route=route, prefer_basis=prefer_basis, pmid=pmid, query=query, retmax=int(job.get("pubmed_retmax") or 5))
+                pm = harvest_from_pubmed(name, route=route, prefer_basis=prefer_basis, pmid=pmid, query=query, retmax=int(job.get("pubmed_retmax") or 5), dose_mg=dose_mg)
                 if not pm.get("ok"):
                     sources_meta.append({"type": "pubmed", "error": pm.get("error") or "unknown_error"})
                 else:

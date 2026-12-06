@@ -20,13 +20,13 @@ from typing import Any
 import yaml
 
 try:
-    from pc_timing import collection_time, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
+    from pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
     from assay import converted_concentration, is_censored_result, is_missing_observation, pc_limit, measurement_text
     from dose_regimen import MG_PER_UNIT
     from nca_units import concentration_multiplier, normalize_unit
     from export_fixture_context import CONTEXT_FIELDS, attach_context, inherit_fixture_context
 except ModuleNotFoundError:
-    from tools.pc_timing import collection_time, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
+    from tools.pc_timing import collection_time, dose_phase, exposure_hour, exposure_origin, finite_hours, timestamp, timestamp_resolution_s
     from tools.assay import converted_concentration, is_censored_result, is_missing_observation, pc_limit, measurement_text
     from tools.dose_regimen import MG_PER_UNIT
     from tools.nca_units import concentration_multiplier, normalize_unit
@@ -343,10 +343,10 @@ def _base_subject(
 
 def _observation_priority(phase: str, label: str, *, unmarked: int = 0) -> int:
     """Rank a collection against a simultaneous dose (rank 1) on the event clock."""
-    indication = _upper(phase or label).replace("-", "").replace(" ", "")
-    if "POSTDOSE" in indication:
+    indication = dose_phase(phase) or dose_phase(label)
+    if indication == "POSTDOSE":
         return 2
-    if "PREDOSE" in indication:
+    if indication == "PREDOSE":
         return 0
     return unmarked
 

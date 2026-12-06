@@ -256,6 +256,16 @@ def test_explicit_schedule_cannot_reverse_known_dose_phase(tmp_path, source_phas
     assert not out.exists()
 
 
+@pytest.mark.parametrize("phase", ["Post-dose", "post dose", ""])
+def test_explicit_postdose_kept_when_excluding_predose(tmp_path, phase):
+    raw, schedule, out = [tmp_path / name for name in ("raw.csv", "schedule.csv", "out.csv")]
+    raw.write_text(f"ID,TIME_H,DV,MDV,DOSE_PHASE\n1,0,5,0,{phase}\n")
+    schedule.write_text("NOMTIME_H,TPT\n0,Post-dose\n")
+    sample_clinical_timepoints(raw, out, schedule=load_schedule_csv(schedule), predose_mdv1=True)
+    row = read_csv(out)[0]
+    assert (row["DV"], row["MDV"], row["DOSE_PHASE"]) == ("5", "0", "POSTDOSE")
+
+
 @pytest.mark.parametrize("flags", [
     {"PCMDV": "1", "MDV": "0"},
     {"PCMDV": " ", "mdv": "1.0"},

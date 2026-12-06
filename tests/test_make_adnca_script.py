@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -207,6 +208,46 @@ def test_auc_starts_at_dose_and_ends_at_last_positive_concentration(tmp_path: Pa
     assert table["only_predose", "N_OBS"] == "0"
     assert all(table["only_predose", key] == "" for key in ("AUC0TL", "CMAX", "TMAX", "TLAST", "CLAST"))
 
+
+
+@pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")
+def test_single_adnca_retains_full_concentration_subject_population(tmp_path: Path) -> None:
+    fields = ["USUBJID", "ARM", "PARAMCD", "TIME_H", "AVAL", "AVALU", "PCSTAT", "CENS"]
+    quantified = [
+        dict(USUBJID="A01", ARM="A", PARAMCD="CONC", TIME_H=t, AVAL=v, AVALU="mg/L")
+        for t, v in [(0, 4), (1, 2), (2, 1)]
+    ]
+    excluded = [
+        dict(USUBJID="B02", PARAMCD="CONC", TIME_H=0, PCSTAT="NOT DONE"),
+        dict(USUBJID="B02", ARM="B", PARAMCD="CONC", TIME_H=2, AVAL=999, AVALU="unreported", CENS="1"),
+    ]
+    unrelated = dict(USUBJID="OTHER", PARAMCD="HEIGHT", TIME_H=0, AVAL=180, AVALU="cm")
+    earlier_missing = dict(quantified[0], ARM="screening", TIME_H=-1, AVAL="", PCSTAT="NOT DONE")
+    for label, records in (("reference", quantified), ("cohort", [earlier_missing] + quantified + excluded + [unrelated])):
+        path = tmp_path / label / "ADPC.csv"
+        write_csv(path, records, fields)
+        result = run_adnca(["--adpc", str(path), "--out-dir", str(path.parent)])
+        assert result.returncode == 0, result.stdout
+    out = tmp_path / "cohort"
+    long = read_csv(out / "ADNCA.csv")
+    assert {row["USUBJID"] for row in long} == {"A01", "B02"}
+    assert [row for row in long if row["USUBJID"] == "A01"] == read_csv(tmp_path / "reference/ADNCA.csv")
+    missing = {row["PARAMCD"]: row for row in long if row["USUBJID"] == "B02"}
+    assert len(missing) == 10 and all(row["ARM"] == "B" for row in missing.values())
+    assert missing["N_OBS"]["AVAL"] == "0" and all(row["AVAL"] == "" for k, row in missing.items() if k != "N_OBS")
+    assert missing["CMAX"]["AVALU"] == "mg/L" and missing["AUC0TL"]["AVALU"] == "mg*h/L"
+    wide = read_csv(out / "ADNCA_WIDE.csv")
+    assert len(wide) == 2 and {r["USUBJID"]: r["N_OBS"] for r in wide} == {"A01": "3", "B02": "0"}
+    assert yaml.safe_load((out / "ADNCA_MANIFEST.yml").read_text())["counts"] == {
+        "subjects": 2, "adnca_rows": 20, "adnca_wide_rows": 2, "concentration_rows": 3,
+    }
+    for name in ("concentration_profile_linear.png", "concentration_profile_log.png"):
+        assert (out / name).read_bytes() == (tmp_path / "reference" / name).read_bytes()
+
+    path = tmp_path / "unusable/ADPC.csv"
+    write_csv(path, excluded, fields)
+    result = run_adnca(["--adpc", str(path), "--out-dir", str(path.parent)])
+    assert result.returncode != 0 and "No usable concentration rows" in result.stdout
 
 
 @pytest.mark.skipif(not has_ggplot2(), reason="Rscript with ggplot2 is required")

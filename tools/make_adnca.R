@@ -139,21 +139,25 @@ concentration_scale <- function(unit) {
   value
 }
 
-profile_from_adpc <- function(adpc) {
+read_adpc_records <- function(path) {
+  d <- safe_read_csv(path)
   required <- c("USUBJID", "TIME_H")
-  missing <- setdiff(required, names(adpc))
+  missing <- setdiff(required, names(d))
   if (length(missing) > 0) stop(paste("ADPC.csv is missing:", paste(missing, collapse = ", ")), call. = FALSE)
-  if (!"AVAL" %in% names(adpc)) stop("ADPC.csv must contain AVAL.", call. = FALSE)
-  d <- adpc
+  if (!"AVAL" %in% names(d)) stop("ADPC.csv must contain AVAL.", call. = FALSE)
   d$USUBJID <- as.character(d$USUBJID)
-  d$TIME_H_NUM <- as_num(d$TIME_H)
-  d$CONC_NUM <- as_num(d$AVAL)
   if (any(is.na(d$USUBJID) | trimws(d$USUBJID) == "")) stop("ADPC.csv must contain non-empty USUBJID values.", call. = FALSE)
   if ("PARAMCD" %in% names(d)) {
     keep_param <- is.na(d$PARAMCD) | trimws(as.character(d$PARAMCD)) == "" | d$PARAMCD == "CONC"
     d <- d[keep_param, , drop = FALSE]
   }
+  d
+}
+
+profile_from_adpc <- function(d) {
   d <- d[!excluded_adpc_rows(d), , drop = FALSE]
+  d$TIME_H_NUM <- as_num(d$TIME_H)
+  d$CONC_NUM <- as_num(d$AVAL)
   if (any(!is.finite(d$TIME_H_NUM) | !is.finite(d$CONC_NUM))) {
     stop("ADPC.csv contains missing or non-finite TIME_H/AVAL values after MDV/BLQ filtering.", call. = FALSE)
   }
@@ -223,12 +227,12 @@ terminal_fit <- function(time, conc, min_points = 3) {
   list(lambda_z = lambda_z, half_life = log(2) / lambda_z, r2 = r2, n = length(chosen), last_idx = tail(chosen, 1))
 }
 
-subject_covariates <- function(d) {
+subject_covariates <- function(d, select_value = function(values) values[1]) {
   fields <- c("STUDYID", "SUBJID", "ARM", "ACTARM", "AGE", "SEX", "WT", "BSA", "DOSE_MG", "DOSE_UNIT", "ROUTE")
   fields <- intersect(fields, names(d))
   if (length(fields) == 0) return(data.frame(USUBJID = unique(d$USUBJID), stringsAsFactors = FALSE))
   pieces <- lapply(split(d, d$USUBJID), function(x) {
-    row <- x[1, fields, drop = FALSE]
+    row <- as.data.frame(lapply(x[fields], select_value), stringsAsFactors = FALSE)
     row$USUBJID <- x$USUBJID[[1]]
     row
   })
@@ -237,9 +241,10 @@ subject_covariates <- function(d) {
   out
 }
 
-single_nca <- function(adpc) {
-  profiles <- split(adpc, adpc$USUBJID)
-  covs <- subject_covariates(adpc)
+single_nca <- function(adpc, covs) {
+  # Explicit levels keep subjects with no quantified profile as empty groups.
+  profiles <- split(adpc, factor(adpc$USUBJID, levels = sort(covs$USUBJID)))
+  concentration_unit <- adpc$AVALU[[1]]
   rows <- list()
   for (usubjid in names(profiles)) {
     d <- profiles[[usubjid]][order(profiles[[usubjid]]$TIME_H_NUM), , drop = FALSE]
@@ -272,7 +277,7 @@ single_nca <- function(adpc) {
     )
     for (paramcd in names(metric_values)) {
       value <- metric_values[[paramcd]]
-      unit <- if (paramcd == "AUCEXTRAP") "%" else if (grepl("AUC", paramcd)) auc_unit(coalesce_col(d, "AVALU", "ng/mL")) else if (paramcd %in% c("CMAX", "CLAST")) first_non_missing(coalesce_col(d, "AVALU", "ng/mL")) else if (paramcd %in% c("TMAX", "TLAST", "HL_LAMZ")) "h" else if (paramcd == "N_OBS") "count" else "1/h"
+      unit <- if (paramcd == "AUCEXTRAP") "%" else if (grepl("AUC", paramcd)) auc_unit(concentration_unit) else if (paramcd %in% c("CMAX", "CLAST")) concentration_unit else if (paramcd %in% c("TMAX", "TLAST", "HL_LAMZ")) "h" else if (paramcd == "N_OBS") "count" else "1/h"
       rows[[length(rows) + 1]] <- data.frame(
         USUBJID = usubjid,
         PARAMCD = paramcd,
@@ -400,7 +405,7 @@ repeated_nca <- function(analysis_dir) {
   out <- do.call(rbind, rows)
   cov_path <- file.path(analysis_dir, "ADPC.csv")
   if (file.exists(cov_path)) {
-    adpc_profile <- profile_from_adpc(safe_read_csv(cov_path))
+    adpc_profile <- profile_from_adpc(read_adpc_records(cov_path))
     adpc_ids <- unique(as.character(adpc_profile$USUBJID))
     if (!setequal(ss_ids, adpc_ids)) stop("Repeated NCA summary subjects do not match ADPC subjects.", call. = FALSE)
     covs <- subject_covariates(adpc_profile)
@@ -548,10 +553,16 @@ main <- function() {
   if (mode == "repeated" && !repeated_available) stop("Repeated mode requires NCA_SS_SUMMARY.csv and TROUGH_SUMMARY.csv under --analysis-dir.", call. = FALSE)
   if (is.null(adpc_path) || !file.exists(adpc_path)) stop("ADPC.csv is required for concentration plots.", call. = FALSE)
 
-  adpc_raw <- safe_read_csv(adpc_path)
+  adpc_raw <- read_adpc_records(adpc_path)
   adpc <- profile_from_adpc(adpc_raw)
   if (mode == "single") {
-    adnca <- single_nca(adpc)
+    covs <- subject_covariates(adpc)
+    missing_subject <- !adpc_raw$USUBJID %in% covs$USUBJID
+    if (any(missing_subject)) {
+      excluded_records <- adpc_raw[missing_subject, , drop = FALSE]
+      covs <- rbind(covs, subject_covariates(excluded_records, select_value = first_non_missing))
+    }
+    adnca <- single_nca(adpc, covs)
   } else {
     adnca <- repeated_nca(analysis_dir)
   }

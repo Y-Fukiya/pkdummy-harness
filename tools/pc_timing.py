@@ -9,6 +9,12 @@ _NUMBER = r"(\d+(?:\.\d+)?)"
 _DURATION = re.compile(rf"([+-]?)PT(?:{_NUMBER}H)?(?:{_NUMBER}M)?(?:{_NUMBER}S)?")
 
 
+def dose_phase(value: object) -> str:
+    """Read an explicit pre-dose or post-dose designation from a phase or timepoint label."""
+    match = re.search(r"\b(pre|post)[ -]?dose\b", str(value or ""), re.IGNORECASE)
+    return match[1].upper() + "DOSE" if match else ""
+
+
 def finite_hours(value: object) -> float | None:
     try:
         hours = float(value)

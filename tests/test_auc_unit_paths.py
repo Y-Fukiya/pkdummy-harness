@@ -123,7 +123,7 @@ def test_analytical_generator_rejects_unit_inconsistent_with_numeric_multiplier(
 @pytest.mark.parametrize("legacy", [False, True])
 def test_analytical_units_survive_assay_and_poppk_exports(tmp_path: Path, legacy: bool):
     spec = _write(tmp_path, "spec_pk1_iv.yml",
-                  {**_BIOLOGIC_SPEC, "assay": {"lloq": {"value": 4, "unit": "ug/mL"}}})
+                  {**_BIOLOGIC_SPEC, "assay": {"lloq": {"value": 4000, "unit": "ng/mL"}}})
     sim = make_demo_sim_full(spec_yml=spec, out_csv=tmp_path / "sim.csv", n_subjects_override=1)
     if legacy:
         rows = read_csv_rows(sim)

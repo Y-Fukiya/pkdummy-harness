@@ -37,7 +37,7 @@ AUDIT_FILE = "DOSE_EVENT_AUDIT_20261202.csv"
 # summary, even when the source target describes another statistic.
 VIEWER_HALF_LIFE_STATISTIC = "median"
 METHOD_FILES = ("tools/build_shinylive_samples.py", "tools/mrgsolve_runner.R", "tools/validate_simulation.py",
-                "tools/pharmacology_review.py", "tools/assay.py", "tools/nca_units.py", "tools/dose_regimen.py",
+                "tools/pharmacology_review.py", "tools/assay.py", "tools/nca_units.py", "tools/dose_regimen.py", "tools/pc_timing.py",
                 "tools/export_fixture_context.py", "tools/simulation_assessment.py", "tools/simulation_rows.py",
                 "tools/__init__.py")
 

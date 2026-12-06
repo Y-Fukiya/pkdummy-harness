@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Optional, Dict, Any, List, Tuple
 
 from .pk_units import (
@@ -39,6 +40,44 @@ def normalize_text(text: str) -> str:
 NUM = r"(?:\d+(?:\.\d+)?|\d*\.\d+)(?:e[-+]?\d+)?"
 RANGE = rf"(?P<lo>{NUM})\s*(?:-|to)\s*(?P<hi>{NUM})"
 PM = rf"(?P<mean>{NUM})\s*(?:\u00b1|\+/-)\s*(?P<sd>{NUM})"
+
+
+def source_dose_mg(header: str, cell: str) -> Optional[Decimal]:
+    """Match an absolute dose. A bare number needs an explicit mass unit in the heading."""
+    number = re.fullmatch(rf"({NUM})\s*(mg|mcg|[µμu]g|g)?", cell.strip(), re.I)
+    heading = re.fullmatch(
+        r"(?:(?:single|oral|administered|study|nominal) )?(?:dose|dosage|strength)"
+        r"(?: (?:amount|group|level|strength))?(?:\s*[(\[,]?\s*(mg|mcg|[µμu]g|g)\s*[)\]]?)?", header.strip(), re.I
+    )
+    if not number or not heading:
+        return None
+    factors = {"g": Decimal(1000), "mg": Decimal(1), "mcg": Decimal("0.001"),
+               "ug": Decimal("0.001"), "µg": Decimal("0.001"), "μg": Decimal("0.001")}
+    scales = {factors[u.lower()] for u in (number[2], heading[1]) if u}
+    return Decimal(number[1]) * scales.pop() if len(scales) == 1 else None
+
+
+def study_conditions(text: str) -> tuple[list[tuple[str, str]], set[Optional[Decimal]]]:
+    """Read explicit dose, study day and treatment qualifiers from a local source statement."""
+    terms = []
+    for match in re.finditer(r"\b(day|visit|period)\s*[:#]?\s*(\d+)\b", text, re.I):
+        terms.append((match[1].casefold(), match[2]))
+    for match in re.finditer(r"\b(treatment|regimen|arm|condition|formulation|co[- ]?administration)"
+                             r"\s*[:=]\s*([^(),;]+)", text, re.I):
+        terms.append((match[1].casefold(), match[2].strip().casefold()))
+    # The sampling day and the treatment are independent qualifiers.
+    if not any(k in {"treatment", "regimen", "arm", "condition", "coadministration", "co-administration"} for k, _ in terms):
+        treatment = re.search(r"\b(?:alone|monotherapy|steady[- ]state|plus\s+[a-z][^,;.]*|"
+                              r"co[- ]?administ\w*[^,;.]*|concomitant[^,;.]*)\b", text, re.I)
+        if treatment:
+            terms.append(("study_context", treatment.group().strip().casefold()))
+    for sex in re.findall(r"\b(male|female|men|women)\b", text, re.I):
+        terms.append(("sex", {"men": "male", "women": "female"}.get(sex.casefold(), sex.casefold())))
+    # An unlabeled mass (e.g. 10 mg), unlike a bare 10, carries its own units.
+    doses = {source_dose_mg("Dose", match[0]) for match in re.finditer(
+        rf"(?<![\w.]){NUM}\s*(?:mg|mcg|[µμu]g|g)\b(?:\s*/\s*[a-z0-9]+)?", text, re.I)}
+    return terms, doses
+
 
 # Capture the entire denominator. Only units understood by the converter can be adopted.
 _PER = r"(?:\s*/\s*|\s+per\s+)"
@@ -93,6 +132,7 @@ class Candidate:
     distance: int
     pos: int
     value_raw: str
+    study: tuple = ()
 
 
 # Organ-specific or intrinsic clearance cannot stand in for whole-body clearance.
@@ -171,8 +211,14 @@ _OTHER_F_ROUTE = re.compile(
 _F_CHANGE = re.compile(
     r"\b(?:low(?:er|est)|high(?:er|est)|greater|smaller|less|more|decreas(?:e|ed)|increas(?:e|ed)|"
     r"reduc(?:ed|tion)|change|difference|of that (?:with|of|for|observed|obtained|after)|"
-    r"relative to|of (?:the )?(?:reference|comparator|value|exposure))\b", re.I
+    r"(?:below|above) (?:the )?(?:baseline|reference|control)|relative to|of (?:the )?(?:reference|comparator|value|exposure))\b", re.I
 )
+
+
+def _fronted_other_analyte(prefix: str, drug_name: Optional[str]) -> bool:
+    # Bind an explicitly named subject immediately before the estimate (e.g. "For midazolam, ...").
+    named = re.search(rf"(?:^|[\],:])\s*for\s+({_analyte_names(drug_name)})\s*,\s*(?:the\s+)?$", prefix, re.I)
+    return bool(named and not is_reference_population(named[1]) and _other_named_analyte(named[1], drug_name))
 
 
 def _f_context_reason(context: str, route: str, multiple_populations: bool) -> Optional[str]:
@@ -211,7 +257,7 @@ def _infer_basis(kind: str, label: str, *, iv_study: bool = False) -> str:
     return "unknown"
 
 
-def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str, evidence: list, drug_name: Optional[str]) -> List[Candidate]:
+def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str, evidence: list, drug_name: Optional[str], dose_mg: Optional[float]) -> List[Candidate]:
     """Keep the parameter label, number, unit and study context together."""
     candidates = []
     analyte_names = _analyte_names(drug_name)
@@ -247,6 +293,23 @@ def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str
                     evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
                                      "reason": "different_or_unconfirmed_analyte_or_population"})
                     continue
+                if _fronted_other_analyte(before, drug_name):
+                    evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
+                                     "reason": "different_analyte_or_population"})
+                    continue
+                study = ()
+                if "MATCHED_PKROW:" in clause:
+                    study = (("matched_table", True),)
+                elif "PKROW:" not in clause:
+                    # Exclude the parameter and number themselves from the study descriptor.
+                    terms, doses = study_conditions(before + " " + after)
+                    if doses:
+                        if None in doses or len(doses) != 1 or (dose_mg is not None and Decimal(str(dose_mg)) not in doses):
+                            evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
+                                             "reason": "unresolved_study_conditions"})
+                            continue
+                        terms.append(("dose_mg", doses.pop()))
+                    study = tuple(sorted(set(terms)))
                 unit = _conversion_unit(value.group("unit"))
                 if re.search(r"kg|kilogram", unit, re.I) and _NONSTANDARD_WEIGHT.search(clause):
                     evidence.append({"param": kind, "value_raw": raw_value, "context": snippet,
@@ -270,8 +333,40 @@ def _find_candidates(text: str, kw_pattern: str, unit_pattern: str, *, kind: str
                 )
                 basis = _infer_basis(kind, keyword, iv_study=iv_study)
                 candidates.append(Candidate(number, unit, snippet, keyword,
-                                            basis, value.start("number"), match.start(), raw_value))
+                                            basis, value.start("number"), match.start(), raw_value, study))
     return candidates
+
+
+def _compatible_pair(clearances: List[Candidate], volumes: List[Candidate], evidence: list):
+    """Keep explicitly conditioned CL and V together before ranking individual observations."""
+    groups = {c.study for c in [*clearances, *volumes] if c.study}
+    if not groups:
+        return clearances, volumes
+    matched = (("matched_table", True),)
+    if matched in groups:
+        # The SPL reader checked the rows as a pair, and other-dose prose was already excluded.
+        # A contradictory remaining qualified estimate still requires source review.
+        for estimates in (clearances, volumes):
+            reported = {(c.value, c.unit_raw, c.basis) for c in estimates if c.study == matched}
+            conflicts = [c for c in estimates if c.study and c.study != matched
+                         and (c.value, c.unit_raw, c.basis) not in reported]
+            if conflicts:
+                for c in conflicts:
+                    evidence.append({"param": "study_conditions", "value_raw": c.value_raw, "context": c.context,
+                                     "reason": "conflicting_study_estimates"})
+                return [], []
+        groups = {matched}
+    if len(groups) == 1:
+        group = groups.pop()
+        cl = [c for c in clearances if c.study == group]
+        v = [c for c in volumes if c.study == group]
+        if all(len({(c.value, c.unit_raw, c.basis) for c in estimates}) == 1 for estimates in (cl, v)):
+            return cl, v
+    for c in [*clearances, *volumes]:
+        if c.study:
+            evidence.append({"param": "study_conditions", "value_raw": c.value_raw, "context": c.context,
+                             "reason": "unresolved_study_conditions"})
+    return [c for c in clearances if not c.study], [c for c in volumes if not c.study]
 
 
 def _best(cands: List[Candidate], kind: str, text_len: int, *, route: str = "oral", prefer_basis: str = "auto") -> Optional[Candidate]:
@@ -565,7 +660,7 @@ def extract_pk_from_pkrow(raw_text: str, *, route: str = "oral", prefer_basis: s
 _extract_pk_from_pkrow = extract_pk_from_pkrow
 
 def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = "auto",
-                          drug_name: Optional[str] = None) -> Dict[str, Any]:
+                         drug_name: Optional[str] = None, dose_mg: Optional[float] = None) -> Dict[str, Any]:
     """Extract CL, V, half-life, F from text.
 
     Args:
@@ -603,7 +698,11 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
     })
 
     # Clearance
-    cl_cands = _find_candidates(text, CL_KW, CL_UNIT, kind="clearance", evidence=res["evidence"], drug_name=drug_name)
+    cl_cands = _find_candidates(text, CL_KW, CL_UNIT, kind="clearance", evidence=res["evidence"], drug_name=drug_name, dose_mg=dose_mg)
+    v_cands = _find_candidates(text, V_KW, V_UNIT, kind="volume", evidence=res["evidence"], drug_name=drug_name, dose_mg=dose_mg)
+    cl_cands, v_cands = _compatible_pair(cl_cands, v_cands, res["evidence"])
+    if any(item.get("reason") == "conflicting_study_estimates" for item in res["evidence"]):
+        res["diagnostics"]["conflicting_study_estimates"] = True
     res["diagnostics"].update({
         "clearance_kw_hits": len(list(re.finditer(CL_KW, text, flags=re.I))),
         "clearance_candidates": len(cl_cands),
@@ -618,7 +717,6 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
         res["evidence"].append({"param": "clearance", "value_raw": cl.value_raw, "context": ctx})
 
     # Volume
-    v_cands = _find_candidates(text, V_KW, V_UNIT, kind="volume", evidence=res["evidence"], drug_name=drug_name)
     res["diagnostics"].update({
         "volume_kw_hits": len(list(re.finditer(V_KW, text, flags=re.I))),
         "volume_candidates": len(v_cands),
@@ -689,7 +787,8 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
                 match.group("pct") or not re.match(r"[a-zµμ/]", suffix, re.I)
                 or re.match(r"(?:in|after|following|at|for|with|when|and|versus|vs)\b", suffix, re.I)
             )
-            reason = ("different_analyte_or_population" if _other_named_analyte(match["analyte"], drug_name)
+            reason = ("different_analyte_or_population" if (_other_named_analyte(match["analyte"], drug_name)
+                                                               or _fronted_other_analyte(clause[:match.start()], drug_name))
                       else _f_context_reason(clause, route, multiple_populations))
             if reason:
                 evidence["reason"] = reason
@@ -713,12 +812,12 @@ def extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = 
 
 
 def rescue_extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis: str = "auto",
-                          drug_name: Optional[str] = None) -> Dict[str, Any]:
+                                drug_name: Optional[str] = None, dose_mg: Optional[float] = None) -> Dict[str, Any]:
     """Run main extractor, then fallback to PKROW parsing if still missing.
 
     Returns the same schema as extract_pk_from_text, plus notes/diagnostics.
     """
-    base = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name)
+    base = extract_pk_from_text(text, route=route, prefer_basis=prefer_basis, drug_name=drug_name, dose_mg=dose_mg)
     if all(base.get(field) is not None for field in ("clearance", "volume", "half_life_h", "bioavailability_frac")):
         return base
 
@@ -727,7 +826,7 @@ def rescue_extract_pk_from_text(text: str, *, route: str = "oral", prefer_basis:
         # Merge, preferring base then pkrow for gaps
         merged = dict(base)
         for field in ("clearance", "volume"):
-            if not merged.get(field):
+            if not merged.get(field) and not base["diagnostics"].get("conflicting_study_estimates"):
                 merged[field] = pkrow.get(field)
                 merged[field + "_basis"] = pkrow.get(field + "_basis")
         if merged.get("half_life_h") is None:
